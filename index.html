@@ -790,6 +790,42 @@ const SPEED = clampSpeed(parseFloat(PARAMS.get('speed')) || 1);
 function clampSpeed(v) { return Math.max(0.25, Math.min(8, v)); }
 const AUTOSTART = PARAMS.has('t') || PARAMS.get('autostart') === '1';
 
+/* ---------- 難度（現有平衡 = 簡單；普通 / 困難在其上加乘） ---------- */
+const DIFF_IDS = ['easy', 'normal', 'hard'];
+const DIFF_TABLE = {
+  easy:   { id: 'easy',   name: '簡單', en: 'EASY',   col: '#80e080', bspd: 1,    rate: 1,    hp: 1,    shots: 1,    drop: 1 },
+  normal: { id: 'normal', name: '普通', en: 'NORMAL', col: '#ffe060', bspd: 1.15, rate: 1.22, hp: 1.25, shots: 1.12, drop: 0.85 },
+  hard:   { id: 'hard',   name: '困難', en: 'HARD',   col: '#ff6868', bspd: 1.28, rate: 1.38, hp: 1.50, shots: 1.25, drop: 0.65 }
+};
+function parseDiff(s) {
+  const k = String(s || '').trim().toLowerCase();
+  if (k === 'easy' || k === 'e' || k === '簡單') return 'easy';
+  if (k === 'normal' || k === 'n' || k === '普通') return 'normal';
+  if (k === 'hard' || k === 'h' || k === '困難') return 'hard';
+  return null;
+}
+let hiScores = { easy: 0, normal: 0, hard: 0 };
+let difficulty = 'easy';
+try {
+  hiScores.easy = parseInt(localStorage.getItem('raiden1_hi_easy') || localStorage.getItem('raiden1_hi') || '0', 10) || 0;
+  hiScores.normal = parseInt(localStorage.getItem('raiden1_hi_normal') || '0', 10) || 0;
+  hiScores.hard = parseInt(localStorage.getItem('raiden1_hi_hard') || '0', 10) || 0;
+  const sd = parseDiff(localStorage.getItem('raiden1_diff'));
+  if (sd) difficulty = sd;
+} catch (e) {}
+const URL_DIFF = parseDiff(PARAMS.get('diff'));
+if (URL_DIFF) difficulty = URL_DIFF;
+function DIFF() { return DIFF_TABLE[difficulty] || DIFF_TABLE.easy; }
+function setDifficulty(id) {
+  if (!DIFF_TABLE[id]) return;
+  difficulty = id;
+  try { localStorage.setItem('raiden1_diff', id); } catch (e) {}
+}
+function cycleDifficulty(dir) {
+  const i = Math.max(0, DIFF_IDS.indexOf(difficulty));
+  setDifficulty(DIFF_IDS[(i + dir + DIFF_IDS.length) % DIFF_IDS.length]);
+}
+
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(rand(a, b + 1));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -1651,7 +1687,7 @@ function playerFire(dt) {
     } else {
       p.fireT = 0.04;
       const w = 6 + p.level * 3.2;
-      pBullets.push({ k: 'l', x: p.x, y: p.y - 26, vx: 0, vy: -1150, r: w / 2 + 2, w, h: 50, dmg: 0.55 + 0.27 * p.level });
+      pBullets.push({ k: 'l', x: p.x, y: p.y - 26, vx: 0, vy: -1150, r: w / 2 + 2, w, h: 50, dmg: (0.55 + 0.27 * p.level) * 1.2 });
       SFX.play('laser');
     }
   }
@@ -1679,7 +1715,7 @@ function playerFire(dt) {
 /* ================= 紫色閃電（PLASMA，雷電 II） =================
    會彎曲追蹤前方最近敵人的電漿光束；按住射擊時持續黏住目標造成傷害，目標死亡自動換目標。
    Lv1-2：1 條、Lv3-4：2 條、Lv5：3 條（各自鎖定不同目標）。沒目標時往正前方射出波動閃電。 */
-const PLASMA_DPS = [16, 21, 26, 30, 34];       // 主光束每秒傷害（單體約與 LASER 相當）
+const PLASMA_DPS = [13, 17, 21, 25, 28];       // 主光束每秒傷害（較原值約 -18%；藍雷射已另 +20%）
 const PLASMA_N = [1, 1, 2, 2, 3];
 const PLASMA_OX = [0, -9, 9];
 let plasmaBeams = [];                            // 本幀光束 [{ox,oy,tx,ty,tgt,lv,seed}]
@@ -2282,6 +2318,12 @@ const BKIND = {
   shell: { g: 'rgba(255,60,40,0.35)', c: '#5a5a62', s: 'shell', r: 7 }
 };
 const EB_CAP = 400;
+function shotN(n) {
+  n = n || 1;
+  const s = (G && G.shots) || 1;
+  if (s <= 1 || n <= 1) return n;
+  return Math.max(n, Math.round(n * s));
+}
 function eShot(x, y, ang, spd, big, kind) {
   if (eBullets.length > EB_CAP) return null;
   spd *= (G && G.bspd) || 1;
@@ -2292,10 +2334,10 @@ function eShot(x, y, ang, spd, big, kind) {
 }
 function aimAng(x, y) { return Math.atan2(player.y - y, player.x - x); }
 function aimShot(x, y, spd, spread, n, big, kind) {
-  const a = aimAng(x, y); n = n || 1; spread = spread || 0;
+  const a = aimAng(x, y); n = shotN(n || 1); spread = spread || 0;
   for (let i = 0; i < n; i++) eShot(x, y, a + (i - (n - 1) / 2) * spread, spd, big, kind);
 }
-function ring(x, y, n, spd, off, big, kind) { for (let i = 0; i < n; i++) eShot(x, y, (off || 0) + i * TAU / n, spd, big, kind || (big ? 'big' : 'ring')); }
+function ring(x, y, n, spd, off, big, kind) { n = shotN(n); for (let i = 0; i < n; i++) eShot(x, y, (off || 0) + i * TAU / n, spd, big, kind || (big ? 'big' : 'ring')); }
 
 function burstBullet(b) {
   const n = b.burst.n, k = b.burst.kind || 'star', off = Math.random() * TAU;
@@ -2400,6 +2442,12 @@ function drawEBullets() {
 }
 
 /* ================= 道具 ================= */
+function shouldDrop(kind) {
+  const d = (G && G.drop) || 1;
+  if (d >= 1) return true;
+  if (kind === 'P' || kind === 'M' || kind === 'N' || kind === 'B') return true;
+  return Math.random() < d;
+}
 function spawnItem(kind, x, y) {
   items.push({ kind, x: clamp(x, 20, W - 20), y: Math.max(y, 20), vx: rand(-55, 55) || 30, vy: rand(-40, 40), t: 0, ph: Math.random() * 5 });
 }
@@ -2486,6 +2534,8 @@ function drawItems() {
 function mkEnemy(type, x, y, o) {
   const e = Object.assign({ type, x, y, vx: 0, vy: 0, t: 0, hp: 1, r: 12, score: 100, ground: false, flash: 0,
     dead: false, entered: false, size: 20, fireT: rand(0.8, 1.8), ang: Math.PI / 2 }, o || {});
+  const hm = (G && G.hpMul) || 1;
+  if (hm !== 1 && e.hp > 1) e.hp = Math.round(e.hp * hm * 10) / 10;
   e.maxHp = e.hp;
   enemies.push(e);
   return e;
@@ -2508,11 +2558,11 @@ function killEnemy(e) {
   explode(e.x, e.y, e.size, { ground: e.ground && !e.noDecal });
   if (e.noDecal) spark(e.x, e.y, 10, '#cfe8ff', 160);
   SFX.play(e.size >= 40 ? 'exL' : e.size >= 26 ? 'exM' : 'exS');
-  if (e.drop) for (const d of [].concat(e.drop)) spawnItem(d, e.x + rand(-10, 10), e.y);
-  if (e.ground && !e.drop && Math.random() < 0.35) spawnItem('medal', e.x, e.y);
+  if (e.drop) for (const d of [].concat(e.drop)) if (shouldDrop(d)) spawnItem(d, e.x + rand(-10, 10), e.y);
+  if (e.ground && !e.drop && Math.random() < 0.35 * ((G && G.drop) || 1)) spawnItem('medal', e.x, e.y);
   if (e.group) {
     e.group.killed++;
-    if (e.group.killed >= e.group.n && e.group.drop) spawnItem(e.group.drop, e.x, e.y);
+    if (e.group.killed >= e.group.n && e.group.drop && shouldDrop(e.group.drop)) spawnItem(e.group.drop, e.x, e.y);
   }
   if (e.onDeath) e.onDeath(e);
   G.kills++;
@@ -2524,7 +2574,10 @@ function updateEnemies(dt) {
     const e = enemies[i];
     if (e.dead) { enemies.splice(i, 1); continue; }
     e.t += dt; if (e.flash > 0) e.flash -= dt; if (e.flashCD > 0) e.flashCD -= dt;
-    if (G.rate > 1 && !e.boss) e.fireT -= dt * (G.rate - 1);
+    if (G) {
+      const rm = e.boss ? (G.diffRate || 1) : (G.rate || 1);
+      if (rm > 1) e.fireT -= dt * (rm - 1);
+    }
     UPD[e.type](e, dt);
     if (e.dead) { enemies.splice(i, 1); continue; }
     if (!e.entered && e.y > -e.r && e.y < H && e.x > -e.r && e.x < W + e.r) e.entered = true;
@@ -2548,7 +2601,7 @@ const TANK_SKINS = [null, ['#6b6a3c', '#807e4a', '#5a5a32', '#7c7a48'], ['#b0906
 function every(o, k, iv, dt) {
   if (!o.T) o.T = {};
   if (o.T[k] === undefined) o.T[k] = iv * (0.3 + Math.random() * 0.7);
-  o.T[k] -= dt * ((G && G.rate && !o.boss) ? 1 : 1);
+  o.T[k] -= dt * ((G && G.diffRate) || 1);
   if (o.T[k] <= 0) { o.T[k] += iv; return true; }
   return false;
 }
@@ -3459,6 +3512,7 @@ function midTips(e) { const t = e.def.tip, s = e.fscale || 1; return t ? [[e.x -
 /* ---------- 彈幕花樣 ---------- */
 function fanK(x, y, n, spd, spread, kind) { aimShot(x, y, spd, spread, n, kind === 'big', kind); }
 function accelRing(x, y, n, off, v0, vmax, kind) { // 由慢加速的環形彈
+  n = shotN(n);
   for (let i = 0; i < n; i++) { const b = eShot(x, y, (off || 0) + i * TAU / n, v0 || 45, false, kind || 'accel'); if (b) { b.acc = 150; b.vmax = (vmax || 190) * ((G && G.bspd) || 1); } }
 }
 function needleBurst(src, n, gap, spd, ox, oy) {
@@ -3473,11 +3527,12 @@ function wallGap(y, gapX, gapW, spd) {
 /* 定時爆裂砲彈 */
 function shellDrop(x, y, vy, fuse, n, kind) {
   const b = eShot(x, y, Math.PI / 2, vy, false, 'shell');
-  if (b) { b.drag = 1.1; b.fuse = fuse; b.burst = { n, spd: 95, kind: kind || 'star' }; }
+  if (b) { b.drag = 1.1; b.fuse = fuse; b.burst = { n: shotN(n), spd: 95, kind: kind || 'star' }; }
   return b;
 }
 /* 花瓣：多層錯開的米粒環 */
 function flower(x, y, n, layers, off) {
+  n = shotN(n);
   for (let l = 0; l < layers; l++) for (let i = 0; i < n; i++) eShot(x, y, (off || 0) + i * TAU / n + l * 0.08, 95 + l * 28, false, l % 2 ? 'rice' : 'ring');
 }
 /* 清除所有敵彈、光束、飛彈與水雷（BOSS 擊破 / 變形時） */
@@ -4335,14 +4390,19 @@ for (let n = 1; n <= 5; n++) { STAGES[n].tl.push(...TL_EXTRA[n].filter((ev) => e
 /* 主程式：狀態機、HUD、主迴圈、關卡流程 */
 'use strict';
 let state = 'title', stateT = 0, titleScroll = 0, titleTime = 0;
-let hiScore = 0;
-try { hiScore = parseInt(localStorage.getItem('raiden1_hi') || '0', 10) || 0; } catch (e) {}
-function saveHi() { try { localStorage.setItem('raiden1_hi', String(hiScore)); } catch (e) {} }
+function currentHi() { return hiScores[difficulty] || 0; }
+function saveHi() {
+  try {
+    for (const id of DIFF_IDS) localStorage.setItem('raiden1_hi_' + id, String(hiScores[id] || 0));
+    localStorage.setItem('raiden1_hi', String(hiScores.easy || 0));
+    localStorage.setItem('raiden1_diff', difficulty);
+  } catch (e) {}
+}
 function addScore(v) {
   const n = Math.round(v);
   if (!n) return;
   G.score += n;
-  if (G.score > hiScore) hiScore = G.score;
+  if (G.score > (hiScores[difficulty] || 0)) hiScores[difficulty] = G.score;
   hud.scorePulse = Math.min(1, hud.scorePulse + (n >= 1000 ? 1 : 0.45));
 }
 const START_STAGE = clamp(parseInt(PARAMS.get('stage'), 10) || 1, 1, 5);
@@ -4364,10 +4424,11 @@ function resetWorld() {
 }
 function loadStage(n, startT) {
   CUR_STAGE = n;
-  const st = STAGES[n];
+  const st = STAGES[n], D = DIFF();
   Object.assign(G, { stage: n, tl: st.tl, t: 0, stageT: 0, scroll: 0, scrollSpeed: st.speed, evIdx: 0, pending: [], bombT: 0, warn: 0, warnSmall: 0,
     bossMode: false, bossDefeated: false, clearTimer: 0, running: true, missAtStage: G.misses, medalsAtStage: G.medals,
-    bspd: 1 + 0.05 * (n - 1), rate: 1 + 0.08 * (n - 1) });
+    bspd: (1 + 0.05 * (n - 1)) * D.bspd, rate: (1 + 0.08 * (n - 1)) * D.rate,
+    diffRate: D.rate, hpMul: D.hp, shots: D.shots, drop: D.drop, diff: D.id });
   resetWorld();
   initClouds();
   if (startT > 0) {
@@ -4389,7 +4450,7 @@ function newGame(stage, startT) {
   if (PARAMS.get('mlevel')) { if (!player.missile) player.missile = 'H'; player.mlevel = clamp(+PARAMS.get('mlevel') | 0, 1, player.missile === 'H' ? 5 : 4); }
   resetHud(true);
 }
-function startGame() { newGame(START_STAGE, DEBUG_T); setState('play'); MUSIC.play(G.bossMode ? (G.stage === 5 ? 'boss5' : 'boss') : STAGES[G.stage].music); SFX.play('start'); }
+function startGame() { setDifficulty(difficulty); newGame(START_STAGE, DEBUG_T); setState('play'); MUSIC.play(G.bossMode ? (G.stage === 5 ? 'boss5' : 'boss') : STAGES[G.stage].music); SFX.play('start'); }
 function nextStage() {
   const p = player;
   loadStage(G.stage + 1, 0);
@@ -4611,8 +4672,9 @@ function drawHUD() {
   txt(String(sc).padStart(8, ' '), 0, 0, 16, scol, 'left');
   ctx.restore();
   txt('HI', W / 2 + 40, 22, 14, '#ffd040', 'left');
-  txt(String(hiScore).padStart(8, ' '), W / 2 + 66, 22, 16, '#fff', 'left');
+  txt(String(currentHi()).padStart(8, ' '), W / 2 + 66, 22, 16, '#fff', 'left');
   txt('STAGE ' + G.stage, W - 10, H - 40, 11, 'rgba(255,255,255,0.6)', 'right');
+  txtCJK(DIFF().name, W - 10, H - 54, 12, DIFF().col, 'right');
   const lifeN = Math.max(0, hud.lives);
   for (let i = 0; i < lifeN; i++) {
     const pop = (hud.lifeFlash > 0 && i === lifeN - 1) ? 1 + hud.lifeFlash * 0.25 : 1;
@@ -4685,6 +4747,7 @@ function drawHUD() {
     ctx.globalAlpha = a;
     txt('STAGE ' + G.stage, W / 2, H / 2 - 20, 34, '#fff');
     txtCJK(STAGES[G.stage].sub, W / 2, H / 2 + 16, 18, '#9fd8ff');
+    txtCJK(DIFF().name + '  ' + DIFF().en, W / 2, H / 2 + 42, 16, DIFF().col);
     ctx.globalAlpha = 1;
   }
 }
@@ -4712,17 +4775,59 @@ function drawTitle(dt) {
   ctx.restore();
   txt('R A I D E N  S T Y L E', W / 2, 205, 20, '#9fd8ff');
   txt('- 5 STAGES -', W / 2, 232, 16, '#ffffff');
-  ctx.save(); ctx.translate(W / 2, 305 + Math.sin(titleTime * 2) * 6); ctx.scale(1.6, 1.6); drawPlayerShape(Math.sin(titleTime) * 0.3, true); ctx.restore();
-  if (Math.floor(titleTime * 2) % 2 === 0) txtCJK('點擊畫面 或 按 ENTER 開始', W / 2, 395, 19, '#ffe060');
+  ctx.save(); ctx.translate(W / 2, 298 + Math.sin(titleTime * 2) * 6); ctx.scale(1.6, 1.6); drawPlayerShape(Math.sin(titleTime) * 0.3, true); ctx.restore();
+  const btns = titleDiffBtns();
+  for (const b of btns) {
+    const on = b.id === difficulty, D = DIFF_TABLE[b.id];
+    const x = b.x, y = b.y - titleOY(), w = b.w, h = b.h;
+    ctx.fillStyle = on ? 'rgba(20, 28, 50, 0.92)' : 'rgba(8, 12, 28, 0.72)';
+    ctx.strokeStyle = on ? D.col : 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = on ? 2.5 : 1;
+    ctx.beginPath();
+    const r = 8;
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    if (on) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1;
+      ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
+    }
+    txtCJK(D.name, x + w / 2, y + 18, 16, on ? D.col : '#c8c8d0');
+    txt(D.en, x + w / 2, y + 33, 10, on ? '#fff' : 'rgba(255,255,255,0.45)');
+  }
+  if (Math.floor(titleTime * 2) % 2 === 0) txtCJK('點擊畫面 或 按 ENTER 開始', W / 2, 410, 17, '#ffe060');
   const L = [['←↑↓→ / WASD', '移動（Shift 慢速）'], ['Z / SPACE', '射擊（按住連射）'], ['X', '炸彈'], ['P', '暫停'], ['M', '聲音開關'], ['手機', '拖曳移動・自動射擊'], ['', '雙指點擊 或 B 鈕 = 炸彈']];
   for (let i = 0; i < L.length; i++) {
-    txtCJK(L[i][0], W / 2 - 10, 435 + i * 22, 14, '#ffd890', 'right');
-    txtCJK(L[i][1], W / 2 + 10, 435 + i * 22, 14, '#ffffff', 'left');
+    txtCJK(L[i][0], W / 2 - 10, 438 + i * 20, 13, '#ffd890', 'right');
+    txtCJK(L[i][1], W / 2 + 10, 438 + i * 20, 13, '#ffffff', 'left');
   }
-  txt('HI-SCORE ' + hiScore, W / 2, 605, 16, '#ffd040');
-  txt('procedural canvas game · 5 stages', W / 2, 628, 10, 'rgba(255,255,255,0.5)');
+  txt('HI-SCORE ' + currentHi(), W / 2, 590, 16, '#ffd040');
+  txt('procedural canvas game · 5 stages', W / 2, 618, 10, 'rgba(255,255,255,0.5)');
   ctx.restore();
-  if (stateT > 0.3 && anyConfirm()) startGame();
+  if (stateT > 0.3) {
+    if (hit('ArrowLeft')) { cycleDifficulty(-1); SFX.play('item'); }
+    else if (hit('ArrowRight')) { cycleDifficulty(1); SFX.play('item'); }
+    else if (hit('ArrowUp')) { cycleDifficulty(-1); SFX.play('item'); }
+    else if (hit('ArrowDown')) { cycleDifficulty(1); SFX.play('item'); }
+    if (touch.tap) {
+      const id = diffBtnAt(touch.lx, touch.ly);
+      touch.tap = false;
+      if (id) { setDifficulty(id); SFX.play('item'); }
+      else startGame();
+    } else if (anyConfirm()) startGame();
+  }
+}
+function titleOY() { return (H - 640) / 2; }
+function titleDiffBtns() {
+  const bw = 120, bh = 40, gap = 12, total = bw * 3 + gap * 2;
+  const x0 = (W - total) / 2, y = titleOY() + 348;
+  return DIFF_IDS.map((id, i) => ({ id, x: x0 + i * (bw + gap), y, w: bw, h: bh }));
+}
+function diffBtnAt(x, y) {
+  for (const b of titleDiffBtns()) if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b.id;
+  return null;
 }
 
 function drawPause() {
@@ -4757,7 +4862,7 @@ function drawClear() {
     ctx.fillStyle = '#fff'; ctx.fillRect(30, 430, W - 60, 2);
     txt('SCORE', 30, 462, 20, '#fff', 'left');
     txt(String(G.score), W - 30, 462, 22, '#ffe060', 'right');
-    if (G.score >= hiScore) txt('NEW HI-SCORE!', W / 2, 498, 18, '#ff8080');
+    if (G.score >= currentHi() && G.score > 0) txt('NEW HI-SCORE!', W / 2, 498, 18, '#ff8080');
     if (Math.floor(stateT * 2) % 2 === 0) txtCJK(G.stage < 5 ? '點擊 / ENTER → 前往第 ' + (G.stage + 1) + ' 關' : '點擊 / ENTER → 結局', W / 2, 548, 18, '#fff');
     if (G.stage < 5) txtCJK('下一關：' + STAGES[G.stage + 1].sub + '（炸彈 +1）', W / 2, 578, 13, '#aaa');
   }
@@ -4788,7 +4893,7 @@ function drawEnding(dt) {
   if (t > 4) {
     txt('FINAL SCORE', W / 2, 330, 20, '#fff');
     txt(String(G.score), W / 2, 366, 34, '#ffe060');
-    txt('HI-SCORE ' + hiScore, W / 2, 398, 15, '#ffd040');
+    txt('HI-SCORE ' + currentHi(), W / 2, 398, 15, '#ffd040');
     txtCJK('接關次數：' + G.continues + '　擊墜數：' + G.kills, W / 2, 426, 14, '#ccc');
     if (Math.floor(t * 2) % 2 === 0) txtCJK('點擊 / ENTER 回到標題', W / 2, 470, 16, '#fff');
   }
@@ -4882,7 +4987,7 @@ if (AUTO) startGame(); else MUSIC.play('title');
 requestAnimationFrame(frame);
 
 // 測試用掛鉤
-window.__raiden = { get state() { return state; }, get G() { return G; }, get player() { return player; }, get boss() { return boss; }, enemies, eBullets, beams, items, particles, explode, addScore, startGame, nextStage, hud, get fps() { return fpsEma; }, get fxCount() { return particles.length; } };
+window.__raiden = { get state() { return state; }, get G() { return G; }, get player() { return player; }, get boss() { return boss; }, enemies, eBullets, beams, items, particles, explode, addScore, startGame, nextStage, hud, get fps() { return fpsEma; }, get fxCount() { return particles.length; }, get difficulty() { return difficulty; }, get diff() { return DIFF(); }, get W() { return W; }, get H() { return H; }, hiScores, setDifficulty, DIFF_TABLE };
 
 </script>
 </body>
