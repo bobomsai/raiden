@@ -172,7 +172,7 @@
     if (!m || !QUAL[m[3]]) throw new Error('bad chord ' + sym);
     return { root: (PCN[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12, iv: QUAL[m[3]] };
   }
-  const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], harm: [0, 2, 3, 5, 7, 8, 11], phrygdom: [0, 1, 4, 5, 7, 8, 10] };
+  const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], harm: [0, 2, 3, 5, 7, 8, 11], phrygdom: [0, 1, 4, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], lydian: [0, 2, 4, 6, 7, 9, 11], phrygian: [0, 1, 3, 5, 7, 8, 10] };
 
   /* ---------------- 鼓組節奏 ---------------- */
   const DRUMS = {
@@ -188,7 +188,17 @@
     fanfare: { k: [0], s: [], h: 0, oh: [] },
     electro: { k: [0, 4, 8, 12], s: [4, 12], h: 16, oh: [14], clap: true },
     electroDrive: { k: [0, 4, 6, 8, 12, 14], s: [4, 12], h: 16, oh: [6, 14], clap: true },
-    electroBoss: { k: [0, 2, 4, 6, 8, 10, 12, 14], s: [4, 12], h: 16, oh: [6, 14], clap: true }
+    electroBoss: { k: [0, 2, 4, 6, 8, 10, 12, 14], s: [4, 12], h: 16, oh: [6, 14], clap: true },
+    // 第 6〜10 關專用鼓組（g＝裝飾性軍鼓、t＝通鼓）
+    march: { k: [0, 8], s: [4, 12], g: [2, 3, 10, 14, 15], h: 8, oh: [] },                 // 冰原：軍樂行進小鼓
+    marchBoss: { k: [0, 3, 8, 11], s: [4, 12], g: [2, 6, 7, 10, 14, 15], h: 16, oh: [] },
+    heavy: { k: [0, 2, 3, 8, 10, 11], s: [4, 12], h: 8, oh: [6], t: [14, 15] },            // 火山：厚重雙踏
+    heavyBoss: { k: [0, 1, 2, 3, 6, 8, 9, 10, 11, 14], s: [4, 12], h: 16, oh: [], t: [7, 15] },
+    electroTrance: { k: [0, 4, 8, 12], s: [4, 12], h: 16, oh: [2, 6, 10, 14], clap: true },  // 軌道：Trance 反拍開鈸
+    eerie: { k: [0, 10], s: [12], h: 0, oh: [], t: [7, 15], soft: true },                     // 巢穴：稀疏、心跳般
+    eerieBoss: { k: [0, 3, 8, 10], s: [12], g: [6, 14], h: 16, oh: [], t: [7, 15] },
+    epicSpace: { k: [0, 6, 8], s: [12], h: 8, oh: [14], t: [4, 10, 11, 15] },                // 深宇宙：史詩通鼓
+    epicBoss: { k: [0, 2, 4, 6, 8, 10, 12, 14], s: [4, 12], h: 16, oh: [6, 14], t: [11, 15], clap: true }
   };
   /* ---------------- 曲目（手寫旋律＋和弦進行） ---------------- */
   const SONGS = {
@@ -232,6 +242,67 @@
         n1: 'D6:4 B5:4 G5:4 B5:4 | C#6:4 A5:4 E5:4 A5:4', n2: 'C#6:6 B5:2 A5:4 F#5:4 | B5:8 D6:4 F#6:4', n3: 'G6:4 F#6:4 E6:4 G6:4 | F#6:6 E6:2 C#6:4 A#5:4', n4: 'B5:4 D6:4 G6:8 | F#6:16' },
       sec: { intro: { ch: ['Bm', 'F#'] }, A: { ch: ['Bm', 'G', 'D', 'A', 'Em', 'F#', 'Bm', 'F#'], mel: ['m1', 'm2', 'm3', 'm4'] }, B: { ch: ['G', 'A', 'F#m', 'Bm', 'Em', 'F#', 'G', 'F#'], mel: ['n1', 'n2', 'n3', 'n4'] } },
       form: ['intro', 'A', 'B+', 'A+', 'B+'], loopFrom: 1 },
+    /* ===== 第 6〜10 關（每關獨立調性／速度／音階／音色／鼓組，貼合場景） ===== */
+    // 第 6 關 極地冰原：降 B 大調、120 BPM 壯闊進行曲（號角主旋律、軍鼓、冰晶鐘聲琶音）
+    s6: { bpm: 120, key: 'Bb', scale: 'major', lead: 'horn', harm: 'third', drums: 'march', bass: 'march', arp: 'bell8', pad: 'saw', introNoDrums: false,
+      ph: { a1: 'F5:4 Bb5:6 C6:2 D6:4 | C6:4 A5:4 F5:8', a2: 'G5:4 Bb5:4 D6:4 C6:2 Bb5:2 | Bb5:4 G5:4 Eb5:8', a3: 'D5:4 F5:4 Bb5:6 A5:2 | C6:6 A5:2 F5:4 A5:4', a4: 'G5:4 Bb5:4 Eb6:4 D6:2 C6:2 | C6:12 r:4',
+        b1: 'Eb6:6 D6:2 C6:4 Bb5:4 | C6:6 D6:2 C6:4 A5:4', b2: 'A5:4 D6:4 F6:6 D6:2 | D6:8 Bb5:8', b3: 'G5:4 C6:4 Eb6:4 D6:4 | C6:4 A5:4 F5:4 A5:4', b4: 'Bb5:8 D6:4 F6:4 | Bb6:12 r:4' },
+      sec: { intro: { ch: ['Bb', 'F'] }, A: { ch: ['Bb', 'F', 'Gm', 'Eb', 'Bb', 'F', 'Eb', 'F'], mel: ['a1', 'a2', 'a3', 'a4'] }, B: { ch: ['Eb', 'F', 'Dm', 'Gm', 'Cm', 'F', 'Bb', 'Bb'], mel: ['b1', 'b2', 'b3', 'b4'] } },
+      form: ['intro', 'A', 'B+', 'A+', 'B+'], loopFrom: 1 },
+    // 第 6 關 BOSS：F 多利安、150 BPM（銅管＋快速軍鼓＋奔馳貝斯）
+    boss6: { bpm: 150, key: 'D', tr: 3, scale: 'dorian', lead: 'brass', harm: 'third', drums: 'marchBoss', bass: 'gallop', arp: 'up16', pad: 'saw',
+      ph: { c1: 'D5:2 F5:2 A5:4 G5:2 F5:2 E5:4 | F5:2 E5:2 D5:4 A4:8', c2: 'Bb4:2 D5:2 F5:4 G5:4 F5:4 | E5:2 G5:2 C6:4 Bb5:4 G5:4', c3: 'D5:2 F5:2 A5:4 C6:4 A5:4 | Bb5:4 A5:4 G5:4 F5:4', c4: 'G5:4 Bb5:4 D6:8 | C#6:8 E6:8',
+        d1: 'D6:4 C6:4 Bb5:4 F5:4 | E5:4 G5:4 C6:8', d2: 'A5:6 G5:2 F5:4 E5:4 | D5:16', d3: 'Bb5:4 A5:4 G5:4 D5:4 | C5:4 E5:4 G5:8', d4: 'A5:8 F5:4 C6:4 | C#6:4 E6:4 G6:4 A6:4' },
+      sec: { intro: { ch: ['Dm', 'A'] }, A: { ch: ['Dm', 'Dm', 'Bb', 'C', 'Dm', 'Dm', 'Gm', 'A'], mel: ['c1', 'c2', 'c3', 'c4'] }, B: { ch: ['Bb', 'C', 'Am', 'Dm', 'Gm', 'C', 'F', 'A'], mel: ['d1', 'd2', 'd3', 'd4'] } },
+      form: ['intro', 'A', 'B+', 'A+', 'B+'], loopFrom: 1 },
+    // 第 7 關 熔岩火山：升 C 和聲小調、148 BPM（失真主音、雙踏重鼓、奔馳貝斯、下行琶音）
+    s7: { bpm: 148, key: 'A', tr: 4, scale: 'harm', lead: 'dist', harm: 'third', drums: 'heavy', bass: 'gallop', arp: 'down16', pad: 'saw',
+      ph: { e1: 'A4:2 A4:2 C5:2 E5:2 D#5:2 E5:2 G5:4 | F5:2 E5:2 D5:2 C5:2 B4:4 E5:4', e2: 'C5:2 A4:2 E5:4 C5:2 A4:2 F5:4 | E5:4 G#5:4 B5:8', e3: 'A5:2 G#5:2 A5:2 E5:2 C5:2 E5:2 A5:4 | A5:2 G#5:2 A5:2 E5:2 C5:2 E5:2 A4:4', e4: 'D5:2 F5:2 A5:4 G5:2 F5:2 D5:4 | E5:4 G#5:4 B5:4 D6:4',
+        f1: 'C6:4 A5:4 F5:4 C6:4 | D6:4 B5:4 G5:4 B5:4', f2: 'B5:6 G5:2 E5:4 B5:4 | C6:6 B5:2 A5:8', f3: 'D6:4 C6:4 A5:4 F5:4 | E5:4 G#5:4 B5:4 E6:4', f4: 'F6:6 E6:2 D6:4 C6:4 | B5:8 G#5:8' },
+      sec: { intro: { ch: ['Am', 'E'] }, A: { ch: ['Am', 'Am', 'F', 'E', 'Am', 'Am', 'Dm', 'E'], mel: ['e1', 'e2', 'e3', 'e4'] }, B: { ch: ['F', 'G', 'Em', 'Am', 'Dm', 'E', 'F', 'E'], mel: ['f1', 'f2', 'f3', 'f4'] } },
+      form: ['intro', 'A', 'B+', 'A+', 'B+'], loopFrom: 1 },
+    // 第 7 關 BOSS：升 G 弗里吉亞屬音階、170 BPM（金屬感重擊）
+    boss7: { bpm: 170, key: 'E', tr: 4, scale: 'phrygdom', lead: 'dist', harm: 'sixth', drums: 'heavyBoss', bass: 'pump16', arp: 'up16', pad: 'saw',
+      ph: { g1: 'E5:2 F5:2 G#5:2 A5:2 B5:4 A5:2 G#5:2 | A5:2 G#5:2 F5:4 E5:8', g2: 'E5:2 E5:2 B5:4 A5:2 G#5:2 F5:4 | F5:2 A5:2 D6:4 C6:4 A5:4', g3: 'A5:4 C6:4 E6:4 C6:4 | C6:4 A5:4 F5:4 A5:4', g4: 'B5:4 D6:4 G6:8 | G#6:16',
+        h1: 'C6:4 F6:4 E6:4 C6:4 | D6:4 B5:4 G5:4 B5:4', h2: 'C6:6 B5:2 A5:4 E5:4 | A5:16', h3: 'F5:4 A5:4 D6:4 F6:4 | E6:4 D6:4 B5:4 G#5:4', h4: 'A5:4 C6:4 F6:8 | E6:4 F6:4 G#6:4 B6:4' },
+      sec: { intro: { ch: ['E', 'F'] }, A: { ch: ['E', 'F', 'E', 'Dm', 'Am', 'F', 'G', 'E'], mel: ['g1', 'g2', 'g3', 'g4'] }, B: { ch: ['F', 'G', 'Am', 'Am', 'Dm', 'E', 'F', 'E'], mel: ['h1', 'h2', 'h3', 'h4'] } },
+      form: ['intro', 'A', 'B+', 'A+', 'B+'], loopFrom: 1 },
+    // 第 8 關 軌道攀升：A 利地亞、140 BPM 上揚 Trance（超級鋸齒、反拍開鈸、雙八度琶音）
+    s8: { bpm: 140, key: 'G', tr: 2, scale: 'lydian', lead: 'supersaw', harm: 'sixth', drums: 'electroTrance', bass: 'oct16', arp: 'trance16', pad: 'supersaw',
+      ph: { i1: 'D5:4 G5:4 B5:6 A5:2 | C#6:4 B5:4 A5:8', i2: 'B5:4 G5:4 E5:4 G5:4 | E6:6 D6:2 C6:4 G5:4', i3: 'D6:4 B5:4 G5:4 B5:4 | A5:6 F#5:2 D5:4 F#5:4', i4: 'E5:4 G5:4 C6:4 E6:4 | D6:12 r:4',
+        j1: 'E6:4 G6:4 E6:4 C6:4 | F#6:4 D6:4 A5:4 D6:4', j2: 'D6:6 B5:2 F#5:4 B5:4 | B5:4 E6:4 G6:8', j3: 'G6:6 E6:2 C6:4 E6:4 | F#6:4 A6:4 D6:8', j4: 'B5:8 D6:4 G6:4 | G6:16' },
+      sec: { intro: { ch: ['G', 'A'] }, A: { ch: ['G', 'A', 'Em', 'C', 'G', 'D', 'C', 'D'], mel: ['i1', 'i2', 'i3', 'i4'] }, B: { ch: ['C', 'D', 'Bm', 'Em', 'C', 'D', 'G', 'G'], mel: ['j1', 'j2', 'j3', 'j4'] } },
+      form: ['intro', 'A', 'B+', 'A+', 'B+'], loopFrom: 1 },
+    // 第 8 關 BOSS：E 小調、178 BPM 電子
+    boss8: { bpm: 178, key: 'E', scale: 'minor', lead: 'supersaw', harm: 'third', drums: 'electroBoss', bass: 'oct16', arp: 'up16', pad: 'supersaw',
+      ph: { m1: 'E5:2 G5:2 B5:4 A5:2 G5:2 F#5:4 | G5:2 F#5:2 E5:4 B4:8', m2: 'C5:2 E5:2 G5:4 A5:4 G5:4 | F#5:2 A5:2 D6:4 C6:4 A5:4', m3: 'E5:2 G5:2 B5:4 E6:4 B5:4 | C6:4 B5:4 A5:4 G5:4', m4: 'A5:4 C6:4 E6:8 | D#6:8 F#6:8',
+        n1: 'E6:4 D6:4 C6:4 G5:4 | F#5:4 A5:4 D6:8', n2: 'B5:6 A5:2 G5:4 F#5:4 | E5:16', n3: 'C6:4 B5:4 A5:4 E5:4 | D#5:4 F#5:4 B5:8', n4: 'E6:8 C6:4 G5:4 | F#5:4 A5:4 D#6:4 F#6:4' },
+      sec: { intro: { ch: ['Em', 'B'] }, A: { ch: ['Em', 'C', 'D', 'Bm', 'Em', 'C', 'Am', 'B'], mel: ['m1', 'm2', 'm3', 'm4'] }, B: { ch: ['C', 'D', 'Em', 'Em', 'Am', 'B', 'C', 'B'], mel: ['n1', 'n2', 'n3', 'n4'] } },
+      form: ['intro', 'A', 'B+', 'A+', 'B+'], loopFrom: 1 },
+    // 第 9 關 異形巢穴：C 弗里吉亞、96 BPM 詭譎（特雷門琴、合唱 Pad、持續低音、心跳鼓）
+    s9: { bpm: 96, key: 'A', tr: 3, scale: 'phrygian', lead: 'theremin', harm: null, drums: 'eerie', bass: 'drone', bassWave: 'triangle', arp: 'down8', pad: 'choir', introNoDrums: true,
+      ph: { o1: 'E5:8 F5:4 E5:4 | D5:6 F5:2 E5:8', o2: 'A5:8 Bb5:4 A5:4 | G5:12 r:4', o3: 'E5:4 A5:4 C6:6 Bb5:2 | A5:6 G5:2 F5:4 D5:4', o4: 'C5:4 F5:4 A5:8 | G#5:12 r:4',
+        p1: 'D6:8 C6:4 A5:4 | Bb5:8 F5:8', p2: 'G5:6 Bb5:2 D6:8 | C#6:12 r:4', p3: 'F6:8 E6:4 D6:4 | D6:6 C6:2 Bb5:8', p4: 'G#5:8 B5:4 D6:4 | E6:16' },
+      sec: { intro: { ch: ['Am', 'Bb', 'Am', 'E'] }, A: { ch: ['Am', 'Bb', 'Am', 'Gm', 'Am', 'Bb', 'F', 'E'], mel: ['o1', 'o2', 'o3', 'o4'] }, B: { ch: ['Dm', 'Bb', 'Gm', 'A', 'Dm', 'Bb', 'E', 'E'], mel: ['p1', 'p2', 'p3', 'p4'] } },
+      form: ['intro', 'A', 'B+', 'A+', 'B+'], loopFrom: 1 },
+    // 第 9 關 BOSS：D 和聲小調、136 BPM（方波主音、切分貝斯、合唱）
+    boss9: { bpm: 136, key: 'E', tr: -2, scale: 'harm', lead: 'square', harm: 'third', drums: 'eerieBoss', bass: 'synco', arp: 'up16', pad: 'choir',
+      ph: { q1: 'E5:4 G5:2 F#5:2 E5:4 B4:4 | C5:4 B4:2 A4:2 B4:8', q2: 'C5:4 E5:4 G5:4 F#5:4 | D#5:8 F#5:8', q3: 'E5:2 G5:2 B5:4 E6:4 D#6:4 | E6:2 D6:2 B5:4 G5:8', q4: 'A5:4 C6:4 E6:4 C6:4 | B5:8 D#6:8',
+        r1: 'G5:4 C6:4 E6:4 C6:4 | D6:4 A5:4 F#5:4 A5:4', r2: 'B5:6 A5:2 F#5:4 D5:4 | E5:16', r3: 'A5:4 C6:4 E6:4 A6:4 | F#6:4 D#6:4 B5:4 F#5:4', r4: 'G5:4 C6:4 E6:8 | D#6:16' },
+      sec: { intro: { ch: ['Em', 'B'] }, A: { ch: ['Em', 'Em', 'C', 'B', 'Em', 'Em', 'Am', 'B'], mel: ['q1', 'q2', 'q3', 'q4'] }, B: { ch: ['C', 'D', 'Bm', 'Em', 'Am', 'B', 'C', 'B'], mel: ['r1', 'r2', 'r3', 'r4'] } },
+      form: ['intro', 'A', 'B+', 'A+', 'B+'], loopFrom: 1 },
+    // 第 10 關 深宇宙：降 E 小調、128 BPM 史詩空靈（玻璃鐘聲主音、合唱 Pad、史詩通鼓、閃爍鐘聲琶音）
+    s10: { bpm: 128, key: 'D', tr: 1, scale: 'minor', lead: 'glass', harm: 'sixth', drums: 'epicSpace', bass: 'pulse8', arp: 'bell8', pad: 'choir', introNoDrums: true,
+      ph: { s1: 'A5:8 D6:4 E6:4 | F6:8 D6:8', s2: 'C6:6 A5:2 F5:8 | G5:4 C6:4 E6:8', s3: 'D6:8 Bb5:4 G5:4 | F5:4 Bb5:4 D6:8', s4: 'E6:8 C#6:4 A5:4 | A5:16',
+        t1: 'F6:6 E6:2 D6:4 Bb5:4 | G6:6 F6:2 E6:4 C6:4', t2: 'F6:8 A6:8 | A6:4 G6:4 F6:4 E6:4', t3: 'D6:4 G6:4 Bb6:8 | A6:4 E6:4 C#6:8', t4: 'D6:8 F6:4 Bb6:4 | A6:16' },
+      sec: { intro: { ch: ['Dm', 'Bb', 'Gm', 'A'] }, A: { ch: ['Dm', 'Bb', 'F', 'C', 'Gm', 'Bb', 'A', 'A'], mel: ['s1', 's2', 's3', 's4'] }, B: { ch: ['Bb', 'C', 'Dm', 'Dm', 'Gm', 'A', 'Bb', 'A'], mel: ['t1', 't2', 't3', 't4'] } },
+      form: ['intro', 'A', 'B+', 'A+', 'B+'], loopFrom: 1 },
+    // 最終 BOSS：降 B 和聲小調、188 BPM 史詩電子（合唱＋超級鋸齒＋Trance 琶音）
+    boss10: { bpm: 188, key: 'A', tr: 1, scale: 'harm', lead: 'supersaw', harm: 'sixth', drums: 'epicBoss', bass: 'oct16', arp: 'trance16', pad: 'choir',
+      ph: { u1: 'A5:2 C6:2 E6:4 D6:2 C6:2 B5:4 | C6:2 B5:2 A5:4 E5:8', u2: 'F5:2 A5:2 C6:4 D6:4 C6:4 | B5:2 G#5:2 E5:4 B5:4 E6:4', u3: 'A5:2 C6:2 E6:4 A6:4 E6:4 | F6:4 E6:4 D6:4 C6:4', u4: 'D6:4 B5:4 G5:4 B5:4 | G#5:4 B5:4 E6:4 G#6:4',
+        v1: 'A6:4 G6:4 F6:4 C6:4 | B5:4 D6:4 G6:8', v2: 'E6:6 D6:2 C6:4 B5:4 | A5:16', v3: 'F6:4 E6:4 D6:4 A5:4 | G#5:4 B5:4 E6:8', v4: 'A6:8 F6:4 C6:4 | B5:4 E6:4 G#6:4 B6:4' },
+      sec: { intro: { ch: ['Am', 'F', 'G', 'E'] }, A: { ch: ['Am', 'F', 'Dm', 'E', 'Am', 'F', 'G', 'E'], mel: ['u1', 'u2', 'u3', 'u4'] }, B: { ch: ['F', 'G', 'Em', 'Am', 'Dm', 'E', 'F', 'E'], mel: ['v1', 'v2', 'v3', 'v4'] } },
+      form: ['intro', 'A', 'B+', 'A+', 'B+'], loopFrom: 1 },
     ending: { bpm: 88, key: 'C', scale: 'major', lead: 'soft', harm: 'third', drums: 'ballad', bass: 'ballad', arp: 'broken8', pad: 'soft', introNoDrums: true,
       ph: { o1: 'E5:6 D5:2 C5:4 G5:4 | G5:8 D5:8', o2: 'C5:6 D5:2 E5:4 A5:4 | G5:12 r:4', o3: 'A5:6 G5:2 F5:4 C6:4 | G5:8 E5:8', o4: 'F5:6 E5:2 D5:4 A5:4 | G5:8 B4:4 D5:4',
         p1: 'C6:6 B5:2 A5:4 E5:4 | F5:6 G5:2 A5:8', p2: 'G5:6 F5:2 E5:4 C5:4 | D5:12 G4:4', p3: 'A5:4 C6:4 F6:4 E6:4 | D6:6 C6:2 B5:4 D6:4', p4: 'C6:16 | r:16' },
@@ -248,7 +319,8 @@
   /* ---------------- 編曲 → 事件列表 ---------------- */
   function arrange(S) {
     const ev = []; // {i:instrument, s:step, l:len, m:midi, v:vel}
-    const keyPc = PCN[S.key[0]] + (S.key[1] === '#' ? 1 : S.key[1] === 'b' ? -1 : 0);
+    const TR = S.tr || 0; // 整首移調（半音）
+    const keyPc = (PCN[S.key[0]] + (S.key[1] === '#' ? 1 : S.key[1] === 'b' ? -1 : 0) + TR + 24) % 12;
     const scale = SCALES[S.scale];
     const oct = S.oct !== undefined ? S.oct : -12;
     let step = 0, loopStep = 0; const secStarts = [];
@@ -265,7 +337,7 @@
           const plen = sec.bars1 ? 16 : 32;
           if (p.len !== plen) console.warn('phrase length', S.ph === undefined, pn, p.len);
           for (const n of p.notes) {
-            const m = n[2] + oct, st = step + off + n[0], strong = (n[0] % 8) === 0;
+            const m = n[2] + oct + TR, st = step + off + n[0], strong = (n[0] % 8) === 0;
             ev.push({ i: 'lead', s: st, l: n[1], m, v: strong ? 1 : 0.85 });
             if ((full || S.once) && S.harm && n[1] >= 2) {
               const pc = ((m % 12) - keyPc + 24) % 12, idx = scale.indexOf(pc);
@@ -279,7 +351,7 @@
         }
       }
       for (let b = 0; b < bars; b++) {
-        const parts = sec.ch[b].split('|').map(parseChord);
+        const parts = sec.ch[b].split('|').map(parseChord).map((q) => ({ root: (q.root + TR + 24) % 12, iv: q.iv }));
         const chAt = (s) => parts[Math.min(parts.length - 1, Math.floor(s / (16 / parts.length)))];
         const bs = step + b * 16, lastBar = b === bars - 1;
         // Pad
@@ -289,13 +361,17 @@
         }
         // 琶音
         if (S.arp && (full || isIntro || S.arpAlways)) {
-          const sp = S.arp === 'up16' ? 1 : 2;
+          const A16 = S.arp === 'up16' || S.arp === 'down16' || S.arp === 'trance16', sp = A16 ? 1 : 2;
           for (let s = 0; s < 16; s += sp) {
             const c = chAt(s), tones = c.iv.slice(0, 3).map((iv) => 60 + ((c.root + iv) % 12)).sort((a, b) => a - b);
             tones.push(tones[0] + 12);
-            let k = (s / sp) % 4;
-            if (S.arp === 'broken8') k = [0, 2, 1, 2, 3, 2, 1, 2][(s / sp) % 8];
-            ev.push({ i: 'arp', s: bs + s, l: sp, m: tones[k] + (S.arp === 'broken8' ? 0 : 12 * ((s >> 3) & 1) * (full ? 1 : 0)), v: s % 4 === 0 ? 1 : 0.75 });
+            let k = (s / sp) % 4, up = 12 * ((s >> 3) & 1) * (full ? 1 : 0);
+            if (S.arp === 'broken8') { k = [0, 2, 1, 2, 3, 2, 1, 2][(s / sp) % 8]; up = 0; }
+            else if (S.arp === 'down16') k = 3 - k;
+            else if (S.arp === 'trance16') { const q = [0, 1, 2, 3, 2, 3, 1, 2][s % 8]; k = q; up = (s % 8) >= 4 ? 12 : 0; }
+            else if (S.arp === 'bell8') { if (!(s % 4 === 0 || s === 6 || s === 14)) continue; k = [3, 2, 1, 2, 0, 1, 2, 3][(s / 2) % 8]; up = 12; }
+            else if (S.arp === 'down8') { k = [3, 2, 1, 0, 2, 1, 0, 1][(s / 2) % 8]; up = 0; }
+            ev.push({ i: 'arp', s: bs + s, l: sp, m: tones[k] + up, v: s % 4 === 0 ? 1 : 0.75 });
           }
         }
         // 貝斯
@@ -314,6 +390,9 @@
         else if (pat === 'synco') [[0, 3, 0], [3, 3, 0], [6, 2, 7], [8, 3, 12], [11, 3, 7], [14, 2, 10]].forEach((q) => B(q[0], q[1], q[2]));
         else if (pat === 'half') { B(0, 6, 0); B(6, 2, 7); B(8, 6, 0); B(14, 2, 12); }
         else if (pat === 'ballad') { B(0, 8, 0); B(8, 8, 7, 0.8); }
+        else if (pat === 'march') { B(0, 4, 0); B(4, 4, 7, 0.85); B(8, 4, 0); B(12, 2, 7, 0.85); B(14, 2, 12, 0.8); }
+        else if (pat === 'pulse8') for (let s = 0; s < 16; s += 2) B(s, 2, s === 14 ? 12 : 0, s % 4 === 0 ? 1 : 0.7);
+        else if (pat === 'drone') { B(0, 16, 0, 0.75); B(0, 16, 7, 0.4); if (b % 2) B(12, 4, 1, 0.5); }
         else if (pat === 'fanfare') for (let pi = 0; pi < parts.length; pi++) ev.push({ i: 'bass', s: bs + pi * 16 / parts.length, l: 16 / parts.length, m: 48 + parts[pi].root, v: 1 });
         // 鼓
         if (!(isIntro && S.introNoDrums)) {
@@ -327,6 +406,7 @@
             if (fill && s >= 12) { ev.push({ i: 'snare', s: bs + s, v: 0.5 + (s - 12) * 0.15 }); if (s % 2) ev.push({ i: 'tom', s: bs + s, m: s === 13 ? 50 : 43, v: 0.8 }); if (D.k.indexOf(s) >= 0) ev.push({ i: 'kick', s: bs + s, v: 1 }); continue; }
             if (D.k.indexOf(s) >= 0) ev.push({ i: 'kick', s: bs + s, v: s % 4 === 0 ? 1 : 0.85 });
             if (D.s.indexOf(s) >= 0) ev.push({ i: 'snare', s: bs + s, v: soft });
+            else if (D.g && D.g.indexOf(s) >= 0) ev.push({ i: 'snare', s: bs + s, v: 0.3 * soft });
             if (D.clap && D.s.indexOf(s) >= 0) ev.push({ i: 'clap', s: bs + s, v: 0.75 * soft });
             if (D.oh.indexOf(s) >= 0) ev.push({ i: 'ohat', s: bs + s, v: 0.8 * soft });
             else if (D.h && s % (16 / D.h) === 0) ev.push({ i: 'hat', s: bs + s, v: (s % 4 === 0 ? 0.9 : s % 2 === 0 ? 0.7 : 0.5) * soft });
@@ -488,7 +568,11 @@
       supersaw: { o: [['sawtooth', -18], ['sawtooth', -7], ['sawtooth', 7], ['sawtooth', 18]], f: [1800, 6400, 3000], a: 0.008 },
       brass: { o: [['sawtooth', -6], ['sawtooth', 7]], f: [700, 4200, 2200], a: 0.05 },
       square: { o: [['square', -5], ['sawtooth', 6]], f: [1200, 4600, 2400], a: 0.008 },
-      soft: { o: [['triangle', 0], ['sine', 1200]], f: [2000, 3500, 2600], a: 0.03 }
+      soft: { o: [['triangle', 0], ['sine', 1200]], f: [2000, 3500, 2600], a: 0.03 },
+      horn: { o: [['sawtooth', -5], ['sawtooth', 5], ['square', 0]], f: [500, 2600, 1500], a: 0.06, vib: 7 },        // 冰原：圓潤號角
+      dist: { o: [['square', -12], ['sawtooth', 9], ['square', 1205]], f: [2600, 7200, 3800], a: 0.004, vib: 16 },   // 火山：失真主音
+      glass: { o: [['triangle', 0], ['sine', 1200], ['sine', 1902]], f: [3200, 6000, 4200], a: 0.006, vib: 6 },      // 深宇宙：玻璃鐘聲
+      theremin: { o: [['sine', 0], ['triangle', 2]], f: [1600, 2600, 2000], a: 0.09, vib: 42 }                       // 巢穴：特雷門琴
     };
     const LT = LEADS[S.lead];
     // 側鏈：每次大鼓瞬間把 Pad／貝斯／琶音／主旋律往下壓
@@ -521,7 +605,7 @@
       if (dur > 0.24) {
         const lfo = c.createOscillator(); lfo.frequency.value = 5.4;
         lg = c.createGain();
-        lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(0, t + 0.12); lg.gain.linearRampToValueAtTime(11, t + Math.min(dur, 0.5));
+        lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(0, t + 0.12); lg.gain.linearRampToValueAtTime(LT.vib || 11, t + Math.min(dur, 0.5));
         lfo.connect(lg); lfo.start(t); lfo.stop(end);
       }
       for (const od of LT.o) {
@@ -550,7 +634,7 @@
       }
     }
     function arpNote(e) {
-      const t = T(e.s), dur = T(e.l) * 0.9, piano = S.arp === 'broken8';
+      const t = T(e.s), dur = T(e.l) * 0.9, piano = S.arp === 'broken8' || S.arp === 'bell8' || S.arp === 'down8';
       const o = c.createOscillator(); o.type = piano ? 'triangle' : (electro ? 'sawtooth' : 'square'); o.frequency.value = mtof(e.m);
       const o2 = electro && !piano ? c.createOscillator() : null;
       if (o2) { o2.type = 'sawtooth'; o2.frequency.value = mtof(e.m); o2.detune.value = 8; }
@@ -569,7 +653,7 @@
       fl.frequency.setValueAtTime(openF, t); fl.frequency.setTargetAtTime(closeF, t + 0.005, 0.055);
       const g = c.createGain(); const end = adsr(g, t, dur, 0.003, 0.12, 0.72, 0.045, e.v);
       fl.connect(g); g.connect(BUS.bass);
-      const o1 = c.createOscillator(); o1.type = S.bass === 'ballad' ? 'triangle' : 'sawtooth'; o1.frequency.value = f; o1.connect(fl);
+      const o1 = c.createOscillator(); o1.type = S.bassWave || (S.bass === 'ballad' ? 'triangle' : 'sawtooth'); o1.frequency.value = f; o1.connect(fl);
       const o2 = c.createOscillator(); o2.type = 'sine'; o2.frequency.value = electro ? f * 0.5 : f;
       const g2 = c.createGain(); g2.gain.value = electro ? 0.5 : 0.45; o2.connect(g2); g2.connect(g);
       o1.start(t); o1.stop(end); o2.start(t); o2.stop(end);
@@ -893,6 +977,8 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 /* ---------- 捲動地形（每關不同主題） ---------- */
 let CUR_STAGE = 1;
+/* 數值難度用的關卡等級：1〜5 照舊，第 6 關後每關只加 0.4，避免彈數／彈牆缺口失控 */
+function SLV() { return CUR_STAGE <= 5 ? CUR_STAGE : 5 + (CUR_STAGE - 5) * 0.4; }
 const TILE = 32, COLS = W / TILE, ROADX = 368;
 const SEA_COLS = ['#1b4f8a', '#1b508b', '#1c518c', '#1b508b'];
 const FIELD_COLS = ['#7a9a3a', '#a8a24a', '#5f8a30', '#b58f4a', '#8aa548'];
@@ -969,6 +1055,7 @@ function lerpCol(a, b, t) {
 }
 
 function drawTerrain(scroll, time) {
+  if (CUR_STAGE >= 6) { drawTerrainX(scroll, time); return; }
   const r0 = Math.floor(scroll / TILE) - (CUR_STAGE === 3 ? 3 : 0), r1 = Math.floor((scroll + H) / TILE) + 1;
   const cells = [];
   for (let r = r0; r <= r1; r++) {
@@ -1205,10 +1292,12 @@ function seedStars() {
   for (let i = 0; i < 28; i++) nearStars.push({ x: Math.random() * W, y: Math.random() * 900, s: 1.6 + Math.random() * 2.8, l: 4 + Math.random() * 10 });
 }
 seedStars();
-function stageHasStars() { return CUR_STAGE === 4 || CUR_STAGE === 5; }
+function stageHasStars() { return CUR_STAGE === 4 || CUR_STAGE === 5 || CUR_STAGE >= 8; }
 function starFade(scroll) {
   if (CUR_STAGE === 4) return 0.55;
   if (CUR_STAGE === 5) return clamp(((scroll == null ? (typeof G !== 'undefined' && G ? G.scroll : 0) : scroll) - 2200) / 900, 0, 1);
+  if (CUR_STAGE === 8) return clamp(((scroll == null ? (typeof G !== 'undefined' && G ? G.scroll : 0) : scroll) - 1500) / 900, 0, 1);
+  if (CUR_STAGE >= 9) return CUR_STAGE === 9 ? 0.7 : 1;
   return 0;
 }
 function updateStars(dt, scrollSpeed, scroll) {
@@ -1232,7 +1321,7 @@ function drawFarStars(scroll, time) {
 }
 function drawNearStars(scroll) {
   const a = starFade(scroll);
-  if (a <= 0 || CUR_STAGE !== 5) return;
+  if (a <= 0 || !(CUR_STAGE === 5 || CUR_STAGE === 8 || CUR_STAGE === 10)) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const s of nearStars) {
@@ -1252,10 +1341,15 @@ const CLOUD_STYLE = [null,
   [225, 195, 150, 0.10, 0.20, 4, 5],
   [110, 110, 115, 0.16, 0.28, 4, 4],
   [70, 85, 120, 0.12, 0.24, 4, 5],
-  [255, 255, 255, 0.16, 0.28, 5, 3]
+  [255, 255, 255, 0.16, 0.28, 5, 3],
+  [236, 246, 255, 0.18, 0.32, 5, 5],
+  [70, 50, 48, 0.20, 0.34, 5, 4],
+  [255, 214, 200, 0.16, 0.30, 6, 4],
+  [0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0]
 ];
 const clouds = [];
-function hideClouds() { return CUR_STAGE === 5 && typeof G !== 'undefined' && G && G.scroll > 2400; }
+function hideClouds() { const g = typeof G !== 'undefined' && G; return (CUR_STAGE === 5 && g && G.scroll > 2400) || (CUR_STAGE === 8 && g && G.scroll > 1700) || CUR_STAGE >= 9; }
 function newCloud(y, layer) {
   const far = layer === 'far';
   const blobs = [];
@@ -1307,11 +1401,13 @@ function drawClouds() { drawCloudLayer('far'); drawCloudLayer('near'); }
 /* 近景微粒（沙塵／海霧／煙塵，半透明且不擋子彈） */
 const motes = [];
 function initMotes() {
+  if (CUR_STAGE >= 6) { initMotesX(); return; }
   motes.length = 0;
   const n = CUR_STAGE === 2 || CUR_STAGE === 4 ? 14 : CUR_STAGE === 3 ? 10 : 8;
   for (let i = 0; i < n; i++) motes.push({ x: Math.random() * W, y: Math.random() * H, s: rand(1.6, 2.3), r: rand(1, 3), a: rand(0.06, 0.16), w: rand(6, 16) });
 }
 function updateMotes(dt, scrollSpeed) {
+  if (CUR_STAGE >= 6) { updateMotesX(dt, scrollSpeed); return; }
   for (const m of motes) {
     m.y += scrollSpeed * m.s * dt;
     m.x += Math.sin(m.y * 0.02 + m.r) * 8 * dt;
@@ -1319,6 +1415,7 @@ function updateMotes(dt, scrollSpeed) {
   }
 }
 function drawMotes() {
+  if (CUR_STAGE >= 6) { drawMotesX(); return; }
   if (hideClouds()) return;
   const col = CUR_STAGE === 2 ? '210,170,110' : CUR_STAGE === 4 ? '180,200,230' : CUR_STAGE === 3 ? '160,160,170' : '230,235,245';
   for (const m of motes) {
@@ -1338,6 +1435,7 @@ function eachBand(scroll, spd, spacing, fn) {
   for (let i = i0; i <= i1; i++) fn(i, silY(i * spacing, scroll, spd, spacing));
 }
 function drawFarSilhouettes(scroll, time) {
+  if (CUR_STAGE >= 6) { drawFarX(scroll, time); return; }
   if (CUR_STAGE === 1) {
     eachBand(scroll, 0.32, 200, (i, y) => {
       const h1 = hash(i, 1, 11), h2 = hash(i, 2, 12);
@@ -2360,6 +2458,8 @@ function updateEBullets(dt) {
       b.vx *= ns / sp; b.vy *= ns / sp;
     }
     if (b.drag) { const f = Math.max(0, 1 - b.drag * dt); b.vx *= f; b.vy *= f; }
+    if (b.curve) { const cc = Math.cos(b.curve * dt), ss = Math.sin(b.curve * dt), vx = b.vx * cc - b.vy * ss; b.vy = b.vx * ss + b.vy * cc; b.vx = vx; } // 弧線彈
+    if (b.ret !== undefined) { b.ret -= dt; if (b.ret <= 0) { const a2 = aimAng(b.x, b.y), sp2 = b.retSpd * ((G && G.bspd) || 1); b.vx = Math.cos(a2) * sp2; b.vy = Math.sin(a2) * sp2; b.drag = 0; b.ret = undefined; } } // 停頓後轉向自機
     if (b.fuse !== undefined) {
       b.fuse -= dt;
       if (b.fuse <= 0) { eBullets.splice(i, 1); if (b.burst) burstBullet(b); continue; }
@@ -2607,6 +2707,8 @@ function every(o, k, iv, dt) {
 }
 /* 雷射光束（先預警再發射） */
 const beams = [];
+/* 光束配色 [預警, 外暈, 本體]（fire＝熔岩噴泉、ice＝冰晶、void＝虛空） */
+const BEAM_PAL = { def: ['255,60,80', '255,60,120', '255,140,200'], fire: ['255,140,40', '255,90,20', '255,190,80'], ice: ['120,220,255', '80,180,255', '190,240,255'], void: ['190,90,255', '150,60,255', '220,170,255'], bio: ['160,255,90', '110,220,60', '210,255,150'] };
 function beam(x, y0, w, warn, dur, follow) { beams.push({ x, y0, w, warn, dur, t: 0, follow }); SFX.play('alarm'); }
 function updateBeams(dt) {
   const p = player;
@@ -2621,15 +2723,16 @@ function updateBeams(dt) {
 function drawBeams() {
   for (const b of beams) {
     if (b.t < b.warn) {
-      const a = 0.35 + 0.35 * Math.sin(b.t * 30);
-      ctx.fillStyle = 'rgba(255,60,80,' + a + ')'; ctx.fillRect(b.x - 1.5, b.y0, 3, H - b.y0);
-      ctx.strokeStyle = 'rgba(255,80,100,' + (a * 0.6) + ')'; ctx.lineWidth = 1; ctx.strokeRect(b.x - b.w / 2, b.y0, b.w, H - b.y0);
+      const a = 0.35 + 0.35 * Math.sin(b.t * 30), BP2 = BEAM_PAL[b.pal] || BEAM_PAL.def;
+      ctx.fillStyle = 'rgba(' + BP2[0] + ',' + a + ')'; ctx.fillRect(b.x - 1.5, b.y0, 3, H - b.y0);
+      ctx.strokeStyle = 'rgba(' + BP2[0] + ',' + (a * 0.6) + ')'; ctx.lineWidth = 1; ctx.strokeRect(b.x - b.w / 2, b.y0, b.w, H - b.y0);
     } else {
       const k = Math.min(1, (b.t - b.warn) / 0.1) * Math.min(1, (b.warn + b.dur - b.t) / 0.15);
       const w = b.w * k * (0.9 + Math.random() * 0.2);
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = 'rgba(255,60,120,0.45)'; ctx.fillRect(b.x - w * 0.7, b.y0, w * 1.4, H - b.y0);
-      ctx.fillStyle = 'rgba(255,140,200,0.8)'; ctx.fillRect(b.x - w / 2, b.y0, w, H - b.y0);
+      const BP2 = BEAM_PAL[b.pal] || BEAM_PAL.def;
+      ctx.fillStyle = 'rgba(' + BP2[1] + ',0.45)'; ctx.fillRect(b.x - w * 0.7, b.y0, w * 1.4, H - b.y0);
+      ctx.fillStyle = 'rgba(' + BP2[2] + ',0.8)'; ctx.fillRect(b.x - w / 2, b.y0, w, H - b.y0);
       ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fillRect(b.x - w / 5, b.y0, w / 2.5, H - b.y0);
       ctx.restore();
     }
@@ -2779,8 +2882,8 @@ UPD.gunship = function (e, dt) {
     if (e.fireT <= 0 && canFire(e)) {
       e.shotN++;
       const m = e.shotN % 4;
-      if (m === 0) ring(e.x, e.y + 10, 12 + CUR_STAGE, 120, e.t);
-      else if (m === 2 && CUR_STAGE >= 2) accelRing(e.x, e.y + 10, 10 + CUR_STAGE * 2, e.t);
+      if (m === 0) ring(e.x, e.y + 10, 12 + Math.round(SLV()), 120, e.t);
+      else if (m === 2 && CUR_STAGE >= 2) accelRing(e.x, e.y + 10, 10 + Math.round(SLV() * 2), e.t);
       else { const n = CUR_STAGE >= 3 ? 5 : 3; aimShot(e.x - 20, e.y + 20, 175, 0.16, n); aimShot(e.x + 20, e.y + 20, 175, 0.16, n); }
       e.fireT = 1.35;
     }
@@ -3294,6 +3397,7 @@ UPD.gboss = function (b, dt) {
   if (b.phase === 1 && d.toP2(b)) { gbossPhase(b, 2); return; }
   if (b.phase === 2 && d.toP3 && d.toP3(b)) { gbossPhase(b, 3); if (b.morphT >= 0) return; }
   if (b.phase === 3 && d.toP4 && d.toP4(b)) { gbossPhase(b, 4); if (b.morphT >= 0) return; }
+  if (b.phase === 4 && d.toP5 && d.toP5(b)) { gbossPhase(b, 5); if (b.morphT >= 0) return; }
   b.cycle += dt;
   d.fire(b, dt);
   if (b.phase >= 3 && Math.random() < 0.25) particles.push({ t: 'smoke', x: b.x + rand(-(d.w || 120), d.w || 120), y: b.y + rand(-(d.h || 60), (d.h || 60) * 0.6), vx: 0, vy: 50, life: 0.9, max: 0.9, size: 10 });
@@ -3400,17 +3504,19 @@ function updateFlying(b, dt) {
   }
 }
 function drawFlying(b) {
+  const dc = (b.def && b.def.debris) || ['#5c606a', '#9a9eaa', '#ff7030'];
   for (const f of b.flying) {
     ctx.save(); ctx.globalAlpha = Math.min(1, f.life / 0.5); ctx.translate(f.x, f.y); ctx.rotate(f.rot);
-    rect(-f.w / 2, -f.h / 2, f.w, f.h, '#5c606a'); rect(-f.w / 2 + 2, -f.h / 2 + 2, f.w - 4, 3, '#9a9eaa');
-    rect(-f.w / 2, f.h / 2 - 3, f.w, 3, '#ff7030');
+    rect(-f.w / 2, -f.h / 2, f.w, f.h, dc[0]); rect(-f.w / 2 + 2, -f.h / 2 + 2, f.w - 4, 3, dc[1]);
+    rect(-f.w / 2, f.h / 2 - 3, f.w, 3, dc[2]);
     ctx.restore();
   }
 }
-function drawPlates(list) {
+function drawPlates(list, pc) {
+  pc = pc || ['#50545e', '#8a8e9a', '#30333a'];
   for (const r of list) {
     const [x, y, w, h] = r;
-    rect(x, y, w, h, '#50545e'); rect(x + 2, y + 2, w - 4, 3, '#8a8e9a'); rect(x, y + h - 3, w, 3, '#30333a');
+    rect(x, y, w, h, pc[0]); rect(x + 2, y + 2, w - 4, 3, pc[1]); rect(x, y + h - 3, w, 3, pc[2]);
     circ(x + 4, y + h / 2, 1.6, '#24262c'); circ(x + w - 4, y + h / 2, 1.6, '#24262c');
   }
 }
@@ -3418,7 +3524,7 @@ function drawPlates(list) {
 function drawFormBack(b, d) {
   const to = b.morphT >= 0 ? b.morphTo : b.form, mk = b.morphT >= 0 ? b.mk : 1;
   const u2 = b.form >= 2 ? 1 : to >= 2 ? mk : 0, u3 = b.form >= 3 ? 1 : to >= 3 ? mk : 0;
-  for (const [key, fm] of [['wings', 2], ['wings3', 3], ['wings4', 4]]) {
+  for (const [key, fm] of [['wings', 2], ['wings3', 3], ['wings4', 4], ['wings5', 5]]) {
     const w = d[key]; if (!w) continue;
     const u = b.form >= fm ? 1 : to >= fm ? mk : 0; if (u <= 0) continue;
     for (const sd of [-1, 1]) {
@@ -3430,7 +3536,7 @@ function drawFormBack(b, d) {
 }
 /* 裝甲板與攻擊型態的發光排氣口，畫在機體上層 */
 function drawFormFront(b, d) {
-  if (b.morphT < 0 && d.plates && d.plates[b.form]) drawPlates(d.plates[b.form]);
+  if (b.morphT < 0 && d.plates && d.plates[b.form]) drawPlates(d.plates[b.form], d.plateCol);
   const sp = d.spikes, sf = (sp && sp.form) || 3;
   const u3 = b.form >= sf ? 1 : (b.morphT >= 0 && b.morphTo >= sf) ? b.mk : 0;
   const u4 = b.form >= 4 ? 1 : (b.morphT >= 0 && b.morphTo >= 4) ? b.mk : 0;
@@ -3568,15 +3674,15 @@ DRW.missile = function (e) {
 
 /* ---------- 轟炸機（投下定時爆裂砲彈） ---------- */
 function bomber(fromLeft, y, o) {
-  return mkEnemy('bomber', fromLeft ? -60 : W + 60, y, Object.assign({ hp: 38 + CUR_STAGE * 6, r: 26, score: 3000, size: 44, dir: fromLeft ? 1 : -1, drop: 'medal' }, o));
+  return mkEnemy('bomber', fromLeft ? -60 : W + 60, y, Object.assign({ hp: 38 + SLV() * 6, r: 26, score: 3000, size: 44, dir: fromLeft ? 1 : -1, drop: 'medal' }, o));
 }
 UPD.bomber = function (e, dt) {
   e.x += e.dir * 58 * dt; e.y += 6 * dt;
-  if (e.x > 30 && e.x < W - 30 && canFire(e) && every(e, 'sh', 1.25 - CUR_STAGE * 0.07, dt)) shellDrop(e.x, e.y + 16, 150, 1.25, 6 + CUR_STAGE);
+  if (e.x > 30 && e.x < W - 30 && canFire(e) && every(e, 'sh', 1.25 - SLV() * 0.07, dt)) shellDrop(e.x, e.y + 16, 150, 1.25, 6 + Math.round(SLV()));
   if (CUR_STAGE >= 3 && canFire(e) && every(e, 'n', 2.2, dt)) needleBurst(e, 2, 0.12, 200, 0, 20);
 };
 DRW.bomber = function (e) {
-  const sk = SKINS[(CUR_STAGE - 1) * 2] || SKINS[0];
+  const sk = SKINS[(CUR_STAGE - 1) * 2] || SKINS[0]; // 第 6〜10 關配色見 stages2.js
   drawAir(e, () => {
     ctx.translate(e.x, e.y);
     poly([-50, -2, -12, -10, 12, -10, 50, -2, 50, 6, 12, 4, -12, 4, -50, 6], sk[1]);
@@ -3619,7 +3725,7 @@ DRW.kamikaze = function (e) {
 
 /* ---------- 雷射無人機（預警線 → 直射光束） ---------- */
 function laserDrone(x, o) {
-  return mkEnemy('laserdrone', x, -24, Object.assign({ hp: 9 + CUR_STAGE * 2, r: 14, score: 900, size: 24, st: 0, stopY: rand(80, 140), dir: x < W / 2 ? -1 : 1 }, o));
+  return mkEnemy('laserdrone', x, -24, Object.assign({ hp: 9 + SLV() * 2, r: 14, score: 900, size: 24, st: 0, stopY: rand(80, 140), dir: x < W / 2 ? -1 : 1 }, o));
 }
 UPD.laserdrone = function (e, dt) {
   if (e.st === 0) { e.y += 120 * dt; if (e.y >= e.stopY) { e.st = 1; e.t = 0; } }
@@ -3640,7 +3746,7 @@ DRW.laserdrone = function (e) {
 
 /* ---------- 彈牆艦（發射有缺口的彈牆） ---------- */
 function wallShip(x, o) {
-  return mkEnemy('wallship', x, -40, Object.assign({ hp: 30 + CUR_STAGE * 6, r: 22, score: 2200, size: 38, st: 0, stopY: rand(70, 110), waves: 0, drop: 'medal' }, o));
+  return mkEnemy('wallship', x, -40, Object.assign({ hp: 30 + SLV() * 6, r: 22, score: 2200, size: 38, st: 0, stopY: rand(70, 110), waves: 0, drop: 'medal' }, o));
 }
 UPD.wallship = function (e, dt) {
   if (e.st === 0) { e.y += 100 * dt; if (e.y >= e.stopY) { e.st = 1; e.t = 0; } }
@@ -3648,7 +3754,7 @@ UPD.wallship = function (e, dt) {
     e.x += Math.sin(e.t * 1.2) * 20 * dt;
     if (e.t > 0.6 && canFire(e) && every(e, 'w', 1.7, dt)) {
       e.waves++; const gx = clamp(player.x + rand(-80, 80), 60, W - 60);
-      wallGap(e.y + 24, gx, 84 - CUR_STAGE * 3, 92);
+      wallGap(e.y + 24, gx, 84 - SLV() * 3, 92);
     }
     if (e.waves >= 3 + (CUR_STAGE >= 4 ? 1 : 0)) e.st = 2;
   } else e.y -= 80 * dt;
@@ -3672,7 +3778,7 @@ UPD.tmine = function (e, dt) {
   e.fuse -= dt;
   if (e.fuse <= 0 || e.y > player.y - 130) {
     e.dead = true;
-    if (e.y > 10 && dist2(e.x, e.y, player.x, player.y) > 90 * 90) { ring(e.x, e.y, 10 + CUR_STAGE * 2, 100, e.t, false, 'star'); explode(e.x, e.y, 18); }
+    if (e.y > 10 && dist2(e.x, e.y, player.x, player.y) > 90 * 90) { ring(e.x, e.y, 10 + Math.round(SLV() * 2), 100, e.t, false, 'star'); explode(e.x, e.y, 18); }
     else spark(e.x, e.y, 8, '#ff8060', 100);
   }
 };
@@ -4153,7 +4259,7 @@ const BOSS5 = { name: 'CRIMSON MOTHERSHIP', final: true, enterY: 165, enterSpd: 
 'use strict';
 function later(dt, fn) { G.pending.push({ t: G.t + dt, fn }); }
 function wave(n, gap, fn) { for (let i = 0; i < n; i++) later(i * gap, () => fn(i)); }
-function bossWarn() { G.warn = 3.6; G.bossMode = true; MUSIC.play(G.stage === 5 ? 'boss5' : 'boss'); }
+function bossWarn() { G.warn = 3.6; G.bossMode = true; MUSIC.play(bossTrack(G.stage)); }
 function grp(n, drop) { return { n, killed: 0, drop }; }
 
 function lineDown(x, n, o) { const g = grp(n, (o && o.drop) || null); wave(n, 0.32, () => fighter(x, -20, 'down', Object.assign({ group: g }, o))); }
@@ -4357,7 +4463,7 @@ const STAGES = [null,
   { sub: '沙漠峽谷強襲', tl: TL2, music: 's2', speed: 40 },
   { sub: '鋼鐵要塞都市', tl: TL3, music: 's3', speed: 40 },
   { sub: '夜之海・艦隊決戰', tl: TL4, music: 's4', speed: 40 },
-  { sub: '最終決戰・敵總部', tl: TL5, music: 's5', speed: 40 }
+  { sub: '突入宇宙・敵總部', tl: TL5, music: 's5', speed: 40, boss: 'boss5', warnTxt: 'THE ENEMY MOTHERSHIP IS APPROACHING' }
 ];
 
 /* ===== 新攻擊型敵人配置（依關卡遞增難度） ===== */
@@ -4387,6 +4493,1273 @@ for (let n = 1; n <= 5; n++) { STAGES[n].tl.push(...TL_EXTRA[n].filter((ev) => e
 
 </script>
 <script>
+/* 第 6〜10 關：背景地形、遠景、近景微粒、配色（每關獨立主題）
+   6 極地冰原・凍土要塞 / 7 熔岩火山帶 / 8 軌道攀升・太空站 / 9 小行星帶→異形巢穴 / 10 深宇宙・終焉帝星 */
+'use strict';
+
+/* ---- 第 6〜10 關敵機／戰車／砲艇配色 ---- */
+SKINS.push(['#d8e4ec', '#6f8fa8'], ['#56708a', '#a8c8dc'],   // 6 冰原：白／冰藍
+  ['#3a2420', '#a83018'], ['#4a2a1c', '#e06818'],               // 7 火山：黑岩／熔橙
+  ['#d8dce6', '#3a5cae'], ['#b89a40', '#f0e0a0'],               // 8 軌道：白／金
+  ['#4a2a3a', '#9a4a6a'], ['#34462a', '#86a84a'],               // 9 巢穴：肉紅／生物綠
+  ['#1c1a2c', '#7a40c8'], ['#2a1032', '#e040a0']);              // 10 深宇宙：黑紫／洋紅
+TANK_SKINS.push(['#c8d4dc', '#e4ecf2', '#8aa0b0', '#f0f6fa'], ['#3a2c28', '#54403a', '#2a1e1a', '#c05020'],
+  ['#9aa0ac', '#c0c6d0', '#6a707c', '#d8dce4'], ['#5a3040', '#7a4458', '#40202c', '#a05a74'], ['#2a2038', '#40305a', '#1a1428', '#8050c0']);
+GS_PAL.push(['#8aa2b4', '#c4d6e2', '#5a7286', '#dce8f0', '#f4fafc'], ['#3a2622', '#5a3a30', '#2a1a16', '#a04020', '#e07030'],
+  ['#8a92a8', '#b8c0d4', '#5a627a', '#d0d6e6', '#f0e0a0'], ['#5a2a3e', '#7a3a54', '#3e1c2a', '#9a5070', '#c07a94'], ['#2a1e40', '#40306a', '#1a1230', '#6a50a0', '#c080ff']);
+
+/* ---- 新彈種 ---- */
+BKIND.ice = { g: 'rgba(120,220,255,0.55)', c: '#e8fbff', s: 'diamond', r: 4 };        // 冰晶碎片
+BKIND.fire = { g: 'rgba(255,110,20,0.6)', c: '#ffd070', s: 'dot', r: 4.5 };          // 火球
+BKIND.spore = { g: 'rgba(170,255,60,0.5)', c: '#d8ff90', s: 'hollow', r: 5 };        // 孢子（緩速追蹤）
+BKIND.void = { g: 'rgba(170,70,255,0.6)', c: '#f0d0ff', s: 'dot', r: 5 };            // 虛空彈（弧線）
+
+/* ---- 共用 ---- */
+function rowsEach(scroll, fn) {
+  const r0 = Math.floor(scroll / TILE) - 1, r1 = Math.floor((scroll + H) / TILE) + 1;
+  for (let r = r0; r <= r1; r++) fn(r, Math.round(H - ((r + 1) * TILE - scroll)), r * TILE);
+}
+function worldY(d, scroll) { return H - (d - scroll); } // 世界距離 d → 螢幕 y
+function drawTerrainX(scroll, time) {
+  if (CUR_STAGE === 6) bg6(scroll, time);
+  else if (CUR_STAGE === 7) bg7(scroll, time);
+  else if (CUR_STAGE === 8) bg8(scroll, time);
+  else if (CUR_STAGE === 9) bg9(scroll, time);
+  else bg10(scroll, time);
+}
+function starTile(r, c, x, y, dim) {
+  const h = hash(r, c, 91);
+  if (h > 0.55) { ctx.fillStyle = 'rgba(255,255,255,' + ((0.25 + 0.6 * hash(r, c, 92)) * (dim || 1)) + ')'; const s = h > 0.95 ? 2 : 1; ctx.fillRect(x + h * 30, y + hash(r, c, 93) * 30, s, s); }
+}
+
+/* ================= 第 6 關：極地冰原 ================= */
+const S6_SHORE = 1700, S6_FORT = 4600;
+function s6Zone(d, x) {
+  if (d < S6_SHORE + 50 * Math.sin(x * 0.02)) return 0;          // 浮冰海
+  if (d < S6_FORT + 40 * Math.sin(x * 0.03)) return 1;           // 雪原
+  return 2;                                                      // 冰之要塞
+}
+function bg6(scroll, time) {
+  rowsEach(scroll, (r, y, d) => {
+    for (let c = 0; c < COLS; c++) {
+      const x = c * TILE, z = s6Zone(d, x + 16), h = hash(r, c, 61);
+      let col;
+      if (z === 0) col = ((r + (c >> 2)) & 1) ? '#14364a' : '#163a4f';
+      else if (z === 1) {
+        const rx = W / 2 + 130 * Math.sin(d * 0.0029) + 30 * Math.sin(d * 0.011);
+        col = Math.abs(x + 16 - rx) < 30 && d > S6_SHORE + 300 ? (h < 0.5 ? '#9fcbe4' : '#a6d0e8') : (h < 0.5 ? '#e4edf3' : '#dce7ee');
+      } else col = ((r & 1) ^ (c & 1)) ? '#6c8496' : '#647d8e';
+      ctx.fillStyle = col; ctx.fillRect(x, y, TILE + 1, TILE + 1);
+    }
+  });
+  // 浮冰
+  const k0 = Math.floor((scroll - 120) / 96), k1 = Math.floor((scroll + H + 120) / 96);
+  for (let k = k0; k <= k1; k++) for (let cc = 0; cc < 5; cc++) {
+    const hh = hash(k, cc, 7); if (hh < 0.42) continue;
+    const wd = k * 96 + 48 + (hash(k, cc, 8) - 0.5) * 40; if (wd > S6_SHORE - 60) continue;
+    const cx = cc * 96 + 48 + (hash(k, cc, 9) - 0.5) * 44, cy = worldY(wd, scroll), R = 22 + hh * 26;
+    ctx.fillStyle = 'rgba(0,10,20,0.35)'; ctx.beginPath();
+    for (let i = 0; i < 7; i++) { const a = i * TAU / 7 + hh * 3, rr = R * (0.75 + 0.35 * hash(k * 7 + i, cc, 10)); i ? ctx.lineTo(cx + 6 + Math.cos(a) * rr, cy + 8 + Math.sin(a) * rr) : ctx.moveTo(cx + 6 + Math.cos(a) * rr, cy + 8 + Math.sin(a) * rr); }
+    ctx.fill();
+    ctx.fillStyle = '#b8d6e6'; ctx.beginPath();
+    for (let i = 0; i < 7; i++) { const a = i * TAU / 7 + hh * 3, rr = R * (0.75 + 0.35 * hash(k * 7 + i, cc, 10)); i ? ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : ctx.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+    ctx.fill();
+    ctx.fillStyle = '#eef7fc'; ctx.beginPath(); ctx.arc(cx - 3, cy - 3, R * 0.62, 0, TAU); ctx.fill();
+  }
+  // 雪原細節／要塞細節
+  rowsEach(scroll, (r, y, d) => {
+    for (let c = 0; c < COLS; c++) {
+      const x = c * TILE, z = s6Zone(d, x + 16), h = hash(r, c, 62);
+      if (z === 0) {
+        if (h > 0.7) { ctx.strokeStyle = 'rgba(160,210,240,0.25)'; ctx.lineWidth = 1.5; const ox = Math.sin(time * 1.3 + h * 20) * 4; ctx.beginPath(); ctx.arc(x + 16 + ox, y + 16, 6, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+      } else if (z === 1) {
+        const rx = W / 2 + 130 * Math.sin(d * 0.0029) + 30 * Math.sin(d * 0.011);
+        if (Math.abs(x + 16 - rx) < 30 && d > S6_SHORE + 300) { if (h > 0.75) { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 4, y + h * 28); ctx.lineTo(x + 16, y + 12); ctx.lineTo(x + 28, y + 20); ctx.stroke(); } continue; }
+        if (h > 0.9) { // 雪松
+          const tx = x + 16, ty = y + 12;
+          ctx.fillStyle = 'rgba(40,60,90,0.25)'; ctx.beginPath(); ctx.ellipse(tx + 7, ty + 16, 10, 5, 0, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#2c5a48'; ctx.beginPath(); ctx.moveTo(tx, ty - 14); ctx.lineTo(tx + 11, ty + 10); ctx.lineTo(tx - 11, ty + 10); ctx.fill();
+          ctx.fillStyle = '#f4fafc'; ctx.beginPath(); ctx.moveTo(tx, ty - 14); ctx.lineTo(tx + 5, ty - 3); ctx.lineTo(tx - 5, ty - 3); ctx.fill();
+          ctx.fillRect(tx - 9, ty + 6, 18, 3);
+        } else if (h < 0.06) { ctx.fillStyle = 'rgba(120,150,180,0.35)'; ctx.beginPath(); ctx.ellipse(x + 16, y + 16, 9, 5, 0, 0, TAU); ctx.fill(); }
+        if (c === 11 || c === 12) { ctx.fillStyle = 'rgba(120,140,160,0.22)'; ctx.fillRect(x + (c === 11 ? 20 : 4), y, 5, TILE + 1); if (r % 2 === 0) { ctx.fillStyle = 'rgba(100,120,140,0.2)'; ctx.fillRect(x + (c === 11 ? 18 : 2), y + 6, 9, 3); } }
+      } else {
+        ctx.strokeStyle = '#4e6474'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, TILE, TILE);
+        if (h > 0.92) { ctx.fillStyle = 'rgba(190,240,255,0.85)'; ctx.beginPath(); ctx.moveTo(x + 8, y + 26); ctx.lineTo(x + 12, y + 4); ctx.lineTo(x + 17, y + 26); ctx.moveTo(x + 15, y + 26); ctx.lineTo(x + 21, y + 10); ctx.lineTo(x + 26, y + 26); ctx.fill(); }
+        else if (h > 0.84) { ctx.fillStyle = Math.floor(time * 3 + h * 9) % 2 ? '#7ff0ff' : '#2a5868'; ctx.fillRect(x + 13, y + 13, 6, 6); }
+        else if (h < 0.08) { ctx.fillStyle = '#4a5a68'; ctx.fillRect(x + 4, y + 4, 24, 24); ctx.fillStyle = '#e0c040'; for (let q = 0; q < 3; q++) ctx.fillRect(x + 4 + q * 9, y + 4, 4, 24); }
+        if (Math.abs(x + 16 - W / 2) < 40) { ctx.fillStyle = '#4a5e6c'; ctx.fillRect(x, y, TILE + 1, TILE + 1); if (r % 3 === 0) { ctx.fillStyle = '#a8f0ff'; ctx.fillRect(x + 14, y + 4, 4, 18); } }
+      }
+    }
+  });
+  // 岸邊雪崖陰影
+  const sy = worldY(S6_SHORE, scroll);
+  if (sy > -40 && sy < H + 40) { ctx.fillStyle = 'rgba(20,50,80,0.35)'; ctx.fillRect(0, sy, W, 10); }
+  const fy = worldY(S6_FORT, scroll);
+  if (fy > -40 && fy < H + 40) { ctx.fillStyle = '#34444e'; ctx.fillRect(0, fy - 4, W, 8); ctx.fillStyle = '#e0c040'; for (let x = 0; x < W; x += 24) ctx.fillRect(x, fy - 4, 12, 8); }
+}
+
+/* ================= 第 7 關：熔岩火山帶 ================= */
+const S7_FORGE = 4700;
+function s7Lava(d, x) {
+  const r1x = 140 + 70 * Math.sin(d * 0.004) + 20 * Math.sin(d * 0.013), w1 = 30 + 10 * Math.sin(d * 0.01);
+  if (Math.abs(x - r1x) < w1) return Math.abs(x - r1x) < w1 - 14 ? 2 : 1;
+  if (d > 1400 && d < 4300) { const r2x = 360 + 60 * Math.sin(d * 0.0035 + 2), w2 = 26 + 10 * Math.sin(d * 0.012 + 1); if (Math.abs(x - r2x) < w2) return Math.abs(x - r2x) < w2 - 14 ? 2 : 1; }
+  const lk = Math.sin(x * 0.02 + d * 0.0021) * Math.sin(d * 0.006 - x * 0.008);
+  if (lk > 0.82 && d > 600) return lk > 0.9 ? 2 : 1;
+  return 0;
+}
+function bg7(scroll, time) {
+  const lavaCells = [];
+  rowsEach(scroll, (r, y, d) => {
+    const forge = d > S7_FORGE;
+    for (let c = 0; c < COLS; c++) {
+      const x = c * TILE, h = hash(r, c, 71);
+      let col, lv = 0;
+      if (forge) {
+        const lane = Math.abs(x + 16 - W / 2) < 48;
+        col = lane ? '#241c1c' : ((r & 1) ^ (c & 1)) ? '#3c3434' : '#363030';
+        if (!lane && (c === 2 || c === 12)) lv = 2;
+      } else { lv = s7Lava(d, x + 16); col = h < 0.5 ? '#2b201d' : '#261c19'; }
+      if (lv) { const k = 0.5 + 0.5 * Math.sin(time * 2.2 + d * 0.02 + x * 0.03); col = lv === 2 ? lerpCol('#ff5a10', '#ffb030', k) : lerpCol('#a82a08', '#d84810', k); lavaCells.push(x, y, lv, h); }
+      ctx.fillStyle = col; ctx.fillRect(x, y, TILE + 1, TILE + 1);
+      if (!lv) {
+        if (forge) {
+          ctx.strokeStyle = '#2a2424'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, TILE, TILE);
+          if (h > 0.88) { ctx.fillStyle = '#1c1616'; ctx.fillRect(x + 6, y + 6, 20, 20); ctx.fillStyle = 'rgba(255,' + (90 + Math.floor(60 * Math.sin(time * 4 + h * 9))) + ',20,0.9)'; for (let q = 0; q < 3; q++) ctx.fillRect(x + 8, y + 9 + q * 6, 16, 2); }
+          else if (Math.abs(x + 16 - W / 2) < 48 && r % 2 === 0) { ctx.fillStyle = '#ff7020'; ctx.fillRect(x + 14, y + 8, 4, 14); }
+        } else if (h > 0.9) { ctx.strokeStyle = 'rgba(255,90,20,' + (0.4 + 0.3 * Math.sin(time * 3 + h * 20)) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 2, y + h * 30); ctx.lineTo(x + 14, y + 12); ctx.lineTo(x + 30, y + 22); ctx.stroke(); }
+        else if (h < 0.05) { // 小火山口
+          ctx.fillStyle = '#1a1210'; ctx.beginPath(); ctx.arc(x + 16, y + 16, 13, 0, TAU); ctx.fill();
+          ctx.fillStyle = 'rgba(255,' + (80 + Math.floor(70 * Math.sin(time * 5 + h * 99))) + ',0,0.85)'; ctx.beginPath(); ctx.arc(x + 16, y + 16, 6, 0, TAU); ctx.fill();
+        } else if (h < 0.14) { ctx.fillStyle = '#3a2c28'; ctx.beginPath(); ctx.ellipse(x + h * 120, y + 16, 7, 5, 0, 0, TAU); ctx.fill(); }
+      }
+    }
+  });
+  // 熔岩流動高光 + 發光
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < lavaCells.length; i += 4) {
+    const x = lavaCells[i], y = lavaCells[i + 1], lv = lavaCells[i + 2], h = lavaCells[i + 3];
+    if (h > 0.55) { const o = (time * 26 + h * 64) % 32; ctx.fillStyle = 'rgba(255,240,140,0.55)'; ctx.fillRect(x + h * 22, y + o, 3, 7); }
+    if (lv === 2 && h < 0.3) { ctx.fillStyle = 'rgba(255,120,30,0.18)'; ctx.fillRect(x - 6, y, TILE + 12, TILE + 1); }
+  }
+  ctx.restore();
+  const fy = worldY(S7_FORGE, scroll);
+  if (fy > -40 && fy < H + 40) { ctx.fillStyle = '#1a1414'; ctx.fillRect(0, fy - 6, W, 12); ctx.fillStyle = '#ff6a10'; for (let x = 0; x < W; x += 32) ctx.fillRect(x + 4, fy - 2, 20, 4); }
+  // 熱浪暗角
+  const g = ctx.createRadialGradient(W / 2, H * 0.55, 160, W / 2, H * 0.55, 560);
+  g.addColorStop(0, 'rgba(60,10,0,0)'); g.addColorStop(1, 'rgba(70,12,0,0.45)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+
+/* ================= 第 8 關：軌道攀升 ================= */
+const S8_SPACE = 2600, S8_STATION = 3100, S8_DECK = 5300;
+function bg8(scroll, time) {
+  rowsEach(scroll, (r, y, d) => {
+    let col;
+    if (d < 1500) col = lerpCol('#f0a078', '#9a5a9a', clamp(d / 1500, 0, 1));
+    else if (d < S8_SPACE) col = lerpCol('#9a5a9a', '#06071a', clamp((d - 1500) / (S8_SPACE - 1500), 0, 1));
+    else col = '#05060f';
+    ctx.fillStyle = col; ctx.fillRect(0, y, W, TILE + 1);
+    if (d < 1900) { // 雲海（朝霞）
+      const k = clamp(d / 1900, 0, 1);
+      for (let c = 0; c < COLS; c++) for (let q = 0; q < 2; q++) {
+        const hx = hash(r, c, 80 + q), hy = hash(r, c, 82 + q), rr = 14 + hash(r, c, 84 + q) * 14;
+        const x = c * TILE + hx * 32, yy = y + hy * 32;
+        ctx.fillStyle = 'rgba(120,60,110,' + (0.35 - k * 0.2) + ')'; ctx.beginPath(); ctx.arc(x + 4, yy + 6, rr, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(255,' + Math.round(222 - k * 40) + ',' + Math.round(205 - k * 20) + ',' + (0.8 - k * 0.55) + ')'; ctx.beginPath(); ctx.arc(x, yy, rr, 0, TAU); ctx.fill();
+      }
+    } else if (d > 1900) {
+      const dim = clamp((d - 1900) / 900, 0, 1);
+      for (let c = 0; c < COLS; c++) starTile(r, c, c * TILE, y, dim);
+    }
+  });
+  // 太空站桁架（左右兩側）與甲板
+  if (scroll + H > S8_STATION) {
+    rowsEach(scroll, (r, y, d) => {
+      if (d < S8_STATION) return;
+      const k = smooth01(S8_STATION, S8_STATION + 300, d);
+      for (const side of [-1, 1]) {
+        const x0 = side < 0 ? 0 : W - 54 * k, w = 54 * k;
+        ctx.fillStyle = '#2a2e3c'; ctx.fillRect(x0, y, w, TILE + 1);
+        ctx.strokeStyle = '#6a7288'; ctx.lineWidth = 2; ctx.beginPath();
+        ctx.moveTo(x0 + 6, y); ctx.lineTo(x0 + 6, y + TILE); ctx.moveTo(x0 + w - 6, y); ctx.lineTo(x0 + w - 6, y + TILE);
+        if (r & 1) { ctx.moveTo(x0 + 6, y); ctx.lineTo(x0 + w - 6, y + TILE); } else { ctx.moveTo(x0 + w - 6, y); ctx.lineTo(x0 + 6, y + TILE); }
+        ctx.stroke();
+        if (r % 10 === 0) { // 太陽能板
+          const px = side < 0 ? w : W - w - 110 * k;
+          ctx.fillStyle = '#1a2a6a'; ctx.fillRect(px, y - 14, 110 * k, 40);
+          ctx.strokeStyle = '#5a78d0'; ctx.lineWidth = 1; for (let q = 0; q < 5; q++) ctx.strokeRect(px + q * 22 * k, y - 14, 22 * k, 40);
+          ctx.fillStyle = '#9aa0b0'; ctx.fillRect(side < 0 ? w - 4 : W - w, y + 2, 4, 8);
+        }
+        if (r % 4 === 2) { ctx.fillStyle = Math.floor(time * 3 + r) % 2 ? '#ff4050' : '#40ff90'; ctx.fillRect(x0 + w / 2 - 2, y + 12, 4, 4); }
+      }
+      if (d > S8_DECK) { // 軌道砲甲板
+        const hw = (150 + 30 * Math.sin(d * 0.005)) * smooth01(S8_DECK, S8_DECK + 400, d);
+        const x0 = W / 2 - hw;
+        ctx.fillStyle = '#8a8676'; ctx.fillRect(x0, y, hw * 2, TILE + 1);
+        ctx.fillStyle = '#a8a290'; for (let x = x0; x < x0 + hw * 2 - 30; x += 32) ctx.fillRect(x + 2, y + 2, 28, 12);
+        ctx.fillStyle = '#5e5a4c'; ctx.fillRect(x0, y, 4, TILE + 1); ctx.fillRect(x0 + hw * 2 - 4, y, 4, TILE + 1);
+        if (r % 2 === 0) { ctx.fillStyle = '#60c8ff'; ctx.fillRect(W / 2 - 2, y + 10, 4, 10); }
+      }
+    });
+  }
+}
+
+/* ================= 第 9 關：小行星帶 → 異形巢穴 ================= */
+const S9_HIVE = 2900, S9_CHAMBER = 6000;
+function hiveK(d) { return smooth01(S9_HIVE, S9_HIVE + 500, d) * (1 - 0.62 * smooth01(S9_CHAMBER, S9_CHAMBER + 500, d)); }
+function hiveWalls(d) {
+  const k = hiveK(d);
+  return [(92 + 40 * Math.sin(d * 0.0042) + 18 * Math.sin(d * 0.013)) * k, W - (92 + 40 * Math.sin(d * 0.0037 + 2.1) + 18 * Math.sin(d * 0.011 + 1)) * k];
+}
+function bg9(scroll, time) {
+  rowsEach(scroll, (r, y, d) => {
+    const k = hiveK(d), hv = smooth01(S9_HIVE - 200, S9_HIVE + 300, d);
+    ctx.fillStyle = hv > 0 ? lerpCol('#0c0a12', '#240a12', hv) : '#0c0a12'; ctx.fillRect(0, y, W, TILE + 1);
+    for (let c = 0; c < COLS; c++) {
+      const x = c * TILE, h = hash(r, c, 95);
+      if (hv < 1) starTile(r, c, x, y, 1 - hv);
+      if (hv > 0 && h > 0.8) { ctx.strokeStyle = 'rgba(120,30,50,' + (0.5 * hv) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x + 16, y + 16, 9 + h * 6, 0, TAU); ctx.stroke(); }
+      if (hv > 0 && h < 0.04) { ctx.fillStyle = 'rgba(140,255,80,' + (0.35 + 0.3 * Math.sin(time * 3 + h * 50)) * hv + ')'; ctx.beginPath(); ctx.arc(x + 16, y + 16, 4, 0, TAU); ctx.fill(); }
+    }
+    if (k > 0.01) {
+      const [wl, wr] = hiveWalls(d), pulse = 0.5 + 0.5 * Math.sin(time * 2.4 + d * 0.01);
+      ctx.fillStyle = '#5e2434'; ctx.fillRect(0, y, wl, TILE + 1); ctx.fillRect(wr, y, W - wr, TILE + 1);
+      ctx.fillStyle = lerpCol('#8a3448', '#b04a60', pulse); ctx.fillRect(wl - 12, y, 12, TILE + 1); ctx.fillRect(wr, y, 12, TILE + 1);
+      ctx.fillStyle = '#d8708a'; ctx.fillRect(wl - 3, y, 3, TILE + 1); ctx.fillRect(wr, y, 3, TILE + 1);
+      if (hash(r, 1, 96) > 0.6) { ctx.strokeStyle = 'rgba(40,6,14,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, y + 6); ctx.quadraticCurveTo(wl * 0.5, y + 20, wl - 12, y + 10); ctx.moveTo(W, y + 22); ctx.quadraticCurveTo((W + wr) * 0.5, y + 8, wr + 12, y + 18); ctx.stroke(); }
+      if (hash(r, 2, 97) > 0.86 && wl > 40) { const ex = wl * 0.5, ey = y + 16; ctx.fillStyle = '#e8d0a0'; ctx.beginPath(); ctx.ellipse(ex, ey, 9, 6, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#802020'; ctx.beginPath(); ctx.arc(ex + Math.sin(time + r) * 3, ey, 3, 0, TAU); ctx.fill(); }
+    }
+  });
+}
+
+/* ================= 第 10 關：深宇宙 ================= */
+const S10_CITADEL = 4700;
+function bg10(scroll, time) {
+  rowsEach(scroll, (r, y, d) => {
+    ctx.fillStyle = '#04030a'; ctx.fillRect(0, y, W, TILE + 1);
+    for (let c = 0; c < COLS; c++) starTile(r, c, c * TILE, y, 1);
+    if (d > S10_CITADEL) {
+      const hw = (170 + 50 * Math.sin(d * 0.004)) * smooth01(S10_CITADEL, S10_CITADEL + 500, d), x0 = W / 2 - hw;
+      ctx.fillStyle = '#16121e'; ctx.fillRect(x0, y, hw * 2, TILE + 1);
+      ctx.strokeStyle = '#6a5428'; ctx.lineWidth = 1.5; ctx.beginPath();
+      for (let x = x0 + ((r & 1) ? 16 : 0); x < x0 + hw * 2; x += 32) { ctx.moveTo(x, y); ctx.lineTo(x + 16, y + 16); ctx.lineTo(x, y + 32); }
+      ctx.stroke();
+      ctx.fillStyle = '#c8a040'; ctx.fillRect(x0, y, 3, TILE + 1); ctx.fillRect(x0 + hw * 2 - 3, y, 3, TILE + 1);
+      if (r % 3 === 0) { ctx.fillStyle = Math.floor(time * 2 + r) % 2 ? '#ff3060' : '#5a1020'; ctx.fillRect(x0 + 8, y + 12, 5, 5); ctx.fillRect(x0 + hw * 2 - 13, y + 12, 5, 5); }
+      if (r % 2 === 0) { ctx.fillStyle = 'rgba(200,120,255,0.7)'; ctx.fillRect(W / 2 - 2, y + 8, 4, 14); }
+    }
+  });
+}
+
+/* ================= 遠景（視差層） ================= */
+const GALAXY = []; for (let i = 0; i < 140; i++) { const arm = i % 2, t = Math.random(); GALAXY.push({ a: arm * Math.PI + t * 4.2, r: 8 + t * 90, s: Math.random() < 0.15 ? 2 : 1, o: Math.random() * 0.6 }); }
+function drawFarX(scroll, time) {
+  const t = time || 0;
+  if (CUR_STAGE === 6) { // 遠方冰山剪影 + 雪霧
+    eachBand(scroll, 0.3, 220, (i, y) => {
+      const h1 = hash(i, 1, 611), h2 = hash(i, 2, 612), x = -40 + h1 * (W - 60), w = 90 + h2 * 160, hh = 26 + h1 * 40;
+      ctx.fillStyle = 'rgba(200,225,245,' + (0.14 + h1 * 0.08) + ')';
+      ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x + w * 0.3, y - hh); ctx.lineTo(x + w * 0.45, y - hh * 0.7); ctx.lineTo(x + w * 0.7, y - hh * 1.2); ctx.lineTo(x + w, y + 8); ctx.closePath(); ctx.fill();
+    });
+    eachBand(scroll, 0.2, 260, (i, y) => { const h1 = hash(i, 3, 613); ctx.fillStyle = 'rgba(255,255,255,' + (0.06 + h1 * 0.06) + ')'; ctx.beginPath(); ctx.ellipse(h1 * W, y, 150, 22, 0, 0, TAU); ctx.fill(); });
+  } else if (CUR_STAGE === 7) { // 火山煙柱 + 火光
+    eachBand(scroll, 0.24, 300, (i, y) => {
+      const h1 = hash(i, 4, 711), x = h1 * W;
+      ctx.globalAlpha = 0.18 + 0.1 * Math.sin(t * 2 + i); ctx.drawImage(HALO_WARM, x - 90, y - 60, 180, 120); ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(20,12,10,0.22)'; ctx.beginPath(); ctx.ellipse(x + 30, y - 40, 70, 26, 0.3, 0, TAU); ctx.fill();
+    });
+  } else if (CUR_STAGE === 8) { // 極光 + 地球弧線
+    const ak = smooth01(1300, 1800, scroll) * (1 - smooth01(2900, 3500, scroll));
+    if (ak > 0) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let b = 0; b < 3; b++) {
+        ctx.strokeStyle = b === 1 ? 'rgba(120,255,200,' + (0.16 * ak) + ')' : 'rgba(80,220,255,' + (0.12 * ak) + ')'; ctx.lineWidth = 26 - b * 6;
+        ctx.beginPath();
+        for (let x = -20; x <= W + 20; x += 20) { const yy = 120 + b * 150 + Math.sin(x * 0.012 + t * 0.6 + b * 2) * 40 + ((scroll * 0.3) % 600) - 200; x === -20 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    const top = H - 300 + (scroll - 1800) * 0.2; // 行星邊緣隨爬升往下沉
+    if (scroll > 1600 && top < H + 40) {
+      const R = 1500, cy = top + R;
+      const g = ctx.createRadialGradient(W / 2, cy, R - 200, W / 2, cy, R);
+      g.addColorStop(0, '#0e2a5a'); g.addColorStop(0.85, '#2a6ad0'); g.addColorStop(1, '#7ad0ff');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(W / 2, cy, R, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (hash(k, 3, 81) - 0.5) * 0.5; ctx.beginPath(); ctx.ellipse(W / 2 + Math.cos(a) * (R - 40 - hash(k, 4, 82) * 120), cy + Math.sin(a) * (R - 40 - hash(k, 4, 82) * 120), 40 + hash(k, 5, 83) * 50, 10, a + Math.PI / 2, 0, TAU); ctx.fill(); }
+      ctx.strokeStyle = 'rgba(140,220,255,0.6)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(W / 2, cy, R + 4, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      ctx.strokeStyle = 'rgba(140,220,255,0.18)'; ctx.lineWidth = 22; ctx.beginPath(); ctx.arc(W / 2, cy, R + 16, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    }
+  } else if (CUR_STAGE === 9) { // 遠方小行星剪影 / 巢穴暗霧
+    const hv = smooth01(S9_HIVE - 300, S9_HIVE + 300, scroll);
+    if (hv < 1) eachBand(scroll, 0.22, 140, (i, y) => {
+      const h1 = hash(i, 5, 911), h2 = hash(i, 6, 912), x = h1 * W, R = 10 + h2 * 26, rot = t * (h1 - 0.5) * 0.4;
+      ctx.fillStyle = 'rgba(70,56,60,' + (0.5 * (1 - hv)) + ')'; ctx.beginPath();
+      for (let k = 0; k < 7; k++) { const a = rot + k * TAU / 7, rr = R * (0.7 + 0.4 * hash(i, k, 913)); k ? ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+      ctx.fill();
+    });
+    eachBand(scroll, 0.16, 320, (i, y) => { const h1 = hash(i, 7, 914); ctx.globalAlpha = 0.12 + h1 * 0.1; ctx.drawImage(hv > 0.5 ? HALO_WARM : HALO_PURP, h1 * W - 140, y - 70, 280, 140); ctx.globalAlpha = 1; });
+  } else if (CUR_STAGE === 10) { // 星雲 + 旋渦星系 + 敵艦隊剪影
+    eachBand(scroll, 0.12, 360, (i, y) => { const h1 = hash(i, 8, 1011), h2 = hash(i, 9, 1012); ctx.globalAlpha = 0.16 + h2 * 0.12; ctx.drawImage(h1 > 0.5 ? HALO_PURP : HALO_COLD, h1 * W - 170, y - 90, 340, 180); ctx.globalAlpha = 1; });
+    const gy = 170 + ((scroll * 0.05) % (H + 300)) - 150, gx = W * 0.72;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.35; ctx.drawImage(HALO_PURP, gx - 60, gy - 40, 120, 80); ctx.globalAlpha = 1;
+    for (const s of GALAXY) { const a = s.a + t * 0.05, rr = s.r; ctx.fillStyle = 'rgba(230,200,255,' + (0.25 + s.o) + ')'; ctx.fillRect(gx + Math.cos(a) * rr, gy + Math.sin(a) * rr * 0.45, s.s, s.s); }
+    ctx.restore();
+    eachBand(scroll, 0.3, 520, (i, y) => { // 主力艦剪影
+      const h1 = hash(i, 10, 1013); if (h1 < 0.35) return;
+      const x = h1 * W, L = 120 + h1 * 120;
+      ctx.fillStyle = 'rgba(30,24,44,0.75)';
+      ctx.beginPath(); ctx.moveTo(x, y - L * 0.5); ctx.lineTo(x + 22, y - L * 0.2); ctx.lineTo(x + 26, y + L * 0.4); ctx.lineTo(x, y + L * 0.5); ctx.lineTo(x - 26, y + L * 0.4); ctx.lineTo(x - 22, y - L * 0.2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = Math.floor(t * 2 + i) % 2 ? 'rgba(255,80,120,0.8)' : 'rgba(120,200,255,0.8)';
+      for (let k = 0; k < 4; k++) ctx.fillRect(x - 16 + k * 10, y + L * 0.1, 3, 3);
+      ctx.fillStyle = 'rgba(160,120,255,0.6)'; ctx.fillRect(x - 12, y + L * 0.5, 6, 6); ctx.fillRect(x + 6, y + L * 0.5, 6, 6);
+    });
+  }
+}
+
+/* ================= 近景微粒（雪／火星／孢子／星塵） ================= */
+const MOTES_X = [];
+let gustT = 0, gustA = 0; // 第 6 關暴風雪強度
+function initMotesX() {
+  MOTES_X.length = 0; gustT = 0; gustA = 0;
+  const n = CUR_STAGE === 6 ? 46 : CUR_STAGE === 7 ? 30 : CUR_STAGE === 9 ? 22 : CUR_STAGE === 8 ? 10 : 14;
+  for (let i = 0; i < n; i++) MOTES_X.push({ x: Math.random() * W, y: Math.random() * H, s: rand(0.6, 1.4), r: rand(1, 3), a: rand(0.25, 0.7), ph: Math.random() * TAU });
+}
+function updateMotesX(dt, scrollSpeed) {
+  const st = CUR_STAGE;
+  if (st === 6) { gustT += dt; const g = Math.max(0, Math.sin(gustT * 0.25)); gustA = g > 0.7 ? (g - 0.7) / 0.3 : 0; }
+  for (const m of MOTES_X) {
+    if (st === 6) { m.y += (scrollSpeed * 1.6 + 70 + gustA * 120) * m.s * dt; m.x += (40 + gustA * 260) * m.s * dt; }
+    else if (st === 7) { m.y += (scrollSpeed * 1.2 - 50) * m.s * dt; m.x += Math.sin(m.y * 0.03 + m.ph) * 20 * dt; }
+    else if (st === 9) { m.y += (scrollSpeed * 1.3 + 10) * m.s * dt; m.x += Math.sin(m.y * 0.02 + m.ph) * 16 * dt; }
+    else { m.y += (scrollSpeed * 2 + 40) * m.s * dt; }
+    if (m.y > H + 10) { m.y = rand(-30, -4); m.x = Math.random() * W; }
+    if (m.y < -40) { m.y = H + rand(0, 20); m.x = Math.random() * W; }
+    if (m.x > W + 10) m.x -= W + 20; else if (m.x < -10) m.x += W + 20;
+  }
+}
+function drawMotesX() {
+  const st = CUR_STAGE, t = (G && G.t) || 0;
+  if (st === 8 && G && G.scroll > 1700) return;
+  if (st === 6) {
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (const m of MOTES_X) ctx.fillRect(m.x, m.y, m.r + 0.5, m.r + 0.5);
+    if (gustA > 0) { ctx.fillStyle = 'rgba(230,240,250,' + (0.22 * gustA) + ')'; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = 'rgba(255,255,255,' + (0.35 * gustA) + ')'; ctx.lineWidth = 1; ctx.beginPath(); for (const m of MOTES_X) { ctx.moveTo(m.x, m.y); ctx.lineTo(m.x - 16, m.y - 5); } ctx.stroke(); }
+  } else if (st === 7) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const m of MOTES_X) { ctx.fillStyle = 'rgba(255,' + (120 + Math.floor(80 * Math.sin(t * 6 + m.ph))) + ',30,' + m.a + ')'; ctx.fillRect(m.x, m.y, m.r, m.r); }
+    ctx.restore();
+  } else if (st === 9) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const hv = G ? smooth01(S9_HIVE - 200, S9_HIVE + 300, G.scroll) : 0;
+    for (const m of MOTES_X) { ctx.fillStyle = hv > 0.5 ? 'rgba(150,255,80,' + (m.a * 0.6) + ')' : 'rgba(200,170,150,' + (m.a * 0.5) + ')'; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, TAU); ctx.fill(); }
+    ctx.restore();
+  } else if (st === 8) {
+    ctx.fillStyle = 'rgba(255,230,220,0.18)';
+    for (const m of MOTES_X) ctx.fillRect(m.x, m.y, 14 * m.s, 2);
+  } else {
+    ctx.fillStyle = 'rgba(200,170,255,0.35)';
+    for (const m of MOTES_X) ctx.fillRect(m.x, m.y, 1, 1 + m.r);
+  }
+}
+
+</script>
+<script>
+/* 第 6〜10 關：新敵種、關卡機關、中BOSS／BOSS（全部會變形）、時間軸
+   參考經典射擊遊戲：雷電（地面砲台/轟炸）、1945（巨大兵器）、Galaga（編隊俯衝）、Gradius（雷射閘門）、
+   R-Type（生物巢穴牆壁、Dobkeratops 式生物BOSS）、Darius/斑鳩（深宇宙弧線彈幕、多段變形最終BOSS） */
+'use strict';
+
+/* ================= 彈幕小工具 ================= */
+function pbeam(x, y0, w, warn, dur, pal, follow) { beam(x, y0, w, warn, dur, follow); beams[beams.length - 1].pal = pal; }
+function icicleRain(n, spd) { // 冰柱雨：畫面上緣隨機落下的冰晶
+  n = shotN(n);
+  for (let i = 0; i < n; i++) later(i * 0.09, () => { if (!player.alive) return; const x = rand(16, W - 16); spark(x, 6, 2, '#cff4ff', 60); eShot(x, -4, Math.PI / 2 + rand(-0.06, 0.06), spd || 170, false, 'ice'); });
+}
+function curveRing(x, y, n, spd, off, curve, kind) { n = shotN(n); for (let i = 0; i < n; i++) { const s = eShot(x, y, (off || 0) + i * TAU / n, spd, false, kind || 'void'); if (s) s.curve = curve; } }
+function curveSpiral(o, x, y, arms, spd, step, curve, key, kind) { o[key] = (o[key] || 0) + step; for (let k = 0; k < arms; k++) { const s = eShot(x, y, o[key] + k * TAU / arms, spd, false, kind || 'void'); if (s) s.curve = curve; } }
+function retRing(x, y, n, spd, delay, retSpd, kind, off) { // 擴散→停頓→同時轉向自機
+  n = shotN(n);
+  for (let i = 0; i < n; i++) { const s = eShot(x, y, (off || Math.random() * TAU) + i * TAU / n, spd, false, kind || 'void'); if (s) { s.drag = 2.4; s.ret = delay; s.retSpd = retSpd; } }
+}
+function sporeShot(x, y, n, spread, spd) { const a = aimAng(x, y); n = shotN(n); for (let i = 0; i < n; i++) { const s = eShot(x, y, a + (i - (n - 1) / 2) * spread, spd || 95, false, 'spore'); if (s) s.home = 1.3; } }
+function beamCurtain(y0, n, warn, dur, pal) { // 光束簾幕：整排光束，自機附近留下缺口
+  const gx = clamp(player.x + rand(-40, 40), 50, W - 50);
+  for (let i = 0; i < n; i++) { const x = 24 + i * (W - 48) / (n - 1); if (Math.abs(x - gx) < 52) continue; later(i * 0.05, () => pbeam(x, y0, 28, warn, dur, pal)); }
+}
+function fireSweep(src, ox, oy, n, gap, a0, a1, spd) { for (let k = 0; k < n; k++) later(k * gap, () => { if (!src.dead && player.alive) eShot(src.x + ox, src.y + oy, lerp(a0, a1, k / (n - 1)), spd, false, 'fire'); }); }
+
+/* ================= 第 6 關 敵人：極地 ================= */
+function snowmobile(fromLeft, y, o) { return mkEnemy('snowmo', fromLeft ? -20 : W + 20, y, Object.assign({ hp: 4, r: 12, score: 350, size: 20, ground: true, noDecal: true, dir: fromLeft ? 0.32 : Math.PI - 0.32, spd: 160, fired: false }, o)); }
+function snowmoSet(fromLeft, n) { wave(n, 0.4, (i) => snowmobile(fromLeft, 50 + i * 26)); }
+UPD.snowmo = function (e, dt) {
+  e.x += Math.cos(e.dir) * e.spd * dt; e.y += Math.sin(e.dir) * e.spd * dt + G.scrollSpeed * dt;
+  if (Math.random() < 0.6) addP({ t: 'spark', x: e.x - Math.cos(e.dir) * 12, y: e.y - Math.sin(e.dir) * 12, vx: rand(-20, 20), vy: G.scrollSpeed, life: 0.5, max: 0.5, col: '#ffffff', size: 2.5 });
+  if (!e.fired && e.t > 0.7 && canFire(e)) { e.fired = true; aimShot(e.x, e.y, 180, 0.16, 2, false, 'ice'); }
+};
+DRW.snowmo = function (e) {
+  drawGround(e, () => {
+    ctx.translate(e.x, e.y); ctx.rotate(e.dir + Math.PI / 2);
+    rect(-9, -14, 3, 30, '#3a4a5a'); rect(6, -14, 3, 30, '#3a4a5a');
+    poly([0, -16, 8, -6, 7, 12, -7, 12, -8, -6], '#e8f0f6'); poly([0, -12, 5, -4, -5, -4], '#4a90d0');
+    rect(-5, 4, 10, 6, '#c03030');
+  });
+};
+function snowWalker(x, o) { return mkEnemy('swalker', x, -40, Object.assign({ hp: 30, r: 20, score: 2400, size: 38, ground: true, ta: Math.PI / 2, drop: 'medal' }, o)); }
+UPD.swalker = function (e, dt) {
+  e.y += (G.scrollSpeed + 16) * dt;
+  e.ta += clamp(angDiff(e.ta, aimAng(e.x, e.y)), -1.4 * dt, 1.4 * dt);
+  if (canFire(e)) {
+    if (every(e, 'a', 2.0, dt)) for (let k = -1; k <= 1; k++) eShot(e.x + Math.cos(e.ta) * 20, e.y + Math.sin(e.ta) * 20, e.ta + k * 0.18, 175, false, 'ice');
+    if (every(e, 'b', 3.4, dt)) ring(e.x, e.y, 10, 95, e.t, false, 'ice');
+  }
+};
+DRW.swalker = function (e) {
+  const ts = TANK_SKINS[6];
+  drawGround(e, () => {
+    ctx.translate(e.x, e.y);
+    for (const s of [-1, 1]) for (const q of [-1, 1]) { const st = Math.sin(e.t * 4 + (s * q > 0 ? 0 : Math.PI)) * 6; rect(s * 18 - 3, q * 10 + st - 2, 6, 14, '#4a5a68'); rect(s * 22 - 5, q * 16 + st + 8, 10, 5, '#2a3440'); }
+    rect(-20, -16, 40, 32, 'rgba(0,0,0,0.25)');
+    poly([-18, -14, 18, -14, 22, 0, 18, 14, -18, 14, -22, 0], ts[0]); poly([-14, -10, 14, -10, 16, 0, -16, 0], ts[1]);
+    ctx.save(); ctx.rotate(e.ta); rect(8, -3, 22, 6, '#34485a'); ctx.restore();
+    circ(0, 0, 8, ts[2]); circ(0, 0, 4, '#60e0ff');
+  });
+};
+function iceCrystal(x, o) { return mkEnemy('icecry', x, -20, Object.assign({ hp: 6, r: 13, score: 300, size: 22, x0: x, onDeath: (e) => { if (!e.lastBomb && G.bombT <= 0 && e.y < player.y - 60) ring(e.x, e.y, 6, 90, e.t, false, 'ice'); } }, o)); }
+function iceCrystals(n) { for (let i = 0; i < n; i++) later(i * 0.35, () => iceCrystal(40 + (W - 80) * (i + 0.5) / n)); }
+UPD.icecry = function (e, dt) { e.y += 62 * dt; e.x = e.x0 + Math.sin(e.t * 1.5) * 24; };
+DRW.icecry = function (e) {
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y); ctx.rotate(e.t * 1.2);
+    poly([0, -16, 9, -6, 9, 6, 0, 16, -9, 6, -9, -6], '#9ad8f0'); poly([0, -12, 5, -4, 0, 4, -5, -4], '#e8fbff');
+    if (!SHADOW) { ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(0, 16); ctx.stroke(); }
+  }, [10, 22]);
+};
+function floeTurret(x, o) { return mkEnemy('floeturret', x, -40, Object.assign({ hp: 14, r: 16, score: 700, size: 26, ground: true, noDecal: true, ta: Math.PI / 2 }, o)); }
+function floeTurrets(xs) { xs.forEach((x, i) => later(i * 0.3, () => floeTurret(x))); }
+UPD.floeturret = function (e, dt) {
+  e.y += G.scrollSpeed * dt;
+  e.ta += clamp(angDiff(e.ta, aimAng(e.x, e.y)), -1.3 * dt, 1.3 * dt);
+  if (canFire(e) && every(e, 'f', 2.3, dt)) for (let k = -1; k <= 1; k++) eShot(e.x, e.y, e.ta + k * 0.2, 160, false, 'ice');
+};
+DRW.floeturret = function (e) {
+  drawGround(e, () => {
+    ctx.translate(e.x, e.y);
+    poly([-26, -8, -12, -24, 14, -22, 28, -4, 20, 20, -16, 24], '#b8d6e6'); poly([-22, -8, -10, -20, 12, -18, 24, -4, 16, 16, -14, 20], '#eef7fc');
+    circ(0, 0, 12, '#5a7082'); ctx.rotate(e.ta); rect(6, -5, 16, 3, '#2a3440'); rect(6, 2, 16, 3, '#2a3440'); circ(0, 0, 8, '#7a98b0'); circ(-2, -2, 4, '#c8e4f4');
+  });
+};
+
+/* ================= 第 7 關 敵人：火山 ================= */
+function lavaBomb(tx, ty, o) { // 火山彈：從畫面下方噴出、拋物線落到預告圈，著地爆成火球（飛行中可擊落）
+  if (countType('lavabomb') >= 8) return null;
+  tx = clamp(tx, 30, W - 30); ty = clamp(ty, 120, H - 60);
+  const sx = clamp(tx + rand(-140, 140), 20, W - 20);
+  return mkEnemy('lavabomb', sx, H + 30, Object.assign({ hp: 3, r: 14, score: 200, size: 18, collide: false, hostileMinor: true, persistent: true, sx, sy: H + 30, tx, ty, dur: 1.7, hgt: 0 }, o));
+}
+function lavaRain(n) { for (let i = 0; i < n; i++) later(i * 0.35, () => { if (player.alive) lavaBomb(player.x + rand(-110, 110), player.y + rand(-80, 30)); }); }
+UPD.lavabomb = function (e, dt) {
+  const k = Math.min(1, e.t / e.dur);
+  e.x = lerp(e.sx, e.tx, k); e.y = lerp(e.sy, e.ty, k) - Math.sin(k * Math.PI) * 120; e.hgt = Math.sin(k * Math.PI);
+  if (Math.random() < 0.7) addP({ t: 'spark', x: e.x, y: e.y, vx: rand(-20, 20), vy: rand(10, 40), life: 0.4, max: 0.4, col: '#ff8a20', size: 3 });
+  if (k >= 1) {
+    e.dead = true; e.persistent = false; explode(e.tx, e.ty, 26); addShake(4); SFX.play('exM');
+    if (player.alive && dist2(e.tx, e.ty, player.x, player.y) < 26 * 26) killPlayer();
+    else if (player.alive && dist2(e.tx, e.ty, player.x, player.y) > 70 * 70) ring(e.tx, e.ty, 8, 105, Math.random(), false, 'fire');
+  }
+};
+DRW.lavabomb = function (e) {
+  if (!SHADOW) {
+    const k = Math.min(1, e.t / e.dur), a = 0.35 + 0.35 * Math.sin(e.t * 20);
+    ctx.strokeStyle = 'rgba(255,90,30,' + a + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.tx, e.ty, 26, 0, TAU); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,60,10,' + (0.12 + k * 0.2) + ')'; ctx.beginPath(); ctx.arc(e.tx, e.ty, 26 * k, 0, TAU); ctx.fill();
+  }
+  ctx.save(); ctx.translate(e.x, e.y); const s = 0.7 + e.hgt * 0.8; ctx.scale(s, s); FLASH = e.flash > 0;
+  ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(FIRE_HOT, -20, -20, 40, 40); ctx.globalCompositeOperation = 'source-over';
+  poly([-10, -6, -4, -12, 8, -10, 12, 0, 6, 10, -8, 9], '#3a2420'); circ(2, -2, 5, '#ff7020');
+  FLASH = false; ctx.restore();
+};
+function geyser(x) { pbeam(clamp(x, 20, W - 20), 0, 34, 1.25, 0.8, 'fire'); }
+function magmaTank(x, y, dir, spd, o) { return mkEnemy('magmatank', x, y, Object.assign({ hp: 34, r: 22, score: 2400, size: 38, ground: true, dir, spd, ta: Math.PI / 2, drop: 'medal' }, o)); }
+UPD.magmatank = function (e, dt) {
+  e.x += Math.cos(e.dir) * e.spd * dt; e.y += Math.sin(e.dir) * e.spd * dt + G.scrollSpeed * dt;
+  e.ta += clamp(angDiff(e.ta, aimAng(e.x, e.y)), -1.2 * dt, 1.2 * dt);
+  if (Math.random() < 0.3) addP({ t: 'spark', x: e.x - Math.cos(e.dir) * 20, y: e.y - Math.sin(e.dir) * 20, vx: 0, vy: G.scrollSpeed, life: 0.8, max: 0.8, col: '#ff6010', size: 3 });
+  if (canFire(e)) {
+    if (every(e, 'a', 2.2, dt)) fanK(e.x + Math.cos(e.ta) * 20, e.y + Math.sin(e.ta) * 20, 5, 165, 0.16, 'fire');
+    if (every(e, 'b', 4.2, dt)) shellDrop(e.x, e.y, 120, 1.0, 8, 'fire');
+  }
+};
+DRW.magmatank = function (e) {
+  const ts = TANK_SKINS[7];
+  drawGround(e, () => {
+    ctx.translate(e.x, e.y); ctx.save(); ctx.rotate(e.dir);
+    rect(-26, -22, 52, 10, '#1a1210'); rect(-26, 12, 52, 10, '#1a1210');
+    rect(-22, -14, 44, 28, ts[0]); rect(-22, -14, 44, 5, ts[1]);
+    if (!FLASH) { ctx.fillStyle = 'rgba(255,' + (90 + Math.floor(60 * Math.sin(e.t * 6))) + ',20,0.9)'; ctx.fillRect(-18, -4, 10, 3); ctx.fillRect(8, 2, 10, 3); }
+    ctx.restore(); ctx.rotate(e.ta); rect(8, -4, 24, 8, '#2a1a16'); circ(0, 0, 12, ts[2]); circ(0, 0, 6, '#ff6a10');
+  });
+};
+function firebird(x, o) { return mkEnemy('firebird', x, -20, Object.assign({ hp: 3, r: 13, score: 320, size: 22, x0: x, ph: rand(0, 6) }, o)); }
+function firebirds(n, x) { wave(n, 0.3, (i) => firebird(x !== undefined ? x : 80 + i * (W - 160) / Math.max(1, n - 1), { ph: i * 0.8 })); }
+UPD.firebird = function (e, dt) {
+  e.y += 125 * dt; e.x = e.x0 + Math.sin(e.t * 2.6 + e.ph) * 70;
+  if (canFire(e) && every(e, 'f', 1.3, dt)) { const s = eShot(e.x, e.y + 8, aimAng(e.x, e.y), 140, false, 'fire'); if (s) { s.acc = 60; s.vmax = 220; } }
+  if (Math.random() < 0.5) addP({ t: 'spark', x: e.x, y: e.y - 8, vx: rand(-15, 15), vy: -30, life: 0.3, max: 0.3, col: '#ffb040', size: 2 });
+};
+DRW.firebird = function (e) {
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y); const f = Math.sin(e.t * 14) * 6;
+    poly([0, 12, 16, -4 + f, 20, -10 + f, 6, -6, 0, -12, -6, -6, -20, -10 + f, -16, -4 + f], '#c83010');
+    poly([0, 8, 8, -4, 0, -8, -8, -4], '#ffb030'); circ(0, 4, 2.5, '#fff0a0');
+  }, [12, 24]);
+};
+function lavaTurret(x, o) { return mkEnemy('lavaturret', x, -30, Object.assign({ hp: 18, r: 15, score: 1300, size: 28, ground: true, noDecal: true, st: 0, stT: rand(0.8, 1.6), invuln: true, collide: false }, o)); }
+UPD.lavaturret = function (e, dt) {
+  e.y += G.scrollSpeed * dt; e.stT -= dt;
+  if (e.st === 0 && e.stT <= 0) { e.st = 1; e.stT = 2.4; e.invuln = false; spark(e.x, e.y, 10, '#ff8a20', 120); }
+  else if (e.st === 1) { if (canFire(e) && every(e, 'f', 1.1, dt)) ring(e.x, e.y, 10, 105, e.t, false, 'fire'); if (e.stT <= 0) { e.st = 0; e.stT = 1.6; e.invuln = true; } }
+};
+DRW.lavaturret = function (e) {
+  drawGround(e, () => {
+    ctx.translate(e.x, e.y);
+    if (e.st === 0) { ctx.fillStyle = 'rgba(255,200,60,0.7)'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(Math.sin(e.t * 3 + k * 2) * 8, Math.cos(e.t * 2 + k) * 6, 3 + k, 0, TAU); ctx.fill(); } return; }
+    circ(0, 0, 16, '#1a1210'); circ(0, 0, 12, '#5a3020'); for (let k = 0; k < 6; k++) { const a = k * TAU / 6 + e.t; rect(Math.cos(a) * 10 - 2, Math.sin(a) * 10 - 2, 4, 4, '#ff7020'); } circ(0, 0, 5, '#ffd060');
+  });
+};
+
+/* ================= 第 8 關 敵人：軌道站（Galaga 編隊、Gradius 雷射閘門） ================= */
+function swarm(n, fromLeft, o) { // 蜂群：弧線進場 → 排成編隊 → 輪流俯衝
+  const F = { cx: W / 2, t: 0, n, life: 15 + n * 0.3 }, cols = Math.min(n, 6);
+  for (let i = 0; i < n; i++) {
+    const sx = (i % cols - (cols - 1) / 2) * 50, sy = 70 + Math.floor(i / cols) * 40;
+    later(i * 0.16, () => mkEnemy('bee', fromLeft ? -30 : W + 30, 300, Object.assign({ hp: 3, r: 12, score: 300, size: 20, persistent: true, F, sx, sy, st: 0, p0x: fromLeft ? -30 : W + 30, p0y: 300, cpx: fromLeft ? W * 0.8 : W * 0.2, cpy: 420, ang: Math.PI / 2, diveT: rand(3, 9) }, o)));
+  }
+}
+UPD.bee = function (e, dt) {
+  const F = e.F; if (e.i === undefined) { e.i = 1; }
+  F.t += dt / Math.max(1, F.n); // 每隻都推進一點 → 約等於 dt
+  const slotX = F.cx + e.sx + Math.sin(G.t * 0.7) * 40, slotY = e.sy + Math.sin(G.t * 1.3 + e.sx * 0.02) * 6;
+  if (e.st === 0) { // 二次貝茲進場
+    const k = Math.min(1, e.t / 1.7), u = 1 - k, nx = u * u * e.p0x + 2 * u * k * e.cpx + k * k * slotX, ny = u * u * e.p0y + 2 * u * k * e.cpy + k * k * slotY;
+    e.ang = Math.atan2(ny - e.y, nx - e.x); e.x = nx; e.y = ny; if (k >= 1) { e.st = 1; e.t = 0; }
+  } else if (e.st === 1) {
+    e.x += (slotX - e.x) * Math.min(1, dt * 6); e.y += (slotY - e.y) * Math.min(1, dt * 6); e.ang = Math.PI / 2;
+    e.diveT -= dt * ((G && G.diffRate) || 1);
+    if (F.t > F.life) { e.st = 3; e.persistent = false; }
+    else if (e.diveT <= 0 && player.alive) { e.st = 2; e.t = 0; e.dx = player.x; SFX.play('missile'); if (canFire(e)) aimShot(e.x, e.y, 170, 0.2, 2); }
+  } else if (e.st === 2) { // 俯衝（中途再補一發）
+    e.y += 230 * dt; e.x += clamp(e.dx + Math.sin(e.t * 4) * 50 - e.x, -200 * dt, 200 * dt); e.ang = Math.PI / 2;
+    if (e.t > 0.5 && !e.f2 && canFire(e)) { e.f2 = true; aimShot(e.x, e.y, 190); }
+    if (e.y > H + 20) { e.y = -20; e.st = 4; e.f2 = false; e.diveT = rand(4, 9); }
+  } else if (e.st === 4) { e.x += (slotX - e.x) * Math.min(1, dt * 3); e.y += 160 * dt; if (e.y >= slotY) e.st = 1; }
+  else { e.y -= 220 * dt; e.ang = -Math.PI / 2; }
+};
+DRW.bee = function (e) {
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y); ctx.rotate(e.ang - Math.PI / 2); const f = Math.sin(G.t * 30 + e.sx) * 3;
+    poly([-6, -4, -18, -10 - f, -16, 4, -6, 6], '#d8e8ff'); poly([6, -4, 18, -10 - f, 16, 4, 6, 6], '#d8e8ff');
+    poly([0, 14, 7, 4, 6, -8, 0, -12, -6, -8, -7, 4], '#e83a50'); rect(-6, -2, 12, 3, '#ffd040'); circ(0, 8, 3, '#3a80ff');
+  }, [10, 20]);
+};
+function laserGate(y0, o) { // 雷射閘門：左右兩個發生器，中間週期性射出橫向雷射，打掉任一邊即解除
+  const g = mkEnemy('lgate', W / 2, y0 || -30, Object.assign({ hp: 1, r: 0, collide: false, invuln: true, score: 0, size: 0, ground: true, cyc: rand(0, 1), nodes: [] }, o));
+  for (const s of [-1, 1]) g.nodes.push(mkEnemy('gatenode', W / 2 + s * (W / 2 - 18), g.y, { hp: 14, r: 15, score: 900, size: 26, ground: true, noDecal: true, side: s, gate: g }));
+  return g;
+}
+UPD.gatenode = function (e) { e.y = e.gate.y; if (e.gate.dead) e.dead = true; };
+UPD.lgate = function (e, dt) {
+  e.y += G.scrollSpeed * dt * 1.4; e.cyc += dt * ((G && G.diffRate) || 1);
+  const alive = e.nodes.every((n) => !n.dead);
+  e.on = false; e.warnL = false;
+  if (alive && e.y > 20) { const c = e.cyc % 2.8; e.warnL = c > 1.0 && c < 1.6; e.on = c >= 1.6; if (e.on && c - dt < 1.6) SFX.play('laser'); }
+  if (e.on && player.alive && player.inv <= 0 && !(player.entering > 0) && Math.abs(player.y - e.y) < 7 + player.r) killPlayer();
+  if (!alive && !e.burst) { e.burst = true; for (const n of e.nodes) if (!n.dead) { n.dead = true; explode(n.x, n.y, 24); addScore(500); } }
+  if (e.y > H + 40) { e.dead = true; for (const n of e.nodes) n.dead = true; }
+};
+DRW.lgate = function (e) {
+  if (SHADOW) return;
+  if (e.warnL) { ctx.fillStyle = 'rgba(255,80,120,' + (0.25 + 0.25 * Math.sin(G.t * 40)) + ')'; ctx.fillRect(30, e.y - 1, W - 60, 2); }
+  if (e.on) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(255,60,120,0.45)'; ctx.fillRect(30, e.y - 9, W - 60, 18);
+    ctx.fillStyle = 'rgba(255,190,230,0.95)'; ctx.fillRect(30, e.y - 3, W - 60, 6); ctx.restore();
+  }
+};
+DRW.gatenode = function (e) {
+  drawGround(e, () => {
+    ctx.translate(e.x, e.y); ctx.scale(e.side, 1);
+    poly([18, -20, 4, -14, -14, -6, -14, 6, 4, 14, 18, 20], '#4a4e60'); rect(-16, -6, 8, 12, '#2a2c38');
+    circ(-2, 0, 9, '#6a7088'); circ(-2, 0, 5, e.gate.on ? '#ffffff' : e.gate.warnL ? '#ff6090' : '#a03050');
+  });
+};
+
+/* ================= 第 9 關 敵人：小行星帶 → 生物巢穴（R-Type） ================= */
+const AST_SZ = [null, { r: 10, hp: 2, sc: 100 }, { r: 17, hp: 6, sc: 300 }, { r: 27, hp: 16, sc: 800 }];
+function asteroid(x, y, sz, vx, vy) {
+  if (countType('asteroid') >= 16) return null; const S = AST_SZ[sz];
+  const pts = []; for (let k = 0; k < 9; k++) { const a = k * TAU / 9, r = S.r * rand(0.78, 1.12); pts.push(Math.cos(a) * r, Math.sin(a) * r); }
+  return mkEnemy('asteroid', x, y, { hp: S.hp, r: S.r, score: S.sc, size: S.r * 1.6, sz, vx: vx || rand(-30, 30), vy: vy || rand(70, 110), rot: rand(0, 6), vr: rand(-1.5, 1.5), pts,
+    onDeath: (e) => { if (e.sz > 1) for (const s of [-1, 1]) asteroid(e.x + s * 6, e.y, e.sz - 1, e.vx + s * rand(50, 90), e.vy * 0.7 + rand(-20, 20)); } });
+}
+function asteroidRain(n) { for (let i = 0; i < n; i++) later(i * 0.5, () => asteroid(rand(30, W - 30), -30, Math.random() < 0.4 ? 3 : 2)); }
+UPD.asteroid = function (e, dt) { e.x += e.vx * dt; e.y += e.vy * dt; e.rot += e.vr * dt; if (e.x < e.r || e.x > W - e.r) e.vx = -e.vx * 0.9; };
+DRW.asteroid = function (e) {
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y); ctx.rotate(e.rot); poly(e.pts, '#5a5048');
+    ctx.scale(0.75, 0.75); poly(e.pts, '#786a5e'); circ(e.r * 0.3, -e.r * 0.2, e.r * 0.22, '#5a5048'); circ(-e.r * 0.35, e.r * 0.3, e.r * 0.15, '#5a5048');
+  }, [6, 12]);
+};
+function polyp(side, o) { // 巢壁上的眼球砲台（黏在牆上隨地形捲動）
+  const d = G.scroll + H + 24;
+  return mkEnemy('polyp', side < 0 ? 40 : W - 40, -24, Object.assign({ hp: 12, r: 15, score: 900, size: 26, ground: true, noDecal: true, side, d }, o));
+}
+function polyps(n) { for (let i = 0; i < n; i++) later(i * 0.7, () => polyp(i % 2 ? 1 : -1)); }
+UPD.polyp = function (e, dt) {
+  const w = hiveWalls(e.d); e.y = worldY(e.d, G.scroll); e.x = e.side < 0 ? Math.max(18, w[0] - 2) : Math.min(W - 18, w[1] + 2);
+  if (canFire(e) && every(e, 'f', 2.4, dt)) sporeShot(e.x, e.y, 3, 0.35, 95);
+};
+DRW.polyp = function (e) {
+  drawGround(e, () => {
+    ctx.translate(e.x, e.y); ctx.scale(-e.side, 1);
+    poly([16, -18, 2, -14, -10, -6, -12, 6, 0, 14, 16, 18], '#6a3a4a');
+    circ(-2, 0, 11, '#e8d0c0'); const a = aimAng(e.x, e.y); circ(-2 + Math.cos(a) * 4 * -e.side, Math.sin(a) * 4, 5, '#c02040'); circ(-2 + Math.cos(a) * 5 * -e.side, Math.sin(a) * 5, 2, '#100808');
+  });
+};
+function larva(x, o) { return mkEnemy('larva', x, -20, Object.assign({ hp: 16, r: 13, score: 1500, size: 30, x0: x, hist: [], drop: 'medal' }, o)); }
+UPD.larva = function (e, dt) {
+  e.y += 80 * dt; e.x = e.x0 + Math.sin(e.t * 1.8) * 90; e.hist.unshift(e.x, e.y); if (e.hist.length > 80) e.hist.length = 80;
+  if (canFire(e) && every(e, 'f', 1.8, dt)) { const L = e.hist.length; if (L >= 78) sporeShot(e.hist[L - 2], e.hist[L - 1], 2, 0.4, 90); }
+};
+DRW.larva = function (e) {
+  drawAir(e, () => {
+    for (let k = 9; k >= 1; k--) { const j = k * 8; if (j + 1 >= e.hist.length) continue; const r = 11 - k * 0.6; circ(e.hist[j], e.hist[j + 1], r, k % 2 ? '#8a5a3a' : '#a87048'); circ(e.hist[j], e.hist[j + 1] - r * 0.3, r * 0.4, '#c8946a'); }
+    circ(e.x, e.y, 13, '#b06040'); circ(e.x - 5, e.y + 5, 3, '#ffe040'); circ(e.x + 5, e.y + 5, 3, '#ffe040');
+  }, [8, 16]);
+};
+function bioPod(x, o) { return mkEnemy('biopod', x, -20, Object.assign({ hp: 7, r: 14, score: 400, size: 24, x0: x, onDeath: (e) => { if (!e.lastBomb && dist2(e.x, e.y, player.x, player.y) > 90 * 90) ring(e.x, e.y, 8, 80, e.t, false, 'spore'); } }, o)); }
+function bioPods(n) { for (let i = 0; i < n; i++) later(i * 0.4, () => bioPod(60 + (W - 120) * Math.random())); }
+UPD.biopod = function (e, dt) { e.y += 55 * dt; e.x = e.x0 + Math.sin(e.t * 1.1) * 30; };
+DRW.biopod = function (e) {
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y); const p = 1 + Math.sin(e.t * 5) * 0.08; ctx.scale(p, 1 / p);
+    circ(0, 0, 14, '#4a7a30'); circ(0, 0, 10, '#7ab840'); circ(-3, -3, 4, '#d8ff90');
+  }, [10, 20]);
+};
+
+/* ================= 第 10 關 敵人：深宇宙艦隊 ================= */
+function portal(x, y, kinds, o) { // 傳送門：開啟期間不斷傳送出敵機，可擊破
+  return mkEnemy('portal', x, y, Object.assign({ hp: 30, r: 22, score: 3000, size: 40, collide: false, persistent: true, kinds: kinds || ['ace'], life: 7, drop: 'medal' }, o));
+}
+UPD.portal = function (e, dt) {
+  e.y += 8 * dt;
+  if (e.t > 0.6 && every(e, 'sp', 1.5, dt) && e.t < e.life - 0.5) {
+    const k = e.kinds[Math.floor(Math.random() * e.kinds.length)];
+    spark(e.x, e.y, 8, '#d0a0ff', 140);
+    if (k === 'ace') ace(e.x, e.y); else if (k === 'kami') kamikaze(e.x, { y: e.y, stopY: e.y + 40 }); else fighter(e.x, e.y, 'dive', { turnY: e.y + 100, color: 1, shots: 1 });
+  }
+  if (e.t > e.life) { e.dead = true; spark(e.x, e.y, 16, '#c080ff', 160); }
+};
+DRW.portal = function (e) {
+  if (SHADOW) return; const k = Math.min(1, e.t / 0.6, (e.life - e.t) / 0.5);
+  ctx.save(); ctx.translate(e.x, e.y); ctx.scale(k, k * 0.6); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3; i++) { ctx.strokeStyle = 'rgba(180,90,255,' + (0.7 - i * 0.2) + ')'; ctx.lineWidth = 4 - i; ctx.beginPath(); ctx.arc(0, 0, 26 + i * 6 + Math.sin(G.t * 6 + i) * 2, 0, TAU); ctx.stroke(); }
+  ctx.fillStyle = e.flash > 0 ? 'rgba(255,255,255,0.8)' : 'rgba(60,10,90,0.85)'; ctx.globalCompositeOperation = 'source-over'; ctx.beginPath(); ctx.arc(0, 0, 22, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(240,200,255,0.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = G.t * 3 + i; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 20, Math.sin(a) * 20); } ctx.stroke();
+  ctx.restore();
+};
+function ace(x, y, o) { return mkEnemy('ace', x, y, Object.assign({ hp: 6, r: 13, score: 900, size: 24, tx: x, ty: y + 60, st: 0, hops: 0, ang: Math.PI / 2 }, o)); }
+function aceSet(n) { wave(n, 0.5, (i) => ace(60 + (i * 97) % (W - 120), -20)); }
+UPD.ace = function (e, dt) { // 衝刺 → 停下射出弧線彈 → 再衝刺，三次後離場
+  const dx = e.tx - e.x, dy = e.ty - e.y, dd = Math.hypot(dx, dy);
+  if (dd > 4) { const sp = Math.min(dd * 5, 420); e.x += dx / dd * sp * dt; e.y += dy / dd * sp * dt; e.ang = Math.atan2(dy, dx); }
+  else if (e.t > 0.9) {
+    e.t = 0; e.hops++;
+    if (canFire(e)) { const a = aimAng(e.x, e.y); for (const s of [-1, 1]) for (let k = 0; k < 2; k++) { const b = eShot(e.x, e.y, a - s * (0.7 + k * 0.25), 150, false, 'void'); if (b) b.curve = s * (1.1 + k * 0.25); } }
+    if (e.hops >= 3) { e.tx = e.x < W / 2 ? -80 : W + 80; e.ty = e.y - 60; } else { e.tx = clamp(player.x + rand(-140, 140), 40, W - 40); e.ty = rand(60, Math.min(260, player.y - 160)); }
+  }
+};
+DRW.ace = function (e) {
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y); ctx.rotate(e.ang - Math.PI / 2);
+    poly([0, 16, 6, 4, 18, -2, 16, -10, 4, -6, 0, -14, -4, -6, -16, -10, -18, -2, -6, 4], '#2a1a40'); poly([0, 12, 4, 2, 0, -8, -4, 2], '#a060ff');
+    if (!SHADOW) { ctx.fillStyle = 'rgba(200,120,255,0.8)'; ctx.fillRect(-2, -18, 4, 5); }
+  }, [10, 22]);
+};
+function cruiser(x, o) { return mkEnemy('cruiser', x, -70, Object.assign({ hp: 70, r: 34, score: 6000, size: 60, collide: true, drop: ['medal', 'P'] }, o)); }
+UPD.cruiser = function (e, dt) {
+  e.y += (e.y < 130 ? 60 : 14) * dt; e.x += Math.sin(e.t * 0.6) * 20 * dt;
+  if (canFire(e)) {
+    if (every(e, 'r', 2.6, dt)) retRing(e.x, e.y, 12, 140, 1.0, 165, 'void');
+    if (every(e, 'b', 1.7, dt)) for (const s of [-1, 1]) fanK(e.x + s * 30, e.y + 10, 3, 175, 0.18, 'needle');
+  }
+};
+DRW.cruiser = function (e) {
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y);
+    poly([0, 56, 18, 30, 40, 10, 44, -30, 26, -50, -26, -50, -44, -30, -40, 10, -18, 30], '#2c2238'); poly([0, 46, 12, 26, 30, 8, 32, -26, 18, -40, -18, -40, -32, -26, -30, 8, -12, 26], '#4a3a60');
+    rect(-8, -30, 16, 40, '#6a5a84'); for (const s of [-30, 30]) { circ(s, 10, 7, '#1e1628'); circ(s, 10, 3.5, '#c070ff'); }
+    if (!SHADOW) for (const s of [-20, 0, 20]) { ctx.fillStyle = 'rgba(160,110,255,' + (0.6 + Math.random() * 0.4) + ')'; ctx.fillRect(s - 4, -54, 8, 6); }
+  }, [20, 40]);
+};
+
+/* ================= 中BOSS 6〜10（皆會變形） ================= */
+const MID6 = { name: 'FROST BREAKER', hp: 1000, r: 46, size: 72, stopY: 160, enterSpd: 70, time: 36, w: 90, ground: true, noDecal: true,
+  /* 破冰重裝艦：形態2 艦首冰甲爆開 → 露出旋轉破冰鑽與冰晶發射翼 */
+  morph: { at: 0.5, scale: 1.12 }, tip: [64, -40], plateCol: ['#b8ccd8', '#f0f8fc', '#7890a0'], debris: ['#a8c0d0', '#f4fbff', '#60d0ff'],
+  plates: { 1: [[-40, -96, 80, 22], [-56, -30, 22, 60], [34, -30, 22, 60]] },
+  wings: { x0: 50, y0: -20, pts: [0, -30, 30, -44, 40, -20, 28, 10, 0, 20], inner: [4, -22, 26, -34, 32, -18, 22, 4, 4, 12], col: '#8aa6ba', edge: '#80e8ff' },
+  vents: [[-24, 50], [24, 50]],
+  move(e, dt) { e.x = W / 2 + Math.sin(e.t * 0.35) * 80; e.y = 160 + Math.sin(e.t * 0.7) * 10; },
+  fire(e, dt) {
+    if (e.form < 2) {
+      if (every(e, 'a', 1.5, dt)) for (const s of [-1, 1]) fanK(e.x + s * 40, e.y + 20, 3, 170, 0.2, 'ice');
+      if (every(e, 'b', 3.2, dt)) icicleRain(10, 165);
+      if (every(e, 'c', 3.8, dt)) ring(e.x, e.y + 40, 16, 105, e.t, false, 'ice');
+    } else {
+      if (every(e, 'sp', 0.13, dt)) curveSpiral(e, e.x, e.y + 60, 3, 120, 0.33, 0.5, 'sp1', 'ice');
+      if (every(e, 'bm', 4.6, dt)) beamCurtain(e.y + 50, 6, 1.2, 0.8, 'ice');
+      if (every(e, 'w', 2.2, dt)) for (const [x, y] of midTips(e)) aimShot(x, y, 200, 0.12, 3, false, 'ice');
+    }
+  },
+  draw(e) {
+    poly([0, 110, 44, 70, 56, -60, 40, -110, -40, -110, -56, -60, -44, 70], '#5a7084'); poly([0, 98, 36, 64, 46, -56, 32, -100, -32, -100, -46, -56, -36, 64], '#8aa2b4');
+    rect(-20, -40, 40, 50, '#c4d6e2'); rect(-14, -34, 28, 8, '#1e3040');
+    if (e.form >= 2) { ctx.save(); ctx.translate(0, 100); ctx.rotate(e.t * 8); for (let k = 0; k < 6; k++) { ctx.rotate(TAU / 6); poly([0, 0, 8, 26, -8, 26], '#dfe8ee'); } ctx.restore(); circ(0, 100, 10, '#60e0ff'); }
+    else poly([-30, 70, 30, 70, 0, 120], '#dfe8ee');
+    for (const s of [-1, 1]) { circ(s * 40, 20, 9, '#3a5060'); circ(s * 40, 20, 4, '#80e8ff'); }
+  } };
+const MID7 = { name: 'MAGMA DRILLER', hp: 1050, r: 46, size: 72, stopY: 165, enterSpd: 70, time: 36, w: 90, ground: true, noDecal: true,
+  /* 熔岩鑽地車：形態2 外殼熔解 → 雙鑽臂張開、背部熔爐噴發 */
+  morph: { at: 0.5, scale: 1.14 }, tip: [76, 50], plateCol: ['#4a3430', '#6a4c42', '#2a1c18'], debris: ['#3a2622', '#7a5040', '#ff7020'],
+  plates: { 1: [[-48, -60, 96, 20], [-48, 40, 30, 20], [18, 40, 30, 20]] },
+  wings: { x0: 46, y0: 30, pts: [0, -16, 24, -10, 34, 20, 30, 50, 14, 40, 0, 16], inner: [4, -10, 20, -4, 28, 20, 24, 40, 12, 32, 4, 12], col: '#4a3028', edge: '#ff8030' },
+  spikes: { form: 2, n: 5, r0: 22, len: 20, col: '#3a2420', edge: '#ffb040' },
+  vents: [[-30, -40], [30, -40], [0, -70]],
+  move(e, dt) { e.x = W / 2 + Math.sin(e.t * 0.45) * 100; e.y = 165 + Math.sin(e.t * 0.9) * 8; },
+  fire(e, dt) {
+    if (e.form < 2) {
+      if (every(e, 'a', 2.2, dt)) { fireSweep(e, -30, 40, 7, 0.07, Math.PI * 0.9, Math.PI * 0.2, 170); fireSweep(e, 30, 40, 7, 0.07, Math.PI * 0.1, Math.PI * 0.8, 170); }
+      if (every(e, 'lb', 2.6, dt)) lavaRain(2);
+      if (every(e, 'c', 3.4, dt)) ring(e.x, e.y, 14, 110, e.t, false, 'fire');
+    } else {
+      if (every(e, 'g', 2.4, dt)) { geyser(player.x); geyser(player.x + (Math.random() < 0.5 ? -110 : 110)); }
+      if (every(e, 'sp', 0.12, dt)) spiralShots(e, e.x, e.y, 4, 125, 0.24, 'sp', 'fire');
+      if (every(e, 'd', 1.4, dt)) for (const [x, y] of midTips(e)) fanK(x, y, 3, 190, 0.16, 'fire');
+    }
+  },
+  draw(e) {
+    rect(-60, -70, 20, 140, '#1a1210'); rect(40, -70, 20, 140, '#1a1210');
+    if (!SHADOW) for (let k = 0; k < 7; k++) { const y = -66 + ((k * 20 + e.t * 60) % 140); rect(-60, y, 20, 4, '#3a2a24'); rect(40, y, 20, 4, '#3a2a24'); }
+    poly([-42, -76, 42, -76, 48, 60, -48, 60], '#5a3a30'); poly([-34, -68, 34, -68, 38, 50, -38, 50], '#7a4c3a');
+    ctx.save(); ctx.translate(0, 74); ctx.rotate(e.t * 10); for (let k = 0; k < 3; k++) { ctx.rotate(TAU / 3); poly([0, 0, 10, 4, 0, 34, -10, 4], '#9a8a80'); } ctx.restore();
+    circ(0, -10, 16, '#2a1a16'); circ(0, -10, 10, FLASH ? '#fff' : 'rgb(255,' + Math.floor(120 + 60 * Math.sin(e.t * 6)) + ',30)');
+  } };
+const MID8 = { name: 'ORBITAL SENTINEL', hp: 1050, r: 44, size: 70, stopY: 150, enterSpd: 60, time: 36, w: 90,
+  /* 軌道哨戒衛星：形態2 太陽能板翻轉成四門光束砲 */
+  morph: { at: 0.5, scale: 1.15 }, tip: [92, 0], plateCol: ['#3a4a6a', '#6a80b0', '#22304a'], debris: ['#2a3a5a', '#8aa0d0', '#80f0ff'],
+  plates: { 1: [[-30, -40, 60, 14], [-30, 26, 60, 14]] },
+  wings: { x0: 44, y0: 0, pts: [0, -12, 60, -30, 70, -20, 70, 20, 60, 30, 0, 12], inner: [6, -8, 56, -22, 62, -14, 62, 14, 56, 22, 6, 8], col: '#2a3a6a', edge: '#80f0ff' },
+  spikes: { form: 2, n: 4, r0: 24, len: 22, col: '#2a3050', edge: '#80f0ff' },
+  vents: [[-24, 0], [24, 0]],
+  move(e, dt) { e.x = W / 2 + Math.sin(e.t * 0.4) * 90; e.y = 150 + Math.cos(e.t * 0.8) * 16; e.spin += dt * (e.form >= 2 ? 1.2 : 0.6); },
+  fire(e, dt) {
+    if (e.form < 2) {
+      if (every(e, 'sp', 0.11, dt)) spiralShots(e, e.x, e.y, 4, 125, 0.21, 'sp', 'needle');
+      if (every(e, 'r', 3.0, dt)) accelRing(e.x, e.y, 18, Math.random(), 40, 190);
+      if (every(e, 'bm', 4.4, dt)) pbeam(clamp(player.x, 30, W - 30), e.y + 30, 30, 1.1, 0.8, 'def');
+    } else {
+      if (every(e, 'bc', 4.0, dt)) beamCurtain(e.y + 40, 7, 1.15, 0.7, 'ice');
+      if (every(e, 'sp', 0.12, dt)) { spiralShots(e, e.x, e.y, 3, 120, 0.25, 'sp'); spiralShots(e, e.x, e.y, 3, 120, -0.25, 'sp2', 'ring'); }
+      if (every(e, 'tp', 1.6, dt)) for (const [x, y] of midTips(e)) aimShot(x, y, 210, 0, 1, false, 'needle');
+    }
+  },
+  draw(e) {
+    for (const s of [-1, 1]) { rect(s > 0 ? 30 : -110, -14, 80, 28, '#22305a'); if (!SHADOW) { ctx.strokeStyle = '#5a78c0'; ctx.lineWidth = 1; for (let k = 0; k < 5; k++) ctx.strokeRect((s > 0 ? 30 : -110) + k * 16, -14, 16, 28); } }
+    circ(0, 0, 40, '#3a4058'); circ(0, 0, 32, '#5a6280'); ctx.save(); ctx.rotate(e.spin); for (let k = 0; k < 4; k++) { ctx.rotate(TAU / 4); rect(-4, 24, 8, 16, '#8a90a8'); } ctx.restore();
+    circ(0, 0, 16, '#1a1e2a'); circ(0, 0, 10, FLASH ? '#fff' : e.form >= 2 ? '#ff4060' : '#80f0ff');
+  } };
+const MID9 = { name: 'HIVE MOTHER', hp: 1100, r: 46, size: 72, stopY: 155, enterSpd: 55, time: 36, w: 90,
+  /* 巢母：形態2 甲殼裂開 → 露出搏動的卵囊與觸手 */
+  morph: { at: 0.5, scale: 1.18 }, tip: [70, 40], plateCol: ['#5a4a3a', '#8a7058', '#3a2a20'], debris: ['#5a3a30', '#a07858', '#a0ff60'],
+  plates: { 1: [[-44, -50, 40, 30], [4, -50, 40, 30], [-30, 20, 60, 20]] },
+  wings: { x0: 40, y0: 20, pts: [0, -10, 20, 0, 40, 30, 50, 70, 30, 60, 10, 30], inner: [4, -4, 18, 4, 34, 30, 40, 56, 26, 50, 8, 26], col: '#6a3a4a', edge: '#a0ff60' },
+  vents: [[-20, 30], [20, 30], [0, -30]],
+  move(e, dt) { e.x = W / 2 + Math.sin(e.t * 0.3) * 60; e.y = 155 + Math.sin(e.t * 1.2) * 12; },
+  fire(e, dt) {
+    if (every(e, 'lv', 5.0, dt) && countType('larva') < 3) larva(e.x + rand(-60, 60), { y: e.y + 40, hp: 8, score: 600, drop: null });
+    if (e.form < 2) {
+      if (every(e, 'sp', 1.8, dt)) sporeShot(e.x, e.y + 30, 5, 0.3, 100);
+      if (every(e, 'r', 3.0, dt)) ring(e.x, e.y, 16, 100, e.t, false, 'spore');
+    } else {
+      if (every(e, 'rr', 2.8, dt)) retRing(e.x, e.y, 14, 150, 0.9, 170, 'spore');
+      if (every(e, 'tp', 2.2, dt)) for (const [x, y] of midTips(e)) sporeShot(x, y, 3, 0.4, 110);
+      if (every(e, 'bm', 5.2, dt)) pbeam(clamp(player.x, 30, W - 30), e.y + 40, 34, 1.2, 0.9, 'bio');
+    }
+  },
+  draw(e) {
+    const p = 1 + Math.sin(e.t * 3) * 0.04;
+    ctx.save(); ctx.scale(p, 1 / p);
+    for (let k = 0; k < 6; k++) { const a = k * TAU / 6 + Math.sin(e.t + k) * 0.2; poly([Math.cos(a) * 30, Math.sin(a) * 30, Math.cos(a + 0.2) * 70, Math.sin(a + 0.2) * 70, Math.cos(a - 0.1) * 66, Math.sin(a - 0.1) * 66], '#5a2a3a'); }
+    circ(0, 0, 52, '#6a3a40'); circ(0, -4, 42, '#8a5048');
+    if (e.form >= 2) for (let k = 0; k < 5; k++) { const a = k * TAU / 5 + e.t * 0.3; circ(Math.cos(a) * 26, Math.sin(a) * 22, 9, '#5a8a30'); circ(Math.cos(a) * 26, Math.sin(a) * 22, 5, '#c8ff70'); }
+    circ(0, 0, 18, '#3a1418'); circ(0, 0, 12, FLASH ? '#fff' : '#e83040'); circ(Math.cos(aimAng(e.x, e.y)) * 5, Math.sin(aimAng(e.x, e.y)) * 5, 5, '#100406');
+    ctx.restore();
+  } };
+const MID10 = { name: 'VOID HERALD', hp: 1150, r: 42, size: 70, stopY: 150, enterSpd: 60, time: 36, w: 90,
+  /* 虛空使者：形態2 晶體外殼碎裂 → 展開虛空之翼、開始瞬間移動 */
+  morph: { at: 0.5, scale: 1.16 }, tip: [84, 10], plateCol: ['#3a2a5a', '#7a5ab0', '#1e1430'], debris: ['#2a1a40', '#9a70e0', '#d080ff'],
+  plates: { 1: [[-36, -56, 72, 18], [-50, -10, 24, 40], [26, -10, 24, 40]] },
+  wings: { x0: 40, y0: 0, pts: [0, -20, 40, -60, 60, -56, 46, -10, 66, 30, 44, 34, 0, 16], inner: [6, -14, 38, -48, 50, -46, 38, -8, 54, 24, 40, 26, 6, 10], col: '#2a1a4a', edge: '#d080ff' },
+  spikes: { form: 2, n: 6, r0: 22, len: 26, col: '#2a1a40', edge: '#ff60ff' },
+  vents: [[-20, 20], [20, 20]],
+  move(e, dt) {
+    if (e.form >= 2) { // 瞬間移動
+      e.tpT = (e.tpT || 0) + dt;
+      if (e.tpT > 3.2) { e.tpT = 0; spark(e.x, e.y, 16, '#d080ff', 200); e.x0 = rand(110, W - 110); e.y0 = rand(120, 200); e.x = e.x0; e.y = e.y0; spark(e.x, e.y, 16, '#ffffff', 200); SFX.play('zap'); retRing(e.x, e.y, 12, 150, 0.8, 160, 'void'); }
+      e.x = (e.x0 || W / 2) + Math.sin(e.t * 1.5) * 10; e.y = (e.y0 || 150) + Math.cos(e.t * 1.2) * 8;
+    } else { e.x = W / 2 + Math.sin(e.t * 0.5) * 90; e.y = 150 + Math.sin(e.t * 1.0) * 12; }
+  },
+  fire(e, dt) {
+    if (e.form < 2) {
+      if (every(e, 'c', 2.4, dt)) { const off = Math.random(); curveRing(e.x, e.y, 12, 120, off, 0.6); curveRing(e.x, e.y, 12, 120, off + 0.26, -0.6); }
+      if (every(e, 'a', 1.4, dt)) aimShot(e.x, e.y + 30, 200, 0.15, 3, false, 'needle');
+    } else {
+      if (every(e, 'sp', 0.12, dt)) curveSpiral(e, e.x, e.y, 4, 125, 0.27, -0.4, 'sp');
+      if (every(e, 'tp', 1.8, dt)) for (const [x, y] of midTips(e)) fanK(x, y, 3, 180, 0.2, 'void');
+    }
+  },
+  draw(e) {
+    poly([0, -70, 30, -30, 40, 20, 0, 60, -40, 20, -30, -30], '#2a1a40'); poly([0, -58, 22, -26, 30, 16, 0, 48, -30, 16, -22, -26], '#4a3070');
+    if (!SHADOW) { ctx.strokeStyle = 'rgba(220,150,255,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -58); ctx.lineTo(0, 48); ctx.moveTo(-30, 16); ctx.lineTo(30, 16); ctx.stroke(); }
+    circ(0, 0, 14, '#120a20'); circ(0, 0, 9, FLASH ? '#fff' : '#ff60ff');
+  } };
+
+/* ================= BOSS 6〜9（三形態） ================= */
+const PAL6 = { ring: '#4a5a6a', base: '#a8bccc', mid: '#c8d8e4', light: '#f0f8ff', barrel: '#2a3440', core1: '#60c0ff', core2: '#40e0ff', glow: '#c0f4ff' };
+const BOSS6 = { name: 'GLACIER FORTRESS', ground: true, noDecal: true, enterY: 175, enterSpd: 70, y0: -220, w: 150, h: 90, pal: PAL6, deathTime: 4,
+  debris: ['#a8bccc', '#f0f8ff', '#60d0ff'], plateCol: ['#9ab0c0', '#e4f0f8', '#5a7080'],
+  parts: [
+    { name: 'lc', ox: -96, oy: 20, hp: 230, r: 21, kind: 'cannon', score: 9000, size: 34, f: { 2: [-118, 30], 3: [-124, 10] } },
+    { name: 'rc', ox: 96, oy: 20, hp: 230, r: 21, kind: 'cannon', score: 9000, size: 34, f: { 2: [118, 30], 3: [124, 10] } },
+    { name: 't1', ox: -48, oy: -56, hp: 80, r: 12, kind: 'turret', score: 3000, f: { 2: [-60, -66] } },
+    { name: 't2', ox: 48, oy: -56, hp: 80, r: 12, kind: 'turret', score: 3000, f: { 2: [60, -66] } },
+    { name: 'e1', ox: -60, oy: 60, hp: 220, r: 15, kind: 'emitter', score: 8000, size: 30, hidden: true, appear: 2, fixed: true, f: { 3: [-80, 70] } },
+    { name: 'e2', ox: 60, oy: 60, hp: 220, r: 15, kind: 'emitter', score: 8000, size: 30, hidden: true, appear: 2, fixed: true, f: { 3: [80, 70] } },
+    { name: 'core', ox: 0, oy: 0, hp: 1450, r: 28, kind: 'core', score: 90000, size: 60 }],
+  /* 形態1：四足冰要塞 → 形態2：冰殼爆裂、腹部冰晶發射器展開 → 形態3：要塞站起、冰晶尖刺冠、暴風雪全開 */
+  scale: [1, 1, 1.08, 1.18], morph: { 2: { scale: 1.08 }, 3: { scale: 1.18, dur: 1.5 } },
+  plates: { 1: [[-80, -40, 50, 24], [30, -40, 50, 24], [-40, 40, 80, 18]], 2: [[-50, -80, 100, 14], [-110, 46, 36, 14], [74, 46, 36, 14]] },
+  wings: { x0: 120, y0: -10, pts: [0, -20, 30, -50, 44, -40, 36, 0, 20, 24, 0, 20], inner: [4, -14, 28, -40, 36, -32, 30, -2, 16, 16, 4, 14], col: '#8aa6ba', edge: '#80e8ff' },
+  spikes: { n: 6, r0: 34, len: 30, col: '#a8d0e8', edge: '#ffffff' },
+  vents: [[-90, -20], [90, -20], [0, 60]],
+  armorMul: 0.35,
+  armor: (b) => (b.phase <= 1 && !!(BP(b, 'lc') || BP(b, 'rc'))) || (b.phase === 2 && !!(BP(b, 'e1') || BP(b, 'e2'))),
+  toP2: (b) => (!BP(b, 'lc') && !BP(b, 'rc')) || b.core.hp < b.core.maxHp * 0.68,
+  toP3: (b) => (b.form >= 2 && !BP(b, 'e1') && !BP(b, 'e2')) || b.core.hp < b.core.maxHp * 0.33,
+  move(b, dt) { b.walk = (b.walk || 0) + dt; b.x = W / 2 + Math.sin(b.t * 0.28) * (b.phase >= 3 ? 100 : 70); b.y = 175 + Math.abs(Math.sin(b.walk * 2)) * -6; },
+  fire(b, dt) {
+    const c = b.core;
+    for (const n of ['lc', 'rc']) { const p = BP(b, n); if (p && every(p, 'f', 1.8, dt)) for (let k = -1; k <= 1; k++) eShot(p.x + Math.cos(p.ta) * 24, p.y + Math.sin(p.ta) * 24, p.ta + k * 0.17, 175, true); }
+    for (const n of ['t1', 't2']) { const p = BP(b, n); if (p && every(p, 'f', 1.3, dt)) aimShot(p.x, p.y, 200, 0, 1, false, 'ice'); }
+    if (b.phase === 1) {
+      if (every(b, 'ir', 3.0, dt)) icicleRain(12, 160);
+      if (every(b, 'r', 2.8, dt)) ring(c.x, c.y + 20, 16, 110, b.t, false, 'ice');
+    } else if (b.phase === 2) {
+      for (const n of ['e1', 'e2']) { const p = BP(b, n); if (p && every(p, 's', 0.13, dt)) curveSpiral(p, p.x, p.y, 2, 120, n === 'e1' ? 0.3 : -0.3, n === 'e1' ? 0.5 : -0.5, 'sp', 'ice'); }
+      if (every(b, 'bc', 5.0, dt)) beamCurtain(c.y + 50, 6, 1.2, 0.8, 'ice');
+      if (every(b, 'ir', 4.0, dt)) icicleRain(10, 175);
+    } else {
+      if (every(b, 's', 0.1, dt)) spiralShots(b, c.x, c.y, 4, 125, 0.2, 'sp', 'ice');
+      if (every(b, 'ir', 2.4, dt)) icicleRain(14, 190);
+      if (every(b, 'bc', 4.2, dt)) beamCurtain(c.y + 50, 7, 1.1, 0.8, 'ice');
+      if (every(b, 'ac', 3.4, dt)) accelRing(c.x, c.y, 20, Math.random(), 40, 200, 'ice');
+    }
+  },
+  hull(b, sh) {
+    const P = (pts, col) => poly(pts, sh ? 'rgba(0,0,0,0.3)' : col), wk = (b.walk || 0) * 2;
+    for (const [sx, sy, ph] of [[-1, -1, 0], [1, -1, Math.PI], [-1, 1, Math.PI], [1, 1, 0]]) { // 四足
+      const st = Math.sin(wk + ph) * 10;
+      P([sx * 90, sy * 30, sx * 140, sy * 50 + st, sx * 150, sy * 90 + st, sx * 130, sy * 92 + st, sx * 120, sy * 58 + st, sx * 80, sy * 44], '#5a6e80');
+      if (!sh) rect(sx * 140 - 12, sy * 90 + st - 4, 24, 10, '#2a3440');
+    }
+    P([-130, -10, -100, -60, -40, -80, 40, -80, 100, -60, 130, -10, 110, 50, 60, 76, -60, 76, -110, 50], '#7890a4');
+    if (sh) return;
+    poly([-118, -10, -92, -52, -36, -70, 36, -70, 92, -52, 118, -10, 100, 44, 56, 66, -56, 66, -100, 44], '#a8bccc');
+    poly([-50, -50, 50, -50, 64, 0, 50, 46, -50, 46, -64, 0], '#c8d8e4');
+    for (const x of [-100, -70, 70, 100]) poly([x - 8, -40, x, -70, x + 8, -40], '#e8f6ff');
+    ctx.strokeStyle = 'rgba(60,90,110,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-110, 10); ctx.lineTo(110, 10); ctx.moveTo(-40, -60); ctx.lineTo(-40, 50); ctx.moveTo(40, -60); ctx.lineTo(40, 50); ctx.stroke();
+    if (b.phase >= 3) { ctx.strokeStyle = 'rgba(160,240,255,' + (0.4 + 0.3 * Math.sin(b.t * 8)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 50, 0, TAU); ctx.stroke(); }
+  } };
+
+const PAL7 = { ring: '#3a2420', base: '#7a3a28', mid: '#a04a30', light: '#e08050', barrel: '#1a0e0a', core1: '#ffb030', core2: '#ff5010', glow: '#ffd060' };
+const BOSS7 = { name: 'INFERNO DRAGON', enterY: 165, enterSpd: 75, y0: -220, w: 160, h: 90, pal: PAL7, deathTime: 4,
+  debris: ['#5a2a1a', '#a04a30', '#ffb030'], plateCol: ['#5a3020', '#8a4a30', '#2a1610'],
+  parts: [
+    { name: 'hd', ox: 0, oy: 78, hp: 260, r: 22, kind: 'cannon', score: 10000, size: 36, f: { 2: [0, 92], 3: [0, 100] } },
+    { name: 'w1', ox: -110, oy: -10, hp: 180, r: 16, kind: 'pod', score: 6000, size: 30, fixed: true, f: { 2: [-140, -20], 3: [-150, -30] } },
+    { name: 'w2', ox: 110, oy: -10, hp: 180, r: 16, kind: 'pod', score: 6000, size: 30, fixed: true, f: { 2: [140, -20], 3: [150, -30] } },
+    { name: 'tl', ox: 0, oy: -90, hp: 240, r: 15, kind: 'emitter', score: 8000, size: 30, hidden: true, appear: 2, fixed: true, f: { 3: [0, -104] } },
+    { name: 'core', ox: 0, oy: 10, hp: 1500, r: 28, kind: 'core', score: 95000, size: 60 }],
+  /* 形態1：鱗甲火龍 → 形態2：鱗甲剝落、雙翼燃燒展開、尾部火核出現 → 形態3：全身熔岩化、火焰尖刺冠、熔岩雨 */
+  scale: [1, 1, 1.1, 1.2], morph: { 2: { scale: 1.1 }, 3: { scale: 1.2, dur: 1.5 } },
+  plates: { 1: [[-40, -40, 80, 20], [-70, 0, 30, 30], [40, 0, 30, 30]], 2: [[-30, 30, 60, 14], [-24, -70, 48, 14]] },
+  wings: { x0: 60, y0: -20, pts: [0, -20, 60, -70, 120, -60, 100, -20, 130, 10, 80, 20, 40, 30, 0, 20], inner: [6, -14, 58, -58, 108, -50, 90, -16, 112, 8, 76, 14, 38, 22, 6, 14], col: '#6a2a1a', edge: '#ff8030' },
+  spikes: { n: 7, r0: 32, len: 28, col: '#5a2010', edge: '#ffb040' },
+  vents: [[-50, 30], [50, 30], [0, -50]],
+  armorMul: 0.35,
+  armor: (b) => (b.phase <= 1 && !!BP(b, 'hd')) || (b.phase === 2 && !!BP(b, 'tl')),
+  toP2: (b) => !BP(b, 'hd') || b.core.hp < b.core.maxHp * 0.68,
+  toP3: (b) => (b.form >= 2 && !BP(b, 'tl')) || b.core.hp < b.core.maxHp * 0.33,
+  move(b, dt) { b.x = W / 2 + Math.sin(b.t * 0.4) * (b.phase >= 2 ? 100 : 70); b.y = 165 + Math.sin(b.t * 1.4) * 14; },
+  fire(b, dt) {
+    const c = b.core, hd = BP(b, 'hd');
+    if (hd && every(hd, 'f', 2.0, dt)) { const a = aimAng(hd.x, hd.y); fireSweep(hd, 0, 10, 9, 0.05, a - 0.6, a + 0.6, 185); }
+    for (const n of ['w1', 'w2']) { const p = BP(b, n); if (p && every(p, 'f', 2.2, dt)) for (let k = 0; k < 4; k++) { const s = eShot(p.x, p.y, Math.PI / 2 + (k - 1.5) * 0.25, 150, false, 'fire'); if (s) { s.acc = 70; s.vmax = 240; } } }
+    if (b.phase === 1) {
+      if (every(b, 'r', 2.6, dt)) ring(c.x, c.y, 18, 110, b.t, false, 'fire');
+      if (every(b, 'fb', 4.0, dt)) firebirds(3, b.x);
+    } else if (b.phase === 2) {
+      const tl = BP(b, 'tl'); if (tl && every(tl, 's', 0.12, dt)) spiralShots(tl, tl.x, tl.y, 3, 125, 0.26, 'sp', 'fire');
+      if (every(b, 'g', 3.2, dt)) { geyser(player.x); geyser(clamp(player.x + rand(-160, 160), 30, W - 30)); }
+      if (every(b, 'lr', 4.0, dt)) lavaRain(3);
+    } else {
+      if (every(b, 's', 0.1, dt)) { spiralShots(b, c.x, c.y, 3, 125, 0.22, 'sp', 'fire'); spiralShots(b, c.x, c.y, 2, 110, -0.17, 'sp2', 'ring'); }
+      if (every(b, 'g', 2.6, dt)) geyser(player.x);
+      if (every(b, 'lr', 3.0, dt)) lavaRain(3);
+      if (every(b, 'fl', 3.0, dt)) flower(c.x, c.y, 12, 2, Math.random());
+    }
+  },
+  hull(b, sh) {
+    const P = (pts, col) => poly(pts, sh ? 'rgba(0,0,0,0.3)' : col), f = Math.sin(b.t * 3) * 14;
+    for (const s of [-1, 1]) { ctx.save(); ctx.scale(s, 1); P([20, -20, 80, -70 - f, 150, -80 - f, 130, -40 - f * 0.5, 160, -10, 110, 10, 60, 30, 20, 20], '#5a2014'); if (!sh) { poly([30, -14, 80, -58 - f, 136, -68 - f, 118, -36 - f * 0.5, 140, -8, 104, 4, 58, 20, 30, 12], '#8a3420'); ctx.strokeStyle = 'rgba(255,140,40,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(30, -10); ctx.lineTo(140, -70 - f); ctx.moveTo(40, 0); ctx.lineTo(150, -12); ctx.stroke(); } ctx.restore(); }
+    P([0, -120, 14, -80, 30, -30, 34, 40, 20, 80, 12, 110, -12, 110, -20, 80, -34, 40, -30, -30, -14, -80], '#6a2a1a');
+    if (sh) return;
+    poly([0, -110, 10, -76, 24, -28, 26, 36, 14, 74, -14, 74, -26, 36, -24, -28, -10, -76], '#9a4028');
+    for (let k = 0; k < 6; k++) poly([-6, -60 + k * 18, 0, -52 + k * 18, 6, -60 + k * 18, 0, -68 + k * 18], '#ffb040');
+    poly([-14, 100, -26, 120, -10, 112], '#e0d0b0'); poly([14, 100, 26, 120, 10, 112], '#e0d0b0');
+    if (b.phase >= 3 && !FLASH) { ctx.fillStyle = 'rgba(255,' + Math.floor(120 + 80 * Math.sin(b.t * 10)) + ',30,0.35)'; ctx.beginPath(); ctx.arc(0, 10, 60, 0, TAU); ctx.fill(); }
+  } };
+
+const PAL8 = { ring: '#2a3450', base: '#5a6a90', mid: '#7a8ab0', light: '#c0d0f0', barrel: '#141a28', core1: '#40c0ff', core2: '#ff4080', glow: '#80f0ff' };
+const BOSS8 = { name: 'STELLAR CANNON', enterY: 160, enterSpd: 70, y0: -230, w: 170, h: 90, pal: PAL8, deathTime: 4.2,
+  debris: ['#3a4a6a', '#8aa0d0', '#80f0ff'], plateCol: ['#4a5a7a', '#8a9ac0', '#2a3450'],
+  parts: [
+    { name: 'lc', ox: -120, oy: 10, hp: 230, r: 21, kind: 'cannon', score: 9000, size: 34, f: { 2: [-140, 20], 3: [-150, 0] } },
+    { name: 'rc', ox: 120, oy: 10, hp: 230, r: 21, kind: 'cannon', score: 9000, size: 34, f: { 2: [140, 20], 3: [150, 0] } },
+    { name: 's1', ox: -70, oy: -50, hp: 80, r: 12, kind: 'turret', score: 3000 },
+    { name: 's2', ox: 70, oy: -50, hp: 80, r: 12, kind: 'turret', score: 3000 },
+    { name: 'e1', ox: -64, oy: 50, hp: 230, r: 15, kind: 'emitter', score: 8000, size: 30, hidden: true, appear: 2, fixed: true, f: { 3: [-90, 60] } },
+    { name: 'e2', ox: 64, oy: 50, hp: 230, r: 15, kind: 'emitter', score: 8000, size: 30, hidden: true, appear: 2, fixed: true, f: { 3: [90, 60] } },
+    { name: 'core', ox: 0, oy: 20, hp: 1550, r: 30, kind: 'core', score: 100000, size: 60, f: { 3: [0, 30] } }],
+  /* 形態1：軌道砲台 → 形態2：外殼展開成光束發生器、召喚雷射閘門 → 形態3：主砲身伸出、蓄力巨型光束追擊自機 */
+  scale: [1, 1, 1.08, 1.18], morph: { 2: { scale: 1.08 }, 3: { scale: 1.18, dur: 1.5 } },
+  plates: { 1: [[-100, -30, 50, 24], [50, -30, 50, 24], [-40, 46, 80, 16]], 2: [[-60, -70, 120, 14], [-130, 40, 40, 14], [90, 40, 40, 14]] },
+  wings: { x0: 150, y0: 0, pts: [0, -30, 70, -40, 80, -30, 80, 30, 70, 40, 0, 30], inner: [6, -24, 64, -32, 72, -24, 72, 24, 64, 32, 6, 24], col: '#22305a', edge: '#80f0ff' },
+  wings3: { x0: 30, y0: 70, pts: [0, 0, 16, 10, 16, 80, 8, 90, 0, 80], inner: [3, 4, 13, 12, 13, 76, 7, 84, 3, 76], col: '#3a4460', edge: '#ff4080' },
+  spikes: { n: 8, r0: 36, len: 26, col: '#3a4a70', edge: '#80f0ff' },
+  vents: [[-100, 30], [100, 30], [0, -40]],
+  armorMul: 0.35,
+  armor: (b) => (b.phase <= 1 && !!(BP(b, 'lc') || BP(b, 'rc'))) || (b.phase === 2 && !!(BP(b, 'e1') || BP(b, 'e2'))),
+  toP2: (b) => (!BP(b, 'lc') && !BP(b, 'rc')) || b.core.hp < b.core.maxHp * 0.68,
+  toP3: (b) => (b.form >= 2 && !BP(b, 'e1') && !BP(b, 'e2')) || b.core.hp < b.core.maxHp * 0.33,
+  move(b, dt) {
+    if (b.phase >= 3) { const tx = clamp(player.x, 120, W - 120); b.x += clamp(tx - b.x, -(b.charging ? 26 : 60) * dt, (b.charging ? 26 : 60) * dt); b.y = 150 + Math.sin(b.t * 0.7) * 8; }
+    else { b.x = W / 2 + Math.sin(b.t * 0.3) * 80; b.y = 160 + Math.sin(b.t * 0.8) * 10; }
+  },
+  fire(b, dt) {
+    const c = b.core;
+    for (const n of ['lc', 'rc']) { const p = BP(b, n); if (p && every(p, 'f', 1.7, dt)) { for (let k = -1; k <= 1; k++) eShot(p.x, p.y, p.ta + k * 0.16, 180, true); } }
+    for (const n of ['s1', 's2']) { const p = BP(b, n); if (p && every(p, 'f', 1.2, dt)) aimShot(p.x, p.y, 210, 0, 1, false, 'needle'); }
+    if (b.phase === 1) {
+      if (every(b, 'sw', 7.0, dt) && countType('bee') < 6) swarm(6, Math.random() < 0.5);
+      if (every(b, 'r', 2.6, dt)) accelRing(c.x, c.y, 18, Math.random(), 40, 200);
+      if (every(b, 'bm', 4.5, dt)) pbeam(clamp(player.x, 30, W - 30), c.y + 30, 30, 1.1, 0.8, 'def');
+    } else if (b.phase === 2) {
+      for (const n of ['e1', 'e2']) { const p = BP(b, n); if (p && every(p, 's', 0.12, dt)) spiralShots(p, p.x, p.y, 3, 125, n === 'e1' ? 0.27 : -0.27, 'sp', 'needle'); }
+      if (every(b, 'lg', 6.0, dt) && countType('lgate') < 1) laserGate(-30);
+      if (every(b, 'bc', 5.0, dt)) beamCurtain(c.y + 40, 6, 1.2, 0.7, 'def');
+    } else {
+      b.chg = (b.chg || 0) + dt * ((G && G.diffRate) || 1);
+      if (b.chg > 7) { b.chg = 0; b.charging = true; pbeam(c.x, c.y + 20, 74, 1.6, 2.4, 'ice', c); later(4.0, () => { b.charging = false; }); }
+      if (every(b, 's', 0.11, dt)) spiralShots(b, c.x, c.y, 4, 120, 0.21, 'sp');
+      if (!b.charging && every(b, 'ac', 2.8, dt)) accelRing(c.x, c.y, 22, Math.random(), 40, 210);
+      if (every(b, 'st', 2.2, dt)) stream(c, 5, 0.07, 250);
+    }
+  },
+  hull(b, sh) {
+    const P = (pts, col) => poly(pts, sh ? 'rgba(0,0,0,0.3)' : col);
+    P([-170, -10, -140, -50, -60, -70, 60, -70, 140, -50, 170, -10, 150, 40, 60, 60, -60, 60, -150, 40], '#2a3450');
+    if (sh) return;
+    poly([-158, -10, -130, -42, -56, -60, 56, -60, 130, -42, 158, -10, 140, 32, 56, 50, -56, 50, -140, 32], '#4a5a80');
+    for (const s of [-1, 1]) { rect(s > 0 ? 40 : -120, -36, 80, 22, '#22305a'); ctx.strokeStyle = '#5a78c0'; ctx.lineWidth = 1; for (let k = 0; k < 5; k++) ctx.strokeRect((s > 0 ? 40 : -120) + k * 16, -36, 16, 22); }
+    rect(-30, -50, 60, 100, '#6a7aa0'); rect(-20, 40, 40, b.phase >= 3 ? 60 : 30, '#3a4460'); rect(-12, 40, 24, b.phase >= 3 ? 64 : 34, '#5a6a90');
+    if (b.charging && !FLASH) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = 0.5 + Math.random() * 0.5; ctx.fillStyle = 'rgba(120,220,255,' + g + ')'; ctx.beginPath(); ctx.arc(0, b.phase >= 3 ? 100 : 70, 18 + Math.random() * 6, 0, TAU); ctx.fill(); ctx.restore(); }
+    for (let k = 0; k < 5; k++) rect(-24 + k * 11, -64, 6, 4, b.phase >= 3 && Math.floor(b.t * 6) % 2 ? '#ff4080' : '#80f0ff');
+  } };
+
+const PAL9 = { ring: '#4a2a34', base: '#8a4a50', mid: '#a86058', light: '#e0a090', barrel: '#2a1418', core1: '#a0ff60', core2: '#ff3050', glow: '#c8ff70' };
+const BOSS9 = { name: 'BIO CORE', enterY: 160, enterSpd: 50, y0: -230, w: 150, h: 100, pal: PAL9, deathTime: 4.5,
+  debris: ['#6a3040', '#a86058', '#a0ff60'], plateCol: ['#6a5040', '#9a7a60', '#3a2820'],
+  parts: [
+    { name: 'ey1', ox: -60, oy: -30, hp: 150, r: 14, kind: 'turret', score: 5000, f: { 2: [-80, -40] } },
+    { name: 'ey2', ox: 60, oy: -30, hp: 150, r: 14, kind: 'turret', score: 5000, f: { 2: [80, -40] } },
+    { name: 'mo', ox: 0, oy: 60, hp: 260, r: 22, kind: 'cannon', score: 10000, size: 36, f: { 2: [0, 72], 3: [0, 80] } },
+    { name: 'h1', ox: -100, oy: 40, hp: 200, r: 16, kind: 'pod', score: 7000, size: 30, hidden: true, appear: 2, fixed: true, f: { 3: [-120, 50] } },
+    { name: 'h2', ox: 100, oy: 40, hp: 200, r: 16, kind: 'pod', score: 7000, size: 30, hidden: true, appear: 2, fixed: true, f: { 3: [120, 50] } },
+    { name: 'core', ox: 0, oy: 0, hp: 1600, r: 30, kind: 'core', score: 105000, size: 60 }],
+  /* 形態1：甲殼生命體 → 形態2：甲殼裂開、兩側卵囊與觸手展開 → 形態3：脫殼暴走、骨刺冠、尾巴橫掃 */
+  scale: [1, 1, 1.1, 1.2], morph: { 2: { scale: 1.1 }, 3: { scale: 1.2, dur: 1.6 } },
+  plates: { 1: [[-90, -50, 60, 30], [30, -50, 60, 30], [-50, 20, 100, 20]], 2: [[-60, -80, 120, 16], [-30, 50, 60, 14]] },
+  wings: { x0: 90, y0: 10, pts: [0, -20, 30, -10, 60, 20, 80, 70, 50, 60, 20, 30, 0, 20], inner: [4, -14, 28, -4, 52, 22, 68, 58, 46, 50, 18, 24, 4, 14], col: '#6a2a3a', edge: '#a0ff60' },
+  spikes: { n: 7, r0: 34, len: 30, col: '#e0d0b0', edge: '#a0ff60' },
+  vents: [[-50, 40], [50, 40], [-30, -50], [30, -50]],
+  armorMul: 0.35,
+  armor: (b) => (b.phase <= 1 && !!BP(b, 'mo')) || (b.phase === 2 && !!(BP(b, 'h1') || BP(b, 'h2'))),
+  toP2: (b) => !BP(b, 'mo') || b.core.hp < b.core.maxHp * 0.68,
+  toP3: (b) => (b.form >= 2 && !BP(b, 'h1') && !BP(b, 'h2')) || b.core.hp < b.core.maxHp * 0.33,
+  move(b, dt) { b.x = W / 2 + Math.sin(b.t * 0.25) * (b.phase >= 3 ? 70 : 40); b.y = 160 + Math.sin(b.t * 1.1) * 10; },
+  fire(b, dt) {
+    const c = b.core, mo = BP(b, 'mo');
+    for (const n of ['ey1', 'ey2']) { const p = BP(b, n); if (p && every(p, 'f', 1.6, dt)) aimShot(p.x, p.y, 190, 0.14, 3, false, 'needle'); }
+    if (mo && every(mo, 'f', 2.2, dt)) sporeShot(mo.x, mo.y + 10, 7, 0.22, 110);
+    if (b.phase === 1) {
+      if (every(b, 'r', 2.6, dt)) ring(c.x, c.y, 18, 100, b.t, false, 'spore');
+      if (every(b, 'lv', 5.0, dt) && countType('larva') < 3) larva(rand(80, W - 80), { hp: 8, score: 600, drop: null });
+    } else if (b.phase === 2) {
+      for (const n of ['h1', 'h2']) { const p = BP(b, n); if (p && every(p, 'f', 2.0, dt)) { ring(p.x, p.y, 10, 95, Math.random(), false, 'spore'); if (countType('biopod') < 4) bioPod(p.x, { y: p.y + 20 }); } }
+      if (every(b, 'rr', 3.4, dt)) retRing(c.x, c.y, 14, 150, 0.9, 165, 'spore');
+      if (every(b, 'bm', 4.6, dt)) pbeam(clamp(player.x, 30, W - 30), c.y + 40, 34, 1.2, 0.9, 'bio');
+    } else {
+      if (every(b, 's', 0.11, dt)) curveSpiral(b, c.x, c.y, 4, 120, 0.23, 0.35, 'sp', 'spore');
+      if (every(b, 'tail', 3.2, dt)) { const s = Math.random() < 0.5 ? -1 : 1; for (let k = 0; k < 6; k++) later(k * 0.08, () => { if (!c.dead) pbeam(W / 2 + s * (W / 2 - 40 - k * 60), c.y + 60, 30, 0.9, 0.35, 'bio'); }); }
+      if (every(b, 'rr', 2.6, dt)) retRing(c.x, c.y, 16, 150, 0.8, 175, 'spore');
+    }
+  },
+  hull(b, sh) {
+    const P = (pts, col) => poly(pts, sh ? 'rgba(0,0,0,0.3)' : col), p = Math.sin(b.t * 2.4) * 4;
+    // 尾巴（R-Type 式橫掃節肢）
+    if (!sh) for (let k = 0; k < 10; k++) { const a = Math.sin(b.t * 1.6 - k * 0.4) * (b.phase >= 3 ? 1.2 : 0.6); circ(Math.sin(a) * k * 12, 80 + k * 14, 12 - k * 0.7, k % 2 ? '#8a5048' : '#a86058'); }
+    P([-140, -20, -110, -80, -40, -100 - p, 40, -100 - p, 110, -80, 140, -20, 120, 50, 60, 80 + p, -60, 80 + p, -120, 50], '#5a2a34');
+    if (sh) return;
+    poly([-126, -20, -100, -70, -36, -88 - p, 36, -88 - p, 100, -70, 126, -20, 108, 42, 54, 70 + p, -54, 70 + p, -108, 42], '#8a4a50');
+    ctx.strokeStyle = 'rgba(60,20,30,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k < 5; k++) { ctx.moveTo(-100 + k * 50, -70); ctx.quadraticCurveTo(-90 + k * 45, 0, -80 + k * 40, 60); } ctx.stroke();
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) circ(s * (70 + k * 16), 10 + k * 10, 6, '#c8946a');
+    if (b.phase >= 2) { ctx.fillStyle = 'rgba(160,255,90,' + (0.15 + 0.1 * Math.sin(b.t * 5)) + ')'; ctx.beginPath(); ctx.arc(0, 0, 70, 0, TAU); ctx.fill(); }
+  } };
+
+/* ================= 第 10 關 最終BOSS：OMEGA EMPEROR（五形態） ================= */
+const PAL10 = { ring: '#3a1a2a', base: '#6a2a4a', mid: '#8a3a60', light: '#e0a0c0', barrel: '#1a0a14', core1: '#ffd040', core2: '#ff2060', glow: '#d080ff' };
+const BOSS10 = { name: 'OMEGA EMPEROR', final: true, enterY: 165, enterSpd: 60, y0: -240, w: 180, h: 100, pal: PAL10, deathTime: 7,
+  debris: ['#4a1a30', '#a04a70', '#ffd040'], plateCol: ['#5a2a44', '#9a5a7a', '#2a1020'],
+  parts: [
+    { name: 'lc', ox: -136, oy: 10, hp: 240, r: 22, kind: 'cannon', score: 10000, size: 36, f: { 2: [-150, 20], 3: [-160, 10], 4: [-168, 0] } },
+    { name: 'rc', ox: 136, oy: 10, hp: 240, r: 22, kind: 'cannon', score: 10000, size: 36, f: { 2: [150, 20], 3: [160, 10], 4: [168, 0] } },
+    { name: 't1', ox: -76, oy: -64, hp: 90, r: 12, kind: 'turret', score: 3000, f: { 3: [-100, -74] } },
+    { name: 't2', ox: 76, oy: -64, hp: 90, r: 12, kind: 'turret', score: 3000, f: { 3: [100, -74] } },
+    { name: 'e1', ox: -60, oy: 40, hp: 240, r: 15, kind: 'emitter', score: 8000, size: 30, hidden: true, appear: 2, fixed: true, f: { 3: [-120, 30] } },
+    { name: 'e2', ox: 60, oy: 40, hp: 240, r: 15, kind: 'emitter', score: 8000, size: 30, hidden: true, appear: 2, fixed: true, f: { 3: [120, 30] } },
+    { name: 'h1', ox: -44, oy: 76, hp: 200, r: 15, kind: 'pod', score: 7000, size: 28, hidden: true, appear: 3, fixed: true },
+    { name: 'h2', ox: 44, oy: 76, hp: 200, r: 15, kind: 'pod', score: 7000, size: 28, hidden: true, appear: 3, fixed: true },
+    { name: 'core', ox: 0, oy: -6, hp: 2000, r: 32, kind: 'core', score: 200000, size: 64, f: { 3: [0, 0], 5: [0, 0] } }],
+  /* 形態1：帝國旗艦 → 形態2：外殼剝落、虛空發生器展開（召喚傳送門） → 形態3：雙翼展開、飛彈莢艙、王牌機出擊
+     形態4：尖刺冠＋金色外圈、追擊光束 → 形態5（真・形態）：所有外部零件崩落，露出巨大「帝星之眼」，彈幕地獄 */
+  lastForm: 5, scale: [1, 1, 1.08, 1.16, 1.24, 1.32], morph: { 2: { scale: 1.08 }, 3: { scale: 1.16 }, 4: { scale: 1.24, dur: 1.6 }, 5: { scale: 1.32, dur: 2.2 } },
+  plates: { 1: [[-120, -40, 50, 26], [70, -40, 50, 26], [-60, 40, 120, 18]], 2: [[-50, -80, 100, 16], [-100, 52, 40, 14], [60, 52, 40, 14]], 3: [[-70, -54, 40, 12], [30, -54, 40, 12]], 4: [[-150, -20, 40, 30], [110, -20, 40, 30], [-30, 60, 60, 16], [-80, -70, 50, 14], [30, -70, 50, 14]] },
+  wings: { x0: 160, y0: 10, pts: [0, -24, 50, -60, 70, -54, 44, 0, 70, 40, 50, 46, 0, 26], inner: [8, -16, 46, -46, 56, -42, 34, 0, 56, 32, 46, 34, 8, 18], col: '#4a1a3a', edge: '#d080ff' },
+  wings3: { x0: 70, y0: -70, pts: [0, 0, 60, -60, 110, -70, 80, -30, 120, -10, 60, 6], inner: [6, -2, 56, -50, 96, -58, 72, -28, 104, -10, 56, 2], col: '#3a1030', edge: '#ff60c0' },
+  wings4: { x0: 90, y0: 80, pts: [0, -8, 44, 10, 60, 44, 24, 30, 0, 14], inner: [4, -3, 40, 12, 50, 36, 22, 24, 4, 9], col: '#4a1a40', edge: '#ffd040' },
+  wings5: { x0: 40, y0: 0, pts: [0, -40, 90, -110, 170, -100, 130, -40, 180, 0, 130, 40, 170, 100, 90, 110, 0, 40], inner: [8, -30, 86, -96, 150, -88, 116, -36, 160, 0, 116, 36, 150, 88, 86, 96, 8, 30], col: '#ffd040', edge: '#2a0a30' },
+  spikes: { n: 8, r0: 38, len: 34, col: '#5a1a50', edge: '#ff3070' },
+  vents: [[-120, 40], [120, 40], [-60, -50], [60, -50], [0, 70]],
+  armorMul: 0.35,
+  armor: (b) => (b.phase <= 1 && !!(BP(b, 'lc') || BP(b, 'rc'))) || (b.phase === 2 && !!(BP(b, 'e1') || BP(b, 'e2'))) || (b.phase === 3 && !!(BP(b, 'h1') || BP(b, 'h2'))),
+  toP2: (b) => (!BP(b, 'lc') && !BP(b, 'rc')) || b.core.hp < b.core.maxHp * 0.78,
+  toP3: (b) => (b.form >= 2 && !BP(b, 'e1') && !BP(b, 'e2')) || b.core.hp < b.core.maxHp * 0.56,
+  toP4: (b) => (b.form >= 3 && !BP(b, 'h1') && !BP(b, 'h2')) || b.core.hp < b.core.maxHp * 0.34,
+  toP5: (b) => b.core.hp < b.core.maxHp * 0.14,
+  onPhase(b, n) {
+    if (n === 5) { // 真・形態：剩餘零件全部崩落
+      for (const p of b.parts) if (p.kind !== 'core' && !p.dead) { p.dead = true; explode(p.x, p.y, 30); addScore(p.score || 0); }
+      b.core.r = 40; floatText(b.x, b.y + 60, 'TRUE FORM', '#ffd040');
+    }
+  },
+  move(b, dt) {
+    const a = b.phase >= 5 ? 60 : b.phase >= 3 ? 110 : b.phase === 2 ? 90 : 60;
+    b.x = W / 2 + Math.sin(b.t * (b.phase >= 5 ? 0.5 : 0.33)) * a; b.y = 165 + Math.sin(b.t * 0.8) * (b.phase >= 5 ? 20 : 12);
+  },
+  fire(b, dt) {
+    const c = b.core;
+    for (const n of ['lc', 'rc']) { const p = BP(b, n); if (p && every(p, 'f', 1.6, dt)) { for (let k = -1; k <= 1; k++) eShot(p.x + Math.cos(p.ta) * 26, p.y + Math.sin(p.ta) * 26, p.ta + k * 0.15, 180, true); later(0.25, () => { if (!p.dead) eShot(p.x, p.y, p.ta, 235, false, 'needle'); }); } }
+    for (const n of ['t1', 't2']) { const p = BP(b, n); if (p && every(p, 'f', 1.2, dt)) aimShot(p.x, p.y, 205, 0, 1, false, 'needle'); }
+    if (b.phase === 1) {                                  // 形態1：雙向弧線環 + 定時爆裂彈
+      if (every(b, 'c', 2.4, dt)) { const off = Math.random(); curveRing(c.x, c.y, 14, 115, off, 0.55); curveRing(c.x, c.y, 14, 115, off + 0.22, -0.55); }
+      if (every(b, 'sh', 3.6, dt)) shellDrop(clamp(player.x, 40, W - 40), c.y + 40, 190, 1.2, 10, 'void');
+    } else if (b.phase === 2) {                           // 形態2：虛空雙螺旋 + 光束簾幕 + 傳送門
+      for (const n of ['e1', 'e2']) { const p = BP(b, n); if (p && every(p, 's', 0.12, dt)) curveSpiral(p, p.x, p.y, 2, 125, n === 'e1' ? 0.3 : -0.3, n === 'e1' ? 0.4 : -0.4, 'sp'); }
+      if (every(b, 'bc', 5.0, dt)) beamCurtain(c.y + 50, 6, 1.2, 0.8, 'void');
+      if (every(b, 'pt', 7.0, dt) && countType('portal') < 1) portal(Math.random() < 0.5 ? 90 : W - 90, 260, ['ace', 'kami'], { life: 5 });
+    } else if (b.phase === 3) {                           // 形態3：飛彈 + 王牌機 + 回歸環
+      for (const n of ['h1', 'h2']) { const p = BP(b, n); if (p && every(p, 'f', 2.6, dt)) for (const s of [-1, 1]) missile(p.x + s * 8, p.y, Math.PI / 2 + s * 0.9, 95); }
+      if (every(b, 'rr', 3.0, dt)) retRing(c.x, c.y, 16, 150, 0.9, 170, 'void');
+      if (every(b, 'ac', 6.0, dt) && countType('ace') < 3) { ace(60, -20); ace(W - 60, -20); }
+      if (every(b, 's', 0.12, dt)) spiralShots(b, c.x, c.y, 3, 125, 0.23, 'sp');
+    } else if (b.phase === 4) {                           // 形態4：花瓣 + 加速環 + 追瞄光束
+      if (every(b, 's', 0.1, dt)) { spiralShots(b, c.x, c.y, 4, 120, 0.19, 'sp'); spiralShots(b, c.x, c.y, 3, 105, -0.15, 'sp2', 'ring'); }
+      if (every(b, 'fl', 2.4, dt)) flower(c.x, c.y, 12, 3, Math.random());
+      if (every(b, 'bm', 3.8, dt)) pbeam(clamp(player.x, 30, W - 30), c.y + 30, 34, 1.0, 0.9, 'void');
+      if (every(b, 'acr', 3.2, dt)) accelRing(c.x, c.y, 20, Math.random(), 40, 210);
+    } else {                                              // 真・形態：雙向弧線螺旋 + 回歸環 + 光束簾幕 + 追擊巨光束
+      if (every(b, 's', 0.1, dt)) { curveSpiral(b, c.x, c.y, 3, 120, 0.21, 0.45, 'sp'); curveSpiral(b, c.x, c.y, 3, 120, -0.21, -0.45, 'sp2'); }
+      if (every(b, 'rr', 2.6, dt)) retRing(c.x, c.y, 18, 150, 0.8, 175, 'void');
+      if (every(b, 'bc', 5.5, dt)) beamCurtain(c.y + 60, 7, 1.15, 0.8, 'void');
+      if (every(b, 'mb', 8.0, dt)) pbeam(c.x, c.y + 30, 64, 1.5, 1.8, 'void', c);
+    }
+  },
+  hull(b, sh) {
+    const P = (pts, col) => poly(pts, sh ? 'rgba(0,0,0,0.3)' : col);
+    if (b.form >= 5 && b.morphT < 0) { // 真・形態：外殼只剩骨架環
+      P([-90, 0, -64, -64, 0, -90, 64, -64, 90, 0, 64, 64, 0, 90, -64, 64], '#1a0820');
+      if (sh) return;
+      ctx.strokeStyle = C('#ffd040'); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 80, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = C('#ff3070'); ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k < 12; k++) { const a = k * TAU / 12 + b.t * 0.4; ctx.moveTo(Math.cos(a) * 46, Math.sin(a) * 46); ctx.lineTo(Math.cos(a) * 86, Math.sin(a) * 86); } ctx.stroke();
+      return;
+    }
+    P([-190, 0, -160, -44, -100, -64, -60, -104, 60, -104, 100, -64, 160, -44, 190, 0, 176, 50, 120, 76, 70, 104, -70, 104, -120, 76, -176, 50], '#2a1020');
+    if (sh) return;
+    poly([-176, 2, -150, -34, -94, -54, -56, -92, 56, -92, 94, -54, 150, -34, 176, 2, 164, 44, 114, 66, 66, 92, -66, 92, -114, 66, -164, 44], '#4a1a3a');
+    poly([-64, -74, 64, -74, 86, -10, 64, 64, -64, 64, -86, -10], '#6a2a50');
+    ctx.fillStyle = C('#ffd040'); poly([0, -104, 14, -120, 0, -150, -14, -120], '#ffd040'); for (const s of [-1, 1]) poly([s * 40, -100, s * 56, -128, s * 30, -104], '#ffd040');
+    ctx.strokeStyle = 'rgba(20,5,15,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); for (const x of [-150, -110, 110, 150]) { ctx.moveTo(x, -20); ctx.lineTo(x, 50); } ctx.moveTo(-176, 20); ctx.lineTo(176, 20); ctx.stroke();
+    for (const x of [-140, -100, 100, 140]) { rect(x - 8, 62, 16, 14, '#1a0814'); ctx.fillStyle = 'rgba(210,120,255,' + (0.6 + Math.random() * 0.4) + ')'; ctx.beginPath(); ctx.arc(x, 80, 6, 0, TAU); ctx.fill(); }
+    if (b.phase >= 3) { ctx.strokeStyle = 'rgba(255,80,160,' + (0.4 + 0.3 * Math.sin(b.t * 8)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -6, 50, 0, TAU); ctx.stroke(); }
+  } };
+/* 真・形態的「帝星之眼」：包裝通用 BOSS 繪製 */
+(function () {
+  const base = DRW.gboss;
+  DRW.gboss = function (b) {
+    base(b);
+    if (b.def !== BOSS10 || b.form < 5 || !b.core || b.core.dead || b.dying > 0) return;
+    const c = b.core, s = b.fscale || 1, R = 40 * s;
+    ctx.save(); ctx.translate(c.x, c.y);
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(0, 0, R * 0.4, 0, 0, R * 2.4); g.addColorStop(0, 'rgba(255,200,80,0.5)'); g.addColorStop(1, 'rgba(160,0,120,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * 2.4, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = c.flash > 0 ? '#fff' : '#f4e8d8'; ctx.beginPath(); ctx.ellipse(0, 0, R * 1.3, R * 0.85, 0, 0, TAU); ctx.fill();
+    const a = aimAng(c.x, c.y), ix = Math.cos(a) * R * 0.35, iy = Math.sin(a) * R * 0.25;
+    ctx.fillStyle = '#c01040'; ctx.beginPath(); ctx.arc(ix, iy, R * 0.55, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#ffd040'; ctx.beginPath(); ctx.arc(ix, iy, R * 0.32, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#100008'; ctx.beginPath(); ctx.ellipse(ix, iy, R * 0.08, R * 0.3, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  };
+})();
+
+/* ================= 關卡機關（main.js 每幀呼叫） ================= */
+function stageTick(dt) {
+  if (!player || !player.alive || !G) return;
+  if (CUR_STAGE === 6 && typeof gustA !== 'undefined' && gustA > 0) player.x = clamp(player.x + gustA * 46 * dt, 18, W - 18); // 暴風雪把機體往右吹
+  if (CUR_STAGE === 9 && typeof hiveWalls === 'function') { // 巢穴牆壁：不能穿越
+    const w = hiveWalls(G.scroll + H - player.y), m = 10;
+    if (w[1] - w[0] > 2 * m + 20) player.x = clamp(player.x, w[0] + m, w[1] - m);
+  }
+}
+function stageHud() {
+  if (CUR_STAGE === 6 && typeof gustA !== 'undefined' && gustA > 0.35 && Math.floor(G.t * 3) % 2 === 0) txt('- BLIZZARD -', W / 2, 140, 16, '#e0f4ff');
+}
+
+/* ================= 時間軸 ================= */
+const TL6 = [ // 極地冰原：浮冰海 → 雪原（雪地摩托、步行機）→ 冰之要塞；暴風雪會把機體往右吹
+  [1.5, () => { lineDown(120, 5); lineDown(360, 5); }], [4, () => iceCrystals(5)], [7, () => floeTurrets([100, 380])], [9, () => carrier(W / 2, 'P')],
+  [11, () => swoop(true, 6)], [14, () => { floeTurrets([160, 320]); iceCrystals(4); }], [17, () => sineWave(240, 7)], [20, () => gunship(W / 2)],
+  [23, () => { cross(true, 6, 100); cross(false, 6, 170); }], [26, () => floeTurrets([80, 240, 400])], [29, () => kamiSet(3, 0.5)], [32, () => carrier(140, 'B')],
+  [35, () => iceCrystals(6)], [38, () => vForm(W / 2)], [42, () => snowmoSet(true, 4)], [44, () => snowmoSet(false, 4)],
+  [47, () => snowWalker(150)], [50, () => { turret(120, -30); turret(360, -30); }], [53, () => carrier(340, 'P')], [55, () => snowmoSet(true, 5)],
+  [58, () => { snowWalker(330); diveSet(5); }], [62, () => iceCrystals(6)], [65, () => { launcher(240, -30); snowmoSet(false, 4); }], [68, () => bomber(true, 70)],
+  [71, () => { lineDown(100, 6); lineDown(380, 6); }], [74, () => { snowWalker(120); snowWalker(360); }], [78, () => laserDrone(240)], [81, () => carrier(W / 2, 'M')],
+  [84, () => snowmoSet(true, 5)],
+  [88, () => spawnMid(MID6)],
+  [100, () => iceCrystals(4)], [112, () => snowmoSet(false, 4)],
+  [124, () => carrier(W / 2, 'P')], [127, () => { turret(160, -30, { triple: true }); turret(320, -30, { triple: true }); }], [130, () => snowWalker(240)],
+  [133, () => { floeTurrets([90, 390]); kamiSet(4, 0.4); }], [136, () => { swoop(true, 6); swoop(false, 6); }], [139, () => gunship(W / 2, { drop: 'B' })],
+  [142, () => { snowWalker(120); snowWalker(360); }], [145, () => iceCrystals(7)], [148, () => wallShip(240)], [151, () => carrier(140, 'P')],
+  [154, () => { launcher(140, -30); launcher(340, -30); }], [157, () => stopSet([80, 200, 280, 400])],
+  [160, () => bossWarn()], [163.5, () => spawnGBoss(BOSS6)]
+];
+const TL7 = [ // 火山熔岩地帶：火山彈雨、熔岩噴泉、火鳥、熔岩戰車 → 地底熔爐
+  [1.5, () => firebirds(5)], [4, () => lavaRain(3)], [7, () => { turret(120, -30); turret(360, -30); }], [9, () => carrier(W / 2, 'P')],
+  [11, () => geyser(rand(60, W - 60))], [13, () => sineWave(120, 6)], [15, () => lavaTurret(240)], [17, () => magmaTank(-30, 140, 0.25, 50)],
+  [20, () => firebirds(6)], [23, () => { lavaRain(4); geyser(player.x); }], [26, () => gunship(W / 2)], [29, () => { lavaTurret(120); lavaTurret(360); }],
+  [32, () => carrier(340, 'B')], [34, () => swoop(false, 6)], [37, () => magmaTank(W + 30, 120, Math.PI - 0.25, 50)], [40, () => lavaRain(5)],
+  [43, () => { geyser(120); geyser(360); }], [45, () => firebirds(6)], [48, () => { launcher(240, -30); kamiSet(3, 0.4); }], [51, () => carrier(140, 'P')],
+  [54, () => { lavaTurret(100); lavaTurret(240); lavaTurret(380); }], [57, () => bomber(false, 80)], [60, () => lavaRain(5)], [63, () => { magmaTank(-30, 100, 0.3, 50); magmaTank(W + 30, 200, Math.PI - 0.3, 50); }],
+  [67, () => { geyser(80); later(0.6, () => geyser(240)); later(1.2, () => geyser(400)); }], [70, () => firebirds(7)], [73, () => wallShip(240)], [77, () => lavaRain(6)],
+  [80, () => carrier(W / 2, 'M')], [83, () => { lineDown(120, 6); lineDown(360, 6); }],
+  [88, () => spawnMid(MID7)],
+  [100, () => lavaRain(3)], [114, () => firebirds(4)],
+  [123, () => carrier(W / 2, 'P')], [126, () => { turret(140, -30, { triple: true }); turret(340, -30, { triple: true }); }], [129, () => { lavaTurret(240); geyser(player.x); }],
+  [132, () => magmaTank(-30, 130, 0.25, 55)], [135, () => firebirds(7)], [138, () => lavaRain(6)], [141, () => gunship(W / 2, { drop: 'B' })],
+  [144, () => { geyser(100); later(0.5, () => geyser(380)); later(1.0, () => geyser(240)); }], [147, () => { magmaTank(W + 30, 110, Math.PI - 0.25, 55); kamiSet(4, 0.35); }],
+  [150, () => carrier(140, 'P')], [153, () => { lavaTurret(120); lavaTurret(360); lavaRain(4); }], [156, () => vForm(W / 2, { drop: 'P' })],
+  [160, () => bossWarn()], [163.5, () => spawnGBoss(BOSS7)]
+];
+const TL8 = [ // 平流層 → 衛星軌道 → 宇宙站：Galaga 編隊蜂群、Gradius 雷射閘門
+  [1.5, () => { swoop(true, 6); swoop(false, 6); }], [5, () => sineWave(240, 7)], [8, () => carrier(W / 2, 'P')], [10, () => heli(120)],
+  [13, () => { cross(true, 6, 100); cross(false, 6, 160); }], [16, () => swarm(8, true)], [24, () => gunship(W / 2)], [27, () => kamiSet(4, 0.4)],
+  [30, () => carrier(340, 'B')], [32, () => swarm(10, false)], [41, () => { laserDrone(120); laserDrone(360); }], [44, () => vForm(W / 2)],
+  [48, () => laserGate()], [51, () => diveSet(6)], [54, () => carrier(140, 'P')], [57, () => swarm(12, true)],
+  [66, () => { satellite(120); satellite(360); }], [70, () => laserGate()], [72, () => mines(5)], [75, () => laserGate()],
+  [78, () => carrier(W / 2, 'M')], [80, () => { turret(160, -30); turret(320, -30); }], [83, () => swarm(8, false)],
+  [88, () => spawnMid(MID8)],
+  [100, () => laserGate()], [112, () => swarm(6, true)],
+  [124, () => carrier(W / 2, 'P')], [126, () => laserGate()], [129, () => { satellite(100); satellite(380); }], [132, () => swarm(12, false)],
+  [140, () => { laserGate(); later(1.6, () => laserGate()); }], [144, () => { turret(160, -30, { triple: true }); turret(320, -30, { triple: true }); launcher(240, -30); }],
+  [147, () => carrier(140, 'B')], [149, () => swarm(10, true)], [155, () => { laserGate(); wallShip(240); }],
+  [160, () => bossWarn()], [163.5, () => spawnGBoss(BOSS8)]
+];
+const TL9 = [ // 小行星帶 → 生物巢穴（R-Type）：牆壁擋住去路、牆上眼球、幼蟲、孢子
+  [1.5, () => asteroidRain(4)], [5, () => sineWave(240, 6)], [8, () => carrier(W / 2, 'P')], [10, () => asteroidRain(5)],
+  [14, () => { droneSet(1); droneSet(-1); }], [18, () => asteroidRain(6)], [22, () => gunship(W / 2)], [26, () => { asteroid(120, -40, 3); asteroid(360, -40, 3); }],
+  [30, () => carrier(140, 'B')], [33, () => kamiSet(4, 0.4)], [36, () => asteroidRain(6)], [41, () => satellite(240)],
+  [45, () => { asteroidRain(5); diveSet(5); }], [50, () => carrier(340, 'P')], [54, () => asteroidRain(7)], [60, () => vForm(W / 2)],
+  [64, () => asteroidRain(4)], [68, () => bioPods(4)], [73, () => polyps(4)], [76, () => larva(240)], [79, () => carrier(W / 2, 'M')],
+  [81, () => { polyps(4); bioPods(3); }], [84, () => larva(160)],
+  [88, () => spawnMid(MID9)],
+  [100, () => polyps(2)], [112, () => bioPods(3)],
+  [124, () => carrier(W / 2, 'P')], [126, () => polyps(6)], [130, () => { larva(140); larva(340); }], [134, () => bioPods(5)],
+  [138, () => carrier(140, 'B')], [140, () => { polyps(4); lineDown(240, 6); }], [144, () => larva(240)], [147, () => bioPods(6)],
+  [150, () => { polyps(6); kamiSet(3, 0.5); }], [154, () => carrier(340, 'P')], [156, () => { larva(120); larva(360); }],
+  [160, () => bossWarn()], [163.5, () => spawnGBoss(BOSS9)]
+];
+const TL10 = [ // 深宇宙・帝國艦隊 → 帝都要塞：傳送門、王牌機、巡洋艦
+  [1.5, () => { lineDown(120, 6); lineDown(360, 6); }], [4, () => aceSet(3)], [8, () => carrier(W / 2, 'P')], [10, () => portal(120, 140, ['fighter', 'kami'])],
+  [14, () => { swoop(true, 6); swoop(false, 6); }], [18, () => cruiser(240)], [24, () => aceSet(4)], [28, () => carrier(340, 'B')],
+  [30, () => portal(360, 150, ['ace', 'fighter'])], [34, () => { cross(true, 7, 100); cross(false, 7, 170); }], [38, () => wallShip(240)], [42, () => { cruiser(130); cruiser(350); }],
+  [48, () => carrier(140, 'P')], [50, () => aceSet(5)], [55, () => { portal(100, 130, ['kami']); portal(380, 130, ['fighter']); }], [62, () => { laserDrone(120); laserDrone(360); }],
+  [65, () => { bomber(true, 70); aceSet(3); }], [70, () => cruiser(240)], [74, () => tmines(5)], [78, () => carrier(W / 2, 'M')],
+  [80, () => portal(240, 140, ['ace'])], [84, () => diveSet(6)],
+  [88, () => spawnMid(MID10)],
+  [100, () => aceSet(2)], [112, () => tmines(4)],
+  [123, () => carrier(W / 2, 'P')], [126, () => { turret(150, -30, { triple: true }); turret(330, -30, { triple: true }); }], [129, () => portal(240, 150, ['ace', 'kami'])],
+  [134, () => { cruiser(140); cruiser(340); }], [140, () => aceSet(5)], [143, () => carrier(140, 'B')], [145, () => { launcher(140, -30); launcher(340, -30); wallShip(240); }],
+  [149, () => { portal(100, 140, ['fighter']); portal(380, 140, ['ace']); }], [153, () => carrier(340, 'P')], [155, () => { gunship(140); gunship(340); kamiSet(4, 0.35); }],
+  [160, () => bossWarn()], [163.5, () => spawnGBoss(BOSS10)]
+];
+STAGES.push(
+  { sub: '極地冰原・暴風雪作戰', tl: TL6, music: 's6', speed: 40, boss: 'boss6', warnTxt: 'THE GLACIER FORTRESS IS AWAKENING' },
+  { sub: '灼熱火山・熔岩地帶', tl: TL7, music: 's7', speed: 40, boss: 'boss7', warnTxt: 'THE INFERNO DRAGON RISES FROM THE MAGMA' },
+  { sub: '衛星軌道・宇宙站攻防', tl: TL8, music: 's8', speed: 40, boss: 'boss8', warnTxt: 'THE STELLAR CANNON IS CHARGING' },
+  { sub: '小行星帶・生物巢穴', tl: TL9, music: 's9', speed: 40, boss: 'boss9', warnTxt: 'A LIVING CORE IS BREATHING' },
+  { sub: '深宇宙・終焉帝星', tl: TL10, music: 's10', speed: 40, boss: 'boss10', warnTxt: 'THE OMEGA EMPEROR HAS DESCENDED' }
+);
+for (const tl of [TL6, TL7, TL8, TL9, TL10]) tl.sort((a, b) => a[0] - b[0]);
+
+</script>
+<script>
 /* 主程式：狀態機、HUD、主迴圈、關卡流程 */
 'use strict';
 let state = 'title', stateT = 0, titleScroll = 0, titleTime = 0;
@@ -4405,7 +5778,9 @@ function addScore(v) {
   if (G.score > (hiScores[difficulty] || 0)) hiScores[difficulty] = G.score;
   hud.scorePulse = Math.min(1, hud.scorePulse + (n >= 1000 ? 1 : 0.45));
 }
-const START_STAGE = clamp(parseInt(PARAMS.get('stage'), 10) || 1, 1, 5);
+const LAST_STAGE = 10;
+const START_STAGE = clamp(parseInt(PARAMS.get('stage'), 10) || 1, 1, LAST_STAGE);
+function bossTrack(n) { return (STAGES[n] && STAGES[n].boss) || 'boss'; }
 const AUTO = AUTOSTART || PARAMS.has('stage');
 
 function setState(s) {
@@ -4427,7 +5802,8 @@ function loadStage(n, startT) {
   const st = STAGES[n], D = DIFF();
   Object.assign(G, { stage: n, tl: st.tl, t: 0, stageT: 0, scroll: 0, scrollSpeed: st.speed, evIdx: 0, pending: [], bombT: 0, warn: 0, warnSmall: 0,
     bossMode: false, bossDefeated: false, clearTimer: 0, running: true, missAtStage: G.misses, medalsAtStage: G.medals,
-    bspd: (1 + 0.05 * (n - 1)) * D.bspd, rate: (1 + 0.08 * (n - 1)) * D.rate,
+    // 第 6 關以後難度曲線放緩（避免後段彈速過快）
+    bspd: (1 + 0.05 * Math.min(4, n - 1) + 0.025 * Math.max(0, n - 5)) * D.bspd, rate: (1 + 0.08 * Math.min(4, n - 1) + 0.035 * Math.max(0, n - 5)) * D.rate,
     diffRate: D.rate, hpMul: D.hp, shots: D.shots, drop: D.drop, diff: D.id });
   resetWorld();
   initClouds();
@@ -4436,8 +5812,8 @@ function loadStage(n, startT) {
     while (G.evIdx < G.tl.length && G.tl[G.evIdx][0] < startT) G.evIdx++;
     if (startT >= 160) { G.bossMode = true; G.scrollSpeed = 18; }
   }
-  MUSIC.play(G.bossMode ? (n === 5 ? 'boss5' : 'boss') : st.music);
-  MUSIC.prefetch([n === 5 ? 'boss5' : 'boss', 'clear', 'over'].concat(n === 5 ? ['ending'] : []));
+  MUSIC.play(G.bossMode ? bossTrack(n) : st.music);
+  MUSIC.prefetch([bossTrack(n), 'clear', 'over'].concat(n === LAST_STAGE ? ['ending'] : [STAGES[n + 1].music]));
 }
 function newGame(stage, startT) {
   G = { score: 0, lives: 3, misses: 0, medals: 0, medalValue: 500, kills: 0, continues: 0, gameOverDelay: 0, autoFire: false, stage: 1 };
@@ -4450,7 +5826,7 @@ function newGame(stage, startT) {
   if (PARAMS.get('mlevel')) { if (!player.missile) player.missile = 'H'; player.mlevel = clamp(+PARAMS.get('mlevel') | 0, 1, player.missile === 'H' ? 5 : 4); }
   resetHud(true);
 }
-function startGame() { setDifficulty(difficulty); newGame(START_STAGE, DEBUG_T); setState('play'); MUSIC.play(G.bossMode ? (G.stage === 5 ? 'boss5' : 'boss') : STAGES[G.stage].music); SFX.play('start'); }
+function startGame() { setDifficulty(difficulty); newGame(START_STAGE, DEBUG_T); setState('play'); MUSIC.play(G.bossMode ? bossTrack(G.stage) : STAGES[G.stage].music); SFX.play('start'); }
 function nextStage() {
   const p = player;
   loadStage(G.stage + 1, 0);
@@ -4474,6 +5850,7 @@ function updatePlay(dt) {
   updateTimeline(dt);
   updateBg(dt, G.scrollSpeed, G.scroll);
   updatePlayer(dt);
+  if (typeof stageTick === 'function') stageTick(dt);
   updateEnemies(dt);
   updatePBullets(dt);
   updateEBullets(dt);
@@ -4504,7 +5881,7 @@ function startClear() {
     ['勳章獎勵 MEDAL', md + ' × 1000', md * 1000],
     ['無失誤獎勵 NO MISS', nomiss ? 'PERFECT' : '-', nomiss ? 50000 : 0]
   ];
-  if (G.stage === 5) lines.push(['全破獎勵 ALL CLEAR', G.continues ? 'CONTINUE ×' + G.continues : 'NO CONTINUE', G.continues ? 100000 : 300000]);
+  if (G.stage === LAST_STAGE) lines.push(['全破獎勵 ALL CLEAR', G.continues ? 'CONTINUE ×' + G.continues : 'NO CONTINUE', G.continues ? 100000 : 300000]);
   G.tally = { lines, shown: 0, t: 0, total: 0, done: false };
   G.running = false;
   pBullets.length = 0; eBullets.length = 0; beams.length = 0;
@@ -4529,7 +5906,7 @@ function updateClear(dt) {
     T.done = true; T.t = 99; saveHi(); return;
   }
   if (T.done && stateT > 0.8 && ok) {
-    if (G.stage < 5) nextStage(); else { setState('ending'); G.endT = 0; }
+    if (G.stage < LAST_STAGE) nextStage(); else { setState('ending'); G.endT = 0; }
   }
   if (T.done && hit('Escape')) setState('title');
 }
@@ -4541,7 +5918,7 @@ function updateGameOver(dt) {
     G.lives = 3; G.continues++; G.gameOverDelay = 0; G.score = Math.floor(G.score / 10) * 10 + Math.min(9, G.continues);
     player.alive = false; player.respawnT = 0.2; player.bombs = 3;
     state = 'play'; stateT = 0; updateButtons();
-    MUSIC.play(G.bossMode ? (G.stage === 5 ? 'boss5' : 'boss') : STAGES[G.stage].music);
+    MUSIC.play(G.bossMode ? bossTrack(G.stage) : STAGES[G.stage].music);
     SFX.play('start');
   } else if (hit('KeyR')) startGame();
   else if (G.goCount <= 0 || hit('Escape')) setState('title');
@@ -4739,9 +6116,10 @@ function drawHUD() {
     ctx.fillStyle = 'rgba(200,0,0,0.35)'; ctx.fillRect(0, H / 2 - 60, W, 100);
     ctx.fillStyle = '#ff3030'; ctx.fillRect(0, H / 2 - 60, W, 4); ctx.fillRect(0, H / 2 + 36, W, 4);
     txt('WARNING!!', W / 2, H / 2 - 4, 44, '#ffdddd');
-    txt(G.stage === 5 ? 'THE ENEMY MOTHERSHIP IS APPROACHING' : 'A HUGE ENEMY IS APPROACHING', W / 2, H / 2 + 24, 14, '#ffb0b0');
+    txt((STAGES[G.stage] && STAGES[G.stage].warnTxt) || 'A HUGE ENEMY IS APPROACHING', W / 2, H / 2 + 24, 14, '#ffb0b0');
   }
   if (G.warnSmall > 0 && Math.floor(G.warnSmall * 4) % 2 === 0) txt('- CAUTION -', W / 2, 110, 20, '#ffd040');
+  if (typeof stageHud === 'function') stageHud();
   if (G.stageT < 3.5 && G.t < 160 && state === 'play') {
     const a = Math.min(1, (3.5 - G.stageT) * 2);
     ctx.globalAlpha = a;
@@ -4774,7 +6152,7 @@ function drawTitle(dt) {
   ctx.fillStyle = g; ctx.fillText(TT, 0, 0);
   ctx.restore();
   txt('R A I D E N  S T Y L E', W / 2, 205, 20, '#9fd8ff');
-  txt('- 5 STAGES -', W / 2, 232, 16, '#ffffff');
+  txt('- 10 STAGES -', W / 2, 232, 16, '#ffffff');
   ctx.save(); ctx.translate(W / 2, 298 + Math.sin(titleTime * 2) * 6); ctx.scale(1.6, 1.6); drawPlayerShape(Math.sin(titleTime) * 0.3, true); ctx.restore();
   const btns = titleDiffBtns();
   for (const b of btns) {
@@ -4804,7 +6182,7 @@ function drawTitle(dt) {
     txtCJK(L[i][1], W / 2 + 10, 438 + i * 20, 13, '#ffffff', 'left');
   }
   txt('HI-SCORE ' + currentHi(), W / 2, 590, 16, '#ffd040');
-  txt('procedural canvas game · 5 stages', W / 2, 618, 10, 'rgba(255,255,255,0.5)');
+  txt('procedural canvas game · 10 stages', W / 2, 618, 10, 'rgba(255,255,255,0.5)');
   ctx.restore();
   if (stateT > 0.3) {
     if (hit('ArrowLeft')) { cycleDifficulty(-1); SFX.play('item'); }
@@ -4851,7 +6229,7 @@ function drawClear() {
   const pulse = 1 + Math.sin(stateT * 4) * 0.04;
   ctx.save(); ctx.translate(W / 2, 140); ctx.scale(pulse, pulse);
   txt('STAGE ' + G.stage + ' CLEAR', 0, 0, 40, '#ffe060'); ctx.restore();
-  txtCJK(['', '第一關', '第二關', '第三關', '第四關', '最終關'][G.stage] + '　完成！', W / 2, 180, 20, '#9fd8ff');
+  txtCJK(['', '第一關', '第二關', '第三關', '第四關', '第五關', '第六關', '第七關', '第八關', '第九關', '最終關'][G.stage] + '　完成！', W / 2, 180, 20, '#9fd8ff');
   for (let i = 0; i < T.shown; i++) {
     const y = 235 + i * 36;
     txtCJK(T.lines[i][0], 30, y, 15, '#fff', 'left');
@@ -4863,19 +6241,19 @@ function drawClear() {
     txt('SCORE', 30, 462, 20, '#fff', 'left');
     txt(String(G.score), W - 30, 462, 22, '#ffe060', 'right');
     if (G.score >= currentHi() && G.score > 0) txt('NEW HI-SCORE!', W / 2, 498, 18, '#ff8080');
-    if (Math.floor(stateT * 2) % 2 === 0) txtCJK(G.stage < 5 ? '點擊 / ENTER → 前往第 ' + (G.stage + 1) + ' 關' : '點擊 / ENTER → 結局', W / 2, 548, 18, '#fff');
-    if (G.stage < 5) txtCJK('下一關：' + STAGES[G.stage + 1].sub + '（炸彈 +1）', W / 2, 578, 13, '#aaa');
+    if (Math.floor(stateT * 2) % 2 === 0) txtCJK(G.stage < LAST_STAGE ? '點擊 / ENTER → 前往第 ' + (G.stage + 1) + ' 關' : '點擊 / ENTER → 結局', W / 2, 548, 18, '#fff');
+    if (G.stage < LAST_STAGE) txtCJK('下一關：' + STAGES[G.stage + 1].sub + '（炸彈 +1）', W / 2, 578, 13, '#aaa');
   }
   ctx.restore();
 }
 
 function drawEnding(dt) {
-  CUR_STAGE = 5;
-  const t = G.endT;
-  updateBg(dt, 20, 4000 + t * 20);
-  drawTerrain(4000 + t * 20, t);
-  drawFarLayer(4000 + t * 20, t);
-  drawNearLayer(4000 + t * 20);
+  CUR_STAGE = LAST_STAGE;
+  const t = G.endT, es = 2600 + t * 20;
+  updateBg(dt, 20, es);
+  drawTerrain(es, t);
+  drawFarLayer(es, t);
+  drawNearLayer(es);
   ctx.fillStyle = 'rgba(0,0,10,0.35)'; ctx.fillRect(0, 0, W, H);
   // 凱旋飛行的自機
   ctx.save(); ctx.translate(W / 2 + Math.sin(t * 0.7) * 80, H - 90 - Math.min(t * 10, 30) + Math.sin(t * 2) * 4); ctx.scale(1.3, 1.3); drawPlayerShape(Math.cos(t * 0.7) * 0.4, true); ctx.restore();
@@ -4888,7 +6266,7 @@ function drawEnding(dt) {
   ctx.font = 'bold 54px "Courier New", monospace'; ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText('ALL CLEAR', 3, 3); ctx.fillStyle = g; ctx.fillText('ALL CLEAR', 0, 0);
   ctx.restore();
-  const lines = ['敵軍總部已被摧毀，', '世界恢復了和平。', '', '感謝你的奮戰，王牌飛行員！'];
+  const lines = ['終焉帝星已被摧毀，', '銀河終於恢復了和平。', '', '感謝你的奮戰，王牌飛行員！'];
   for (let i = 0; i < lines.length; i++) if (t > 1.5 + i * 0.6) txtCJK(lines[i], W / 2, 180 + i * 28, 17, '#e0f0ff');
   if (t > 4) {
     txt('FINAL SCORE', W / 2, 330, 20, '#fff');
