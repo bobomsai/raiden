@@ -2282,8 +2282,8 @@ function killPlayer() {
   SFX.play('die');
   p.alive = false; p.respawnT = 1.6; G.misses++;
   G.lives--;
-  // 掉落部分火力
-  if (p.level > 1 || p.weapon) spawnItem('P', p.x, p.y);
+  // 陣亡至少掉落紅／藍／紫三顆 P，其餘道具維持原本掉落規則
+  dropDeathPItems(p.x, p.y);
   if (p.missile) spawnItem(p.missile === 'H' ? 'M' : 'N', p.x, p.y);
   p.level = 1; p.missile = null; p.mlevel = 0;
   G.medalValue = 500;
@@ -2556,10 +2556,29 @@ function shouldDrop(kind) {
   if (kind === 'P' || kind === 'M' || kind === 'N' || kind === 'B') return true;
   return Math.random() < d;
 }
-function spawnItem(kind, x, y) {
-  items.push({ kind, x: clamp(x, 20, W - 20), y: Math.max(y, 20), vx: rand(-55, 55) || 30, vy: rand(-40, 40), t: 0, ph: Math.random() * 5 });
+function spawnItem(kind, x, y, opts) {
+  const it = { kind, x: clamp(x, 20, W - 20), y: Math.max(y, 20), vx: rand(-55, 55) || 30, vy: rand(-40, 40), t: 0, ph: Math.random() * 5 };
+  if (opts) {
+    if (opts.vx != null) it.vx = opts.vx;
+    if (opts.vy != null) it.vy = opts.vy;
+    if (opts.ph != null) it.ph = opts.ph;
+  }
+  items.push(it);
+  return it;
 }
 const ITEM_CYCLE = 2.4; // P 三色與 M/H 飛彈道具共用切換間隔
+function dropDeathPItems(x, y) {
+  // 三顆 P 以紅、藍、紫為起始色，扇形散開且速度放緩，避免立刻飛出畫面
+  const dirs = [
+    { ox: -52, oy: 8,   vx: -56, vy: -14 },
+    { ox: 0,   oy: -56, vx: 34,  vy: -50 },
+    { ox: 52,  oy: 8,   vx: 56,  vy: -14 }
+  ];
+  for (let i = 0; i < 3; i++) {
+    const d = dirs[i];
+    spawnItem('P', x + d.ox, y + d.oy, { vx: d.vx, vy: d.vy, ph: i * ITEM_CYCLE + 0.15 });
+  }
+}
 const WCOL = ['red', 'blue', 'purple'];
 function itemColor(it) { return WCOL[Math.floor((it.t + it.ph) / ITEM_CYCLE) % 3]; }
 // 飛彈道具：'M' 掉落先顯示 H（追蹤／綠），'N' 掉落先顯示 M（直線／黃橘），之後每 2.4 秒對調一次
