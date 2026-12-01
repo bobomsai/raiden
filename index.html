@@ -2559,8 +2559,24 @@ function shouldDrop(kind) {
 function spawnItem(kind, x, y) {
   items.push({ kind, x: clamp(x, 20, W - 20), y: Math.max(y, 20), vx: rand(-55, 55) || 30, vy: rand(-40, 40), t: 0, ph: Math.random() * 5 });
 }
+const ITEM_CYCLE = 2.4; // P 三色與 M/H 飛彈道具共用切換間隔
 const WCOL = ['red', 'blue', 'purple'];
-function itemColor(it) { return WCOL[Math.floor((it.t + it.ph) / 2.4) % 3]; }
+function itemColor(it) { return WCOL[Math.floor((it.t + it.ph) / ITEM_CYCLE) % 3]; }
+// 飛彈道具：'M' 掉落先顯示 H（追蹤／綠），'N' 掉落先顯示 M（直線／黃橘），之後每 2.4 秒對調一次
+function itemMissile(it) {
+  const startH = it.kind === 'M';
+  const flipped = Math.floor(it.t / ITEM_CYCLE) % 2 === 1;
+  return (startH !== flipped) ? 'H' : 'N';
+}
+function itemCyclePhase(it) {
+  const phase = it.kind === 'P' ? (it.t + it.ph) : it.t;
+  return ((phase % ITEM_CYCLE) + ITEM_CYCLE) % ITEM_CYCLE;
+}
+function itemCycleBlink(it) {
+  // 切換前約 0.38 秒閃白，提示即將變成下一種
+  const frac = itemCyclePhase(it);
+  return frac > ITEM_CYCLE - 0.38 && Math.floor(frac * 16) % 2 === 0;
+}
 const WNAME = { red: 'VULCAN', blue: 'LASER', purple: 'PLASMA' }, WTXT = { red: '#ff8060', blue: '#60c0ff', purple: '#d090ff' };
 function updateItems(dt) {
   const p = player;
@@ -2595,10 +2611,10 @@ function pickItem(it) {
       SFX.play('power'); break;
     }
     case 'M': case 'N': {
-      const t = it.kind === 'M' ? 'H' : 'N';
+      const t = itemMissile(it);
       if (p.missile === t) { if (p.mlevel < (t === 'H' ? 5 : 4)) p.mlevel++; else addScore(3000); }
       else { p.missile = t; p.mlevel = Math.max(1, p.mlevel); }
-      floatText(it.x, it.y, t === 'H' ? 'HOMING' : 'MISSILE', '#a0ff80');
+      floatText(it.x, it.y, t === 'H' ? 'HOMING' : 'MISSILE', t === 'H' ? '#80e080' : '#e8d050');
       SFX.play('power'); break;
     }
     case 'B':
@@ -2623,14 +2639,21 @@ function drawItems() {
     } else {
       let col, glow, label;
       if (it.kind === 'P') { const c = itemColor(it); col = { red: '#e83030', blue: '#2a70ff', purple: '#9a30e8' }[c]; glow = { red: 'rgba(255,80,60,0.5)', blue: 'rgba(60,140,255,0.5)', purple: 'rgba(190,80,255,0.55)' }[c]; label = 'P'; }
-      else if (it.kind === 'M') { col = '#2a9a3a'; glow = 'rgba(80,255,100,0.45)'; label = 'H'; }
-      else if (it.kind === 'N') { col = '#c8a020'; glow = 'rgba(255,220,80,0.45)'; label = 'M'; }
+      else if (it.kind === 'M' || it.kind === 'N') {
+        const t = itemMissile(it);
+        if (t === 'H') { col = '#2a9a3a'; glow = 'rgba(80,255,100,0.45)'; label = 'H'; }
+        else { col = '#c8a020'; glow = 'rgba(255,220,80,0.45)'; label = 'M'; }
+      }
       else { col = '#e07020'; glow = 'rgba(255,160,60,0.45)'; label = 'B'; }
+      let letterCol = '#fff';
+      if ((it.kind === 'P' || it.kind === 'M' || it.kind === 'N') && itemCycleBlink(it)) {
+        letterCol = col; col = '#fff'; glow = 'rgba(255,255,255,0.85)';
+      }
       const pulse = 1 + Math.sin(it.t * 8) * 0.12;
       ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, 16 * pulse, 0, TAU); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.fillRect(-11, -9, 22, 18);
       ctx.fillStyle = col; ctx.fillRect(-9, -7, 18, 14);
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = letterCol; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(label, 0, 1);
     }
     ctx.restore();
