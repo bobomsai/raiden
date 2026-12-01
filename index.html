@@ -6351,6 +6351,525 @@ const TL_AIR10B = [
 
 </script>
 <script>
+/* 第 6〜10 關頭目分離：各關不同隊形（1+2、1→2、1+3） */
+'use strict';
+
+const SPLIT_DEFS = {
+  'GLACIER FORTRESS': {
+    phase: 2, mode: 'escort', id: 'ice', cue: '#c0f4ff',
+    units: [
+      { name: 'ICE WALKER', id: 'ice', side: -1, hp: 300, r: 20, size: 36, score: 15000, ground: true, noDecal: true, ox: -118, oy: 28, tx: 70, ty: 310, pal: ['#c8e8ff', '#80d0ff', '#fff'], ph: 0 },
+      { name: 'ICE WALKER', id: 'ice', side: 1, hp: 300, r: 20, size: 36, score: 15000, ground: true, noDecal: true, ox: 118, oy: 28, tx: 410, ty: 310, pal: ['#c8e8ff', '#80d0ff', '#fff'], ph: 1.2 }
+    ]
+  },
+  'INFERNO DRAGON': {
+    phase: 2, mode: 'twin', id: 'dragon', cue: '#ffb060', hudName: 'TWIN DRAGONS',
+    units: [
+      { name: 'FLAME TWIN', id: 'dragon', side: -1, hp: 900, r: 42, size: 80, score: 45000, ox: -40, oy: 0, tx: 128, ty: 210, pal: ['#ffd060', '#ffb040', '#ffe080'], ph: 0, tint: '#ffb030' },
+      { name: 'MAGMA TWIN', id: 'dragon', side: 1, hp: 900, r: 42, size: 80, score: 45000, ox: 40, oy: 0, tx: 352, ty: 210, pal: ['#ff6020', '#ff4010', '#ff9040'], ph: Math.PI, tint: '#ff4020' }
+    ]
+  },
+  'STELLAR CANNON': {
+    phase: 2, mode: 'escort', id: 'relay', cue: '#80f0ff',
+    units: [
+      { name: 'RELAY DRONE', id: 'relay', side: -1, hp: 230, r: 18, size: 34, score: 14000, ox: -130, oy: 8, tx: 68, ty: 280, pal: ['#80f0ff', '#6090e0', '#e0f8ff'], ph: 0 },
+      { name: 'RELAY DRONE', id: 'relay', side: 1, hp: 230, r: 18, size: 34, score: 14000, ox: 130, oy: 8, tx: 412, ty: 280, pal: ['#80f0ff', '#6090e0', '#e0f8ff'], ph: 1.2 },
+      { name: 'RELAY DRONE', id: 'relay', side: 0, hp: 230, r: 18, size: 34, score: 14000, ox: 0, oy: 55, tx: 240, ty: 205, pal: ['#80f0ff', '#6090e0', '#e0f8ff'], ph: 0.6, apex: true }
+    ]
+  },
+  'BIO CORE': {
+    phase: 2, mode: 'twin', id: 'bio', cue: '#c8ff70', hudName: 'TWIN BIO CORES',
+    units: [
+      { name: 'BIO CORE α', id: 'bio', side: -1, hp: 950, r: 44, size: 80, score: 50000, ox: -36, oy: 0, tx: 130, ty: 200, pal: ['#c8ff70', '#a0ff60', '#e0ffb0'], ph: 0, tint: '#80ff60' },
+      { name: 'BIO CORE β', id: 'bio', side: 1, hp: 950, r: 44, size: 80, score: 50000, ox: 36, oy: 0, tx: 350, ty: 200, pal: ['#ff80a0', '#ff3050', '#ffd0e0'], ph: Math.PI, tint: '#ff6080' }
+    ]
+  },
+  'OMEGA EMPEROR': {
+    phase: 3, mode: 'escort', id: 'void', cue: '#e0a0ff',
+    units: [
+      { name: 'VOID ARCHON', id: 'void', side: -1, hp: 280, r: 20, size: 38, score: 18000, ox: -140, oy: 8, tx: 70, ty: 280, pal: ['#d080ff', '#ffd040', '#ff60c0'], ph: 0 },
+      { name: 'VOID ARCHON', id: 'void', side: 1, hp: 280, r: 20, size: 38, score: 18000, ox: 140, oy: 8, tx: 410, ty: 280, pal: ['#d080ff', '#ffd040', '#ff60c0'], ph: 1.2 },
+      { name: 'VOID ARCHON', id: 'void', side: 0, hp: 280, r: 20, size: 38, score: 18000, ox: 0, oy: -70, tx: 240, ty: 118, pal: ['#d080ff', '#ffd040', '#ff60c0'], ph: 0.6, apex: true }
+    ]
+  }
+};
+
+function splitDefFor(b) { return b && b.def && SPLIT_DEFS[b.def.name]; }
+function splitUnits(b, type) {
+  const out = [];
+  for (const e of enemies) if (e.type === type && !e.dead && e.parentBoss === b) out.push(e);
+  return out;
+}
+function splitMinis(b) { return splitUnits(b, 'splitmin'); }
+function splitTwins(b) { return splitUnits(b, 'splittwin'); }
+function canMiniFire(e) {
+  return player.alive && e.y > 8 && e.y < player.y - 36 && e.x > -10 && e.x < W + 10;
+}
+
+/* ---------- 掛上既有變形 / 擊破 / HUD ---------- */
+const _startMorphSplit = startMorph;
+startMorph = function (b, n) {
+  _startMorphSplit(b, n);
+  beginBossSplit(b, n);
+};
+const _spawnGBossSplit = spawnGBoss;
+spawnGBoss = function (def) {
+  const b = _spawnGBossSplit(def);
+  if (G) G.splitCue = 0;
+  const prev = b.core && b.core.onDeath;
+  if (b.core) b.core.onDeath = function () {
+    if (b.twinSplit) return; // 雙子頭目必須兩台都打倒才會結束，核心在分裂後無敵
+    if (prev) prev();
+    beginSplitRage(b);
+  };
+  return b;
+};
+const _stageHudSplit = (typeof stageHud === 'function') ? stageHud : function () {};
+stageHud = function () {
+  _stageHudSplit();
+  drawSplitCue();
+  drawTwinCrack();
+};
+const _bossHpSplit = bossHp;
+bossHp = function () {
+  if (boss && boss.twinSplit) {
+    let h = 0;
+    for (const e of enemies) if (e.type === 'splittwin' && e.parentBoss === boss && !e.dead) h += Math.max(0, e.hp);
+    return [h, boss.twinMaxHp || 1];
+  }
+  return _bossHpSplit();
+};
+const _UPDgbossSplit = UPD.gboss;
+UPD.gboss = function (b, dt) {
+  if (b.twinSplit && !(b.dying > 0)) {
+    if (b.morphT >= 0) {
+      updateMorph(b, dt);
+      const s = b.fscale || 1;
+      for (const p of b.parts) { p.x = b.x + p.ox * s; p.y = b.y + p.oy * s; }
+    }
+    for (const p of b.parts) { p.invuln = true; p.collide = false; p.hidden = true; }
+    b.twinHide = true;
+    if (b.twinSpawned && splitTwins(b).length === 0) startTwinBossDeath(b);
+    return;
+  }
+  _UPDgbossSplit(b, dt);
+};
+const _DRWgbossSplit = DRW.gboss;
+DRW.gboss = function (b) {
+  if (b.twinHide && !(b.dying > 0)) return;
+  _DRWgbossSplit(b);
+};
+
+function beginBossSplit(b, n) {
+  const d = splitDefFor(b);
+  if (!d || n !== d.phase || b.splitDone) return;
+  b.splitDone = true;
+  b.splitMode = d.mode;
+  const s = b.fscale || 1;
+  const typ = d.mode === 'twin' ? 'splittwin' : 'splitmin';
+  if (d.mode === 'twin') {
+    b.twinSplit = true;
+    b.twinHide = true;
+    b.twinName = d.hudName || b.name;
+    if (d.hudName) b.name = d.hudName;
+    for (const p of b.parts) { p.invuln = true; p.collide = false; p.hidden = true; }
+  }
+  b.twinMaxHp = 0;
+  for (const u of d.units) {
+    const sx = b.x + u.ox * s, sy = b.y + u.oy * s;
+    const e = mkEnemy(typ, sx, sy, {
+      hp: u.hp, r: u.r, score: u.score, size: u.size,
+      persistent: true, boss: true, miniboss: typ === 'splitmin', collide: true,
+      invuln: true, ground: !!u.ground, noDecal: !!u.noDecal,
+      parentBoss: b, side: u.side, kind: u.id, name: u.name, drop: ['medal', 'medal'],
+      st: 'detach', detachT: 0, detachDur: d.mode === 'twin' ? 1.25 : 1.15,
+      ax: sx, ay: sy, tx: clamp(u.tx, 46, W - 46), ty: u.ty,
+      pal: u.pal, ph: u.ph || 0, spin: 0, warpT: -1, apex: !!u.apex, tint: u.tint || null,
+      def: b.def, fscale: typ === 'splittwin' ? 0.58 : 1, partnerRage: false
+    });
+    e.onDeath = typ === 'splittwin' ? onTwinDeath : onSplitMiniDeath;
+    b.twinMaxHp += e.maxHp;
+    spark(sx, sy, typ === 'splittwin' ? 28 : 22, u.pal[0], 240);
+    explode(sx, sy, typ === 'splittwin' ? 50 : 36);
+    for (let k = 0; k < (typ === 'splittwin' ? 10 : 6); k++) {
+      const a = (u.side >= 0 ? 0.15 : Math.PI - 0.15) + rand(-0.6, 0.6);
+      addP({ t: 'debris', x: sx, y: sy, vx: Math.cos(a) * rand(80, 220), vy: Math.sin(a) * rand(-60, 140) - 40,
+        life: 0.85, max: 0.85, size: rand(3, 8), rot: rand(0, TAU), vr: rand(-8, 8) });
+    }
+  }
+  if (d.mode === 'twin') b.twinSpawned = true;
+  G.splitCue = 1.55; G.splitCueCol = d.cue;
+  flashScreen = Math.max(flashScreen, 0.9); addShake(18);
+  SFX.play('exL'); SFX.play('alarm');
+  floatText(b.x, b.y + 50, 'SPLIT!', d.cue);
+  floatText(b.x, b.y + 68, '分離!', d.cue);
+}
+
+function onSplitMiniDeath(e) {
+  spark(e.x, e.y, 16, (e.pal && e.pal[0]) || '#fff', 200);
+  floatText(e.x, e.y - 22, 'ESCORT DOWN', '#ffe080');
+  if (e.parentBoss && !e.parentBoss.dead) {
+    const left = splitMinis(e.parentBoss);
+    if (left.length === 1) floatText(left[0].x, left[0].y - 28, 'CROSSFIRE OFF', '#fff0c0');
+  }
+}
+
+function onTwinDeath(e) {
+  const b = e.parentBoss;
+  spark(e.x, e.y, 22, (e.pal && e.pal[0]) || '#fff', 240);
+  explode(e.x, e.y, 70);
+  const left = b ? splitTwins(b) : [];
+  if (left.length === 1) {
+    const t = left[0];
+    t.partnerRage = true;
+    floatText(t.x, t.y - 28, 'TWIN RAGE', '#ff80c0');
+    spark(t.x, t.y, 18, '#ff80c0', 200);
+    addShake(10);
+  } else if (left.length === 0 && b) {
+    startTwinBossDeath(b);
+  }
+}
+
+function startTwinBossDeath(b) {
+  if (!b || b.dying > 0 || b.dead) return;
+  b.twinHide = false;
+  b.dying = (b.def && b.def.deathTime) || 3.2;
+  for (const p of b.parts) if (!p.dead) { p.dead = true; p.hidden = true; p.collide = false; }
+  clearHostiles();
+  addShake(16); flashScreen = Math.max(flashScreen, 0.8);
+  SFX.play('exL');
+}
+
+function beginSplitRage(b) {
+  for (const e of splitMinis(b)) {
+    if (e.st === 'rage') continue;
+    e.st = 'rage'; e.rageT = 1.15; e.invuln = false; e.persistent = true;
+    spark(e.x, e.y, 14, '#ff80c0', 180);
+    floatText(e.x, e.y - 18, 'RAGE', '#ff80c0');
+  }
+}
+
+function finishSplitUnit(e) {
+  if (e.dead) return;
+  e.persistent = false;
+  killEnemy(e);
+}
+
+/* ---------- 更新 ---------- */
+function tickSplitUnit(e, dt) {
+  const b = e.parentBoss;
+  if (e.type === 'splitmin') {
+    if (b && (b.dead || b.dying > 0) && e.st !== 'rage') beginSplitRage(b);
+    if (G && G.bossDefeated && e.st !== 'rage') { e.st = 'rage'; e.rageT = 0.2; }
+  }
+  if (e.st === 'detach') {
+    e.detachT += dt;
+    const k = Math.min(1, e.detachT / e.detachDur), q = 1 - Math.pow(1 - k, 3);
+    const arc = Math.sin(q * Math.PI) * (e.type === 'splittwin' ? 20 : 36) * (e.side || 0);
+    e.x = lerp(e.ax, e.tx, q) + arc * (1 - q);
+    e.y = lerp(e.ay, e.ty, q);
+    e.spin += 6 * dt;
+    if (Math.random() < 0.5) spark(e.x, e.y, 1, e.pal[0], 60);
+    if (k >= 1) { e.st = 'fight'; e.invuln = false; e.t = 0; e.cx = e.x; e.cy = e.y; explode(e.x, e.y, e.type === 'splittwin' ? 36 : 22); }
+    return;
+  }
+  if (e.st === 'rage') {
+    e.rageT -= dt;
+    e.x += Math.sin((e.t + e.ph) * 6) * 40 * dt;
+    e.y += Math.sin((e.t + e.ph) * 5) * 20 * dt;
+    fireSplitUnit(e, dt, true);
+    if (Math.random() < 0.4) spark(e.x, e.y, 2, '#ff80c0', 80);
+    if (e.rageT <= 0) finishSplitUnit(e);
+    return;
+  }
+  moveSplitUnit(e, dt);
+  if (player.alive) fireSplitUnit(e, dt, !!e.partnerRage);
+}
+
+UPD.splitmin = function (e, dt) { tickSplitUnit(e, dt); };
+UPD.splittwin = function (e, dt) { tickSplitUnit(e, dt); };
+
+function moveSplitUnit(e, dt) {
+  const sd = e.side, t = e.t + e.ph;
+  let x, y;
+  if (e.kind === 'ice') {
+    e.walk = (e.walk || 0) + dt;
+    x = W / 2 + sd * 180 + Math.sin(t * 1.1) * 18;
+    y = 305 + Math.abs(Math.sin(e.walk * 2.4)) * -10;
+  } else if (e.kind === 'drake') {
+    x = W / 2 + sd * (145 + Math.sin(t * 0.85) * 70);
+    y = 255 + Math.sin(t * 1.7) * 48;
+  } else if (e.kind === 'dragon') {
+    x = W / 2 + sd * (115 + Math.sin(t * 0.85) * 36);
+    y = 205 + Math.sin(t * 1.45 + (sd > 0 ? 0 : Math.PI)) * 42;
+  } else if (e.kind === 'relay') {
+    if (e.apex) { x = W / 2 + Math.sin(t * 0.7) * 36; y = 200 + Math.sin(t * 1.1) * 16; }
+    else { x = W / 2 + sd * 185 + Math.sin(t * 0.45) * 14; y = 275 + Math.sin(t * 0.95 + sd) * 22; }
+  } else if (e.kind === 'spore') {
+    x = W / 2 + sd * 150 + Math.sin(t * 1.35) * 78;
+    y = 270 + Math.sin(t * 2.05) * 36 + Math.cos(t * 1.15) * 16;
+  } else if (e.kind === 'bio') {
+    x = W / 2 + sd * (110 + Math.sin(t * 1.15) * 40);
+    y = 200 + Math.sin(t * 1.7 + (sd > 0 ? 0 : Math.PI)) * 38 + Math.cos(t * 0.9) * 10;
+  } else if (e.kind === 'void') {
+    if (e.warpT >= 0) {
+      e.warpT -= dt;
+      if (e.warpT <= 0) {
+        if (e.apex) { e.x = clamp(W / 2 + rand(-50, 50), 80, W - 80); e.y = rand(100, 160); }
+        else { e.x = clamp(W / 2 + sd * rand(130, 200), 50, W - 50); e.y = rand(200, 310); }
+        e.cx = e.x; e.cy = e.y; e.warpT = -1;
+        spark(e.x, e.y, 16, '#d080ff', 200); flashScreen = Math.max(flashScreen, 0.25);
+        SFX.play('exS');
+      }
+      return;
+    }
+    if (every(e, 'wp', 3.2, dt)) { e.warpT = 0.18; spark(e.x, e.y, 12, '#d080ff', 160); return; }
+    x = (e.cx || e.x) + Math.sin(t * 1.6) * 22;
+    y = (e.cy || e.y) + Math.cos(t * 1.3) * 16;
+  } else {
+    x = e.x; y = e.y;
+  }
+  const yMax = e.type === 'splittwin' ? Math.min(300, H * 0.4) : Math.min(320, H * 0.42);
+  e.x += (clamp(x, e.type === 'splittwin' ? 80 : 40, W - (e.type === 'splittwin' ? 80 : 40)) - e.x) * Math.min(1, dt * 4);
+  e.y += (clamp(y, e.apex ? 90 : 70, yMax) - e.y) * Math.min(1, dt * 4);
+  e.spin += (e.kind === 'relay' || e.kind === 'void' ? 3.2 : 1.6) * dt;
+}
+
+function fireSplitUnit(e, dt, rage) {
+  if (!canMiniFire(e) && !rage) return;
+  const rate = rage ? 0.55 : (e.partnerRage ? 0.7 : 1);
+  if (e.kind === 'ice') {
+    if (every(e, 'f', 1.45 * rate, dt)) aimShot(e.x, e.y + 10, 190, 0.16, 3, false, 'ice');
+    if (every(e, 'b', 4.4 * rate, dt)) pbeam(e.x, e.y + 14, 22, 0.7, 0.45, 'ice');
+    if (rage && every(e, 'r', 0.55, dt)) ring(e.x, e.y, 8, 130, e.t, false, 'ice');
+  } else if (e.kind === 'drake') {
+    if (every(e, 'f', 1.55 * rate, dt)) fanK(e.x, e.y + 8, 5, 175, 0.22, 'fire');
+    if (every(e, 'b', 2.7 * rate, dt)) shellDrop(e.x, e.y, 150, 0.75, 6, 'fire');
+    if (rage && every(e, 'r', 0.5, dt)) fanK(e.x, e.y, 7, 200, 0.28, 'fire');
+  } else if (e.kind === 'dragon') {
+    if (e.side < 0) {
+      if (every(e, 'f', 1.4 * rate, dt)) fanK(e.x, e.y + 20, 6, 180, 0.24, 'fire');
+      if (every(e, 'g', 3.0 * rate, dt) && typeof geyser === 'function') geyser(clamp(player.x + rand(-40, 40), 30, W - 30));
+    } else {
+      if (every(e, 'f', 1.6 * rate, dt)) fanK(e.x, e.y + 16, 5, 170, 0.2, 'fire');
+      if (every(e, 'b', 2.4 * rate, dt)) shellDrop(e.x, e.y + 10, 145, 0.7, 7, 'fire');
+      if (every(e, 'r', 2.8 * rate, dt)) ring(e.x, e.y, 12, 115, e.t, false, 'fire');
+    }
+    if ((rage || e.partnerRage) && every(e, 'z', 0.55, dt)) fanK(e.x, e.y, 8, 200, 0.28, 'fire');
+  } else if (e.kind === 'relay') {
+    if (every(e, 'f', 1.15 * rate, dt)) aimShot(e.x, e.y + 8, 210, 0.12, e.apex ? 3 : 2, false, 'needle');
+    if (every(e, 'b', 4.2 * rate, dt)) {
+      const lx = e.apex ? clamp(player.x, 30, W - 30) : clamp(e.x + (e.side < 0 ? 50 : e.side > 0 ? -50 : 0), 30, W - 30);
+      pbeam(lx, e.y + 12, e.apex ? 26 : 24, 0.75, 0.5, 'def');
+    }
+    if (rage && every(e, 'r', 0.5, dt)) aimShot(e.x, e.y, 230, 0.18, 3, false, 'needle');
+  } else if (e.kind === 'spore') {
+    if (every(e, 'f', 2.15 * rate, dt)) ring(e.x, e.y, 8, 100, e.t, false, 'spore');
+    if (every(e, 'b', 3.9 * rate, dt)) pbeam(clamp(player.x, 30, W - 30), e.y + 10, 26, 0.85, 0.5, 'bio');
+    if (rage && every(e, 'r', 0.6, dt)) sporeShot(e.x, e.y, 5, 0.2, 120);
+  } else if (e.kind === 'bio') {
+    if (e.side < 0) {
+      if (every(e, 'f', 1.8 * rate, dt)) ring(e.x, e.y, 10, 105, e.t, false, 'spore');
+      if (every(e, 's', 2.6 * rate, dt)) sporeShot(e.x, e.y + 10, 5, 0.2, 115);
+    } else {
+      if (every(e, 'f', 2.0 * rate, dt)) ring(e.x, e.y, 8, 100, e.t + 0.3, false, 'spore');
+      if (every(e, 'b', 3.2 * rate, dt)) pbeam(clamp(player.x, 30, W - 30), e.y + 16, 28, 0.8, 0.55, 'bio');
+    }
+    if ((rage || e.partnerRage) && every(e, 'z', 0.6, dt)) sporeShot(e.x, e.y, 6, 0.22, 130);
+  } else if (e.kind === 'void') {
+    if (every(e, 'f', 1.5 * rate, dt)) {
+      const a = aimAng(e.x, e.y);
+      for (let k = -1; k <= 1; k++) {
+        const s = eShot(e.x, e.y, a + k * 0.18, 170, false, 'void');
+        if (s) s.curve = 0.7 * (e.side || (k === 0 ? 1 : k));
+      }
+    }
+    if (every(e, 'v', 2.0 * rate, dt)) curveRing(e.x, e.y, 8, 115, e.t, 0.55 * (e.side || 1), 'void');
+    if (rage && every(e, 'r', 0.5, dt)) aimShot(e.x, e.y, 220, 0.2, 4, false, 'void');
+  }
+}
+
+/* ---------- 繪製 ---------- */
+function drawMiniBar(e, bw) {
+  if (e.st === 'detach' && e.detachT < 0.35) return;
+  const w = bw || (e.type === 'splittwin' ? 56 : 40), h = e.type === 'splittwin' ? 5 : 4;
+  const x = clamp(e.x - w / 2, 4, W - w - 4), y = e.y - e.r - (e.type === 'splittwin' ? 16 : 12);
+  const k = clamp(e.hp / e.maxHp, 0, 1);
+  ctx.save();
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+  ctx.fillStyle = '#5a1810'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = k < 0.3 ? '#ff6040' : (e.pal && e.pal[0]) || '#ffd040';
+  ctx.fillRect(x, y, w * k, h);
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
+  ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.fillStyle = '#fff'; ctx.fillText(e.name, clamp(e.x, 28, W - 28), y - 1);
+  ctx.restore();
+}
+
+function drawSplitTether(e) {
+  const b = e.parentBoss;
+  if (!b || b.dead || b.twinHide || e.st !== 'detach') return;
+  const s = b.fscale || 1;
+  const a = Math.max(0, 1 - e.detachT / e.detachDur);
+  if (a <= 0.05) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a;
+  ctx.strokeStyle = e.pal[0]; ctx.lineWidth = 2.4 + Math.sin(e.t * 14) * 0.8;
+  ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(b.x + (e.ax - (e.parentOx || b.x)), e.y * 0 + (e.ay));
+  ctx.moveTo(e.x, e.y); ctx.lineTo(e.ax, e.ay);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTwinBody(e) {
+  const d = e.def;
+  if (!d || typeof d.hull !== 'function') return;
+  const s = e.fscale || 0.58;
+  const proxy = { t: e.t, phase: 2, form: 2, walk: e.t, charging: false, x: e.x, y: e.y, fscale: s, morphT: -1, mk: 1, flash: e.flash, core: { oy: 0 } };
+  if (!d.ground) withShadow(() => { ctx.translate(e.x, e.y); ctx.scale(s, s); drawFormBack(proxy, d); d.hull(proxy, true); }, 26, 60, 0.75);
+  ctx.save(); ctx.translate(e.x, e.y); ctx.scale(s, s);
+  FLASH = e.flash > 0 || (e.st === 'detach' && Math.floor(e.detachT * 16) % 3 === 0);
+  drawFormBack(proxy, d); d.hull(proxy, false); drawFormFront(proxy, d);
+  FLASH = false; ctx.restore();
+  const col = e.flash > 0 ? '#fff' : (e.pal && e.pal[0]) || '#ffd040';
+  circ(e.x, e.y, 10, col);
+  if (e.tint && !SHADOW) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = e.tint; ctx.globalAlpha = 0.18 + 0.08 * Math.sin(e.t * 6);
+    ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.1, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawMiniShape(e) {
+  const C0 = (c) => SHADOW ? 'rgba(0,0,0,0.3)' : c;
+  ctx.translate(e.x, e.y);
+  if (e.kind === 'void' && e.warpT >= 0) ctx.globalAlpha = 0.25 + 0.2 * Math.sin(e.t * 30);
+  if (e.kind === 'ice') {
+    const st = Math.sin((e.walk || e.t) * 2.4) * 4;
+    poly([-8, 8, -16, 16 + st, -10, 20 + st, -4, 12], C0('#5a7088'));
+    poly([8, 8, 16, 16 - st, 10, 20 - st, 4, 12], C0('#5a7088'));
+    poly([-18, 2, -10, -16, 0, -22, 10, -16, 18, 2, 12, 14, -12, 14], C0('#8aa8c0'));
+    if (!SHADOW) {
+      poly([-12, 0, -6, -12, 0, -16, 6, -12, 12, 0, 8, 10, -8, 10], '#c8e0f0');
+      poly([-6, -8, 0, -18, 6, -8], '#f0fbff');
+      circ(0, 2, 4, e.flash > 0 ? '#fff' : '#80e8ff');
+      ctx.strokeStyle = 'rgba(180,230,255,0.7)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-10, -2); ctx.lineTo(0, 8); ctx.lineTo(10, -2); ctx.stroke();
+    }
+  } else if (e.kind === 'drake') {
+    ctx.rotate(Math.sin(e.t * 8) * 0.08);
+    const fl = Math.sin(e.t * 10) * 6;
+    for (const s of [-1, 1]) {
+      ctx.save(); ctx.scale(s, 1);
+      poly([4, -2, 22, -16 - fl, 30, -8 - fl, 16, 4, 8, 6], C0('#6a2010'));
+      if (!SHADOW) poly([6, -1, 20, -12 - fl, 26, -7 - fl, 14, 2], '#ff8030');
+      ctx.restore();
+    }
+    poly([0, -16, 8, -4, 10, 12, 0, 20, -10, 12, -8, -4], C0('#8a3018'));
+    if (!SHADOW) {
+      poly([0, -12, 5, -2, 6, 10, 0, 16, -6, 10, -5, -2], '#c05020');
+      circ(0, 2, 3.2, e.flash > 0 ? '#fff' : '#ffd060');
+      ctx.fillStyle = 'rgba(255,160,40,0.7)'; ctx.beginPath(); ctx.moveTo(-3, 16); ctx.lineTo(0, 26 + Math.random() * 6); ctx.lineTo(3, 16); ctx.fill();
+    }
+  } else if (e.kind === 'relay') {
+    ctx.rotate(e.spin * 0.15);
+    rect(-24, -6, 16, 12, C0('#2a4a8a')); rect(8, -6, 16, 12, C0('#2a4a8a'));
+    if (!SHADOW) {
+      ctx.strokeStyle = '#6a8ad0'; ctx.lineWidth = 1;
+      for (let k = 0; k < 3; k++) { ctx.strokeRect(-24 + k * 5.3, -6, 5.3, 12); ctx.strokeRect(8 + k * 5.3, -6, 5.3, 12); }
+    }
+    circ(0, 0, 11, C0('#4a5a80'));
+    if (!SHADOW) {
+      circ(0, 0, 6, e.flash > 0 ? '#fff' : '#80f0ff');
+      rect(-3, 8, 6, 10, '#141a28');
+      ctx.fillStyle = 'rgba(120,220,255,' + (0.4 + 0.3 * Math.sin(e.t * 8)) + ')';
+      ctx.beginPath(); ctx.arc(0, 20, 3, 0, TAU); ctx.fill();
+    }
+  } else if (e.kind === 'spore') {
+    const p = Math.sin(e.t * 3) * 3;
+    poly([-16, 0, -10, -14 - p, 0, -18, 10, -14 - p, 16, 0, 12, 14 + p, -12, 14 + p], C0('#6a2a3a'));
+    if (!SHADOW) {
+      poly([-11, 0, -7, -10, 0, -13, 7, -10, 11, 0, 8, 10, -8, 10], '#a86058');
+      circ(0, 0, 6, e.flash > 0 ? '#fff' : '#c8ff70');
+      for (const s of [-1, 1]) { circ(s * 10, 6, 3.5, '#c8946a'); circ(s * 7, -8, 2.4, '#a0ff60'); }
+      ctx.strokeStyle = 'rgba(160,255,90,0.5)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, 0, 16 + Math.sin(e.t * 5) * 2, 0, TAU); ctx.stroke();
+    }
+  } else {
+    ctx.rotate(e.spin * 0.2);
+    poly([0, -18, 14, -8, 16, 8, 0, 16, -16, 8, -14, -8], C0('#3a1028'));
+    if (!SHADOW) {
+      poly([0, -13, 10, -6, 11, 6, 0, 12, -11, 6, -10, -6], '#6a2a4a');
+      circ(0, 0, 5, e.flash > 0 ? '#fff' : '#ffd040');
+      for (const a of [0, TAU / 3, 2 * TAU / 3]) {
+        const x = Math.cos(a + e.t) * 12, y = Math.sin(a + e.t) * 12;
+        circ(x, y, 2.2, '#d080ff');
+      }
+      ctx.strokeStyle = 'rgba(210,120,255,0.65)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 15, 0, TAU); ctx.stroke();
+    }
+  }
+}
+
+DRW.splitmin = function (e) {
+  if (e.side <= 0) drawSplitTether(e);
+  const shape = () => drawMiniShape(e);
+  if (e.ground) { ctx.save(); FLASH = e.flash > 0; shape(); FLASH = false; ctx.restore(); }
+  else drawAir(e, shape, [14, 24]);
+  if (e.side > 0) drawSplitTether(e);
+  drawMiniBar(e);
+};
+
+DRW.splittwin = function (e) {
+  if (e.st === 'detach') {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.45;
+    ctx.strokeStyle = e.pal[0]; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(e.ax, e.ay); ctx.lineTo(e.x, e.y); ctx.stroke();
+    ctx.restore();
+  }
+  drawTwinBody(e);
+  drawMiniBar(e, 58);
+};
+
+function drawTwinCrack() {
+  if (!boss || !boss.twinSplit || boss.dying > 0) return;
+  const twins = splitTwins(boss);
+  const det = twins.filter((e) => e.st === 'detach');
+  if (!det.length) return;
+  const k = det[0].detachT / det[0].detachDur;
+  if (k > 0.85) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const a = (1 - k) * 0.9;
+  ctx.strokeStyle = 'rgba(255,255,255,' + a + ')';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  const x = lerp(det[0].ax, W / 2, 0.5);
+  const midX = (det[0].ax + (det[1] ? det[1].ax : det[0].ax)) / 2;
+  ctx.moveTo(midX, 60);
+  for (let i = 1; i <= 8; i++) ctx.lineTo(midX + Math.sin(i * 1.7 + k * 8) * (8 * (1 - k)), 60 + i * 22);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawSplitCue() {
+  if (!G || !(G.splitCue > 0)) return;
+  G.splitCue -= 1 / 60;
+  if (Math.floor(G.splitCue * 8) % 2 === 0 && G.splitCue > 0.15) {
+    const col = G.splitCueCol || '#ffe0ff';
+    ctx.save();
+    ctx.fillStyle = 'rgba(40,0,50,0.28)'; ctx.fillRect(0, H / 2 - 70, W, 86);
+    ctx.fillStyle = col; ctx.fillRect(0, H / 2 - 70, W, 3); ctx.fillRect(0, H / 2 + 13, W, 3);
+    txt('SPLIT!', W / 2, H / 2 - 28, 40, '#fff');
+    if (typeof txtCJK === 'function') txtCJK('分離!', W / 2, H / 2 + 2, 22, col);
+    else txt('SEPARATION', W / 2, H / 2 + 2, 16, col);
+    ctx.restore();
+  }
+}
+
+</script>
+<script>
 /* 主程式：狀態機、HUD、主迴圈、關卡流程 */
 'use strict';
 let state = 'title', stateT = 0, titleScroll = 0, titleTime = 0;
