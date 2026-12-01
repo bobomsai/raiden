@@ -2361,7 +2361,7 @@ function updatePBullets(dt) {
       const hy = b.k === 'l' ? b.y - b.h / 2 + 8 : b.y;
       const rr = e.r + b.r;
       if (dist2(b.x, hy, e.x, e.y) < rr * rr || (b.k === 'l' && Math.abs(b.x - e.x) < rr && Math.abs(b.y - e.y) < b.h / 2 + e.r)) {
-        damageEnemy(e, b.dmg);
+        damageEnemy(e, b.dmg, false, b.x, hy);
         spark(b.x, Math.max(hy, e.y + e.r * 0.3 - 10), b.k === 'n' ? 6 : 2, b.k === 'l' ? '#9ef' : '#ffd860', 150);
         if (b.k === 'n') explode(b.x, b.y, 12);
         pBullets.splice(i, 1);
@@ -2403,7 +2403,8 @@ function drawPBullets() {
 /* ================= 敵彈 ================= */
 /* 敵彈種類：每種花樣有不同顏色/形狀，方便辨識
    orb 橘色圓彈 / big 粉紅大彈 / needle 黃白針彈(狙擊) / rice 青色米粒(螺旋) / ring 綠色空心環(環形)
-   wall 紫色菱形(彈牆) / accel 藍色加速彈 / star 紅色碎彈(爆裂) / shell 灰色砲彈(定時爆開) */
+   wall 紫色菱形(彈牆) / accel 藍色加速彈 / star 紅色碎彈(爆裂) / shell 灰色砲彈(定時爆開)
+   rail 金色長針(軌道狙擊) / boom 橘色菱形(迴旋鏢彈) */
 const BKIND = {
   orb: { g: 'rgba(255,90,40,0.5)', c: '#ffb040', s: 'dot', r: 4 },
   big: { g: 'rgba(255,60,140,0.5)', c: '#ff6ac0', s: 'dot', r: 6 },
@@ -2413,7 +2414,9 @@ const BKIND = {
   wall: { g: 'rgba(190,90,255,0.55)', c: '#e6c0ff', s: 'diamond', r: 5 },
   accel: { g: 'rgba(70,130,255,0.55)', c: '#b0c8ff', s: 'line', r: 4, len: 6, w: 5 },
   star: { g: 'rgba(255,40,70,0.5)', c: '#ff8a9a', s: 'dot', r: 3.5 },
-  shell: { g: 'rgba(255,60,40,0.35)', c: '#5a5a62', s: 'shell', r: 7 }
+  shell: { g: 'rgba(255,60,40,0.35)', c: '#5a5a62', s: 'shell', r: 7 },
+  rail: { g: 'rgba(255,220,80,0.7)', c: '#fff6c0', s: 'line', r: 3, len: 18, w: 3.2 },
+  boom: { g: 'rgba(255,140,40,0.55)', c: '#ffc060', s: 'diamond', r: 5 }
 };
 const EB_CAP = 400;
 function shotN(n) {
@@ -2440,7 +2443,11 @@ function ring(x, y, n, spd, off, big, kind) { n = shotN(n); for (let i = 0; i < 
 function burstBullet(b) {
   const n = b.burst.n, k = b.burst.kind || 'star', off = Math.random() * TAU;
   if (dist2(b.x, b.y, player.x, player.y) < 60 * 60) return; // 太靠近玩家就不爆，避免無法閃避
-  for (let i = 0; i < n; i++) eShot(b.x, b.y, off + i * TAU / n, b.burst.spd, false, k);
+  if (b.burst.mode === 'cluster') { // 集束彈：往下裂成一小排子炸彈，不是環形彈
+    for (let i = 0; i < n; i++) eShot(b.x, b.y, Math.PI / 2 + (i - (n - 1) / 2) * 0.28, b.burst.spd || 155, false, k);
+  } else {
+    for (let i = 0; i < n; i++) eShot(b.x, b.y, off + i * TAU / n, b.burst.spd, false, k);
+  }
   spark(b.x, b.y, 6, '#ff8060', 120);
 }
 function updateEBullets(dt) {
@@ -2640,10 +2647,21 @@ function mkEnemy(type, x, y, o) {
   enemies.push(e);
   return e;
 }
-function damageEnemy(e, dmg, isBomb) {
+function damageEnemy(e, dmg, isBomb, hx, hy) {
   if (e.dead) return;
   e.lastBomb = !!isBomb;
   if (e.invuln) { if (!isBomb) spark(e.x, e.y + e.r * 0.5, 1, '#ccc', 100); return; }
+  if (e.shieldHp > 0 && !isBomb) {
+    const fromFront = hy == null || hy >= e.y - e.r * 0.15;
+    if (fromFront) {
+      e.shieldHp -= dmg;
+      if (!(e.flashCD > 0)) { e.flash = 0.035; e.flashCD = 0.11; }
+      SFX.play('hit');
+      spark(e.x, e.y + e.r * 0.7, 2, '#80e8ff', 120);
+      if (e.shieldHp <= 0) { e.shieldHp = 0; spark(e.x, e.y + e.r, 12, '#e0ffff', 180); SFX.play('exS'); }
+      return;
+    }
+  }
   const mul = typeof e.dmgMul === 'function' ? e.dmgMul() : 1;
   e.hp -= dmg * mul;
   if (!(e.flashCD > 0)) { e.flash = 0.035; e.flashCD = 0.11; }
@@ -3799,6 +3817,470 @@ function tmines(n) { for (let i = 0; i < n; i++) later(i * 0.45, () => tmine(50 
 
 </script>
 <script>
+/* 十種新敵機：盾面攔截機、雙旋翼重砲艇、隱匿伏擊機、軌道狙擊機、集束轟炸機、
+   迴旋鏢側翼機、無人機母艦、雙連戰機、旋轉飛碟、電磁脈衝艦 */
+'use strict';
+
+/* ---------- 盾面攔截機：正面能量盾可擋來自前方（下方）的子彈，側面 / 背後可直擊機體 ---------- */
+function shieldjet(x, o) {
+  const e = mkEnemy('shieldjet', x, -28, Object.assign({
+    hp: 8 + Math.round(SLV()), r: 16, score: 900, size: 26,
+    st: 0, stopY: rand(100, 160), dir: x < W / 2 ? -1 : 1
+  }, o));
+  e.shieldHp = Math.round((16 + SLV() * 2) * ((G && G.hpMul) || 1));
+  e.shieldMax = e.shieldHp;
+  return e;
+}
+function shieldRow(xs) { for (const x of xs) shieldjet(x); }
+UPD.shieldjet = function (e, dt) {
+  if (e.st === 0) { e.y += 150 * dt; e.ang = Math.PI / 2; if (e.y >= e.stopY) { e.st = 1; e.t = 0; } }
+  else if (e.st === 1) {
+    e.x += clamp(player.x - e.x, -50, 50) * dt;
+    if (canFire(e) && every(e, 'f', 1.15, dt)) aimShot(e.x, e.y + 16, 200, 0.1, e.shieldHp > 0 ? 2 : 3, false, 'needle');
+    if (e.t > 5.2) e.st = 2;
+  } else { e.y -= 90 * dt; e.x += e.dir * 70 * dt; }
+};
+DRW.shieldjet = function (e) {
+  if (e.shieldHp > 0 && !SHADOW) {
+    const k = e.shieldHp / Math.max(1, e.shieldMax), pulse = 0.45 + 0.35 * Math.sin(e.t * 8);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(80,230,255,' + (0.35 + k * 0.5) * pulse + ')'; ctx.lineWidth = 3 + k * 2;
+    ctx.beginPath(); ctx.arc(e.x, e.y + 4, 20, 0.15, Math.PI - 0.15); ctx.stroke();
+    ctx.strokeStyle = 'rgba(200,255,255,' + (0.25 + k * 0.4) + ')'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(e.x, e.y + 6, 16, 0.25, Math.PI - 0.25); ctx.stroke();
+    ctx.restore();
+  }
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y);
+    poly([0, 20, 16, 6, 14, -4, 6, -8, 0, -16, -6, -8, -14, -4, -16, 6], '#1a3a58');
+    poly([0, 14, 8, 2, 6, -6, 0, -10, -6, -6, -8, 2], '#2a6a90');
+    poly([0, 18, 5, 8, 0, 2, -5, 8], '#3ad0e8');
+    rect(-16, 2, 6, 8, '#c8e8ff'); rect(10, 2, 6, 8, '#c8e8ff');
+    circ(0, 6, 3, e.shieldHp > 0 ? '#80f0ff' : '#405060');
+  }, [14, 26]);
+};
+
+/* ---------- 雙旋翼重砲艇：長機身、前後雙旋翼，橫飛並從側面砲門掃射 ---------- */
+function twinrotor(fromLeft, y, o) {
+  return mkEnemy('twinrotor', fromLeft ? -70 : W + 70, y || rand(70, 130), Object.assign({
+    hp: 28 + Math.round(SLV() * 3), r: 26, score: 2200, size: 44,
+    dir: fromLeft ? 1 : -1, drop: 'medal'
+  }, o));
+}
+UPD.twinrotor = function (e, dt) {
+  e.x += e.dir * 62 * dt; e.y += Math.sin(e.t * 1.4) * 12 * dt;
+  if (e.x > 20 && e.x < W - 20 && canFire(e)) {
+    if (every(e, 'g', 1.35, dt)) {
+      fanK(e.x + e.dir * 8, e.y + 16, 3 + (CUR_STAGE >= 4 ? 1 : 0), 165, 0.2, 'orb');
+    }
+    if (every(e, 's', 2.4, dt)) shellDrop(e.x, e.y + 14, 130, 1.1, 5, 'star');
+  }
+};
+DRW.twinrotor = function (e) {
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y);
+    // 長機身（支奴幹式）
+    ctx.fillStyle = C('#4a5a38'); ctx.beginPath(); ctx.ellipse(0, 2, 36, 10, 0, 0, TAU); ctx.fill();
+    rect(-34, -6, 68, 12, '#5a6a44');
+    rect(-38, -8, 16, 10, '#3a4a2c'); // 機首
+    poly([28, -6, 42, -4, 42, 6, 28, 8], '#3a4a2c'); // 機尾
+    rect(-10, 4, 20, 8, '#2a2a22'); // 貨艙門
+    circ(-8, 10, 3, '#c03020'); circ(8, 10, 3, '#c03020');
+    circ(-22, 4, 3.5, '#203018'); // 側門機槍
+    circ(18, 4, 3.5, '#203018');
+    ctx.fillStyle = C('#70c0e0'); ctx.beginPath(); ctx.ellipse(-28, 2, 5, 4, 0, 0, TAU); ctx.fill();
+    // 雙旋翼桅杆
+    rect(-22, -18, 3, 14, '#2a2a22'); rect(16, -18, 3, 14, '#2a2a22');
+    if (!SHADOW) {
+      ctx.strokeStyle = FLASH ? '#fff' : 'rgba(20,20,20,0.5)'; ctx.lineWidth = 2;
+      const a = e.t * 26;
+      for (const ox of [-20.5, 17.5]) {
+        ctx.beginPath();
+        for (let k = 0; k < 3; k++) {
+          const aa = a + k * TAU / 3;
+          ctx.moveTo(ox, -18); ctx.lineTo(ox + Math.cos(aa) * 22, -18 + Math.sin(aa) * 8);
+        }
+        ctx.stroke();
+      }
+    }
+  }, [20, 32]);
+};
+
+/* ---------- 隱匿伏擊機：隱身滑近 → 現身連射 → 再隱身換位 ---------- */
+function stealth(x, o) {
+  return mkEnemy('stealth', x, -24, Object.assign({
+    hp: 7 + Math.round(SLV()), r: 14, score: 1100, size: 22,
+    st: 0, vis: 0, hops: 0, collide: false, tx: x, ty: rand(90, 170)
+  }, o));
+}
+function stealthSet(n) { wave(n, 0.55, (i) => stealth(clamp(80 + i * 110, 50, W - 50))); }
+UPD.stealth = function (e, dt) {
+  if (e.st === 0) { // 隱身接近目標點
+    e.vis = Math.max(0, e.vis - dt * 2);
+    e.collide = e.vis > 0.45;
+    const dx = e.tx - e.x, dy = e.ty - e.y, d = Math.hypot(dx, dy) || 1;
+    e.x += dx / d * 210 * dt; e.y += dy / d * 210 * dt; e.ang = Math.atan2(dy, dx);
+    if (d < 8) { e.st = 1; e.t = 0; }
+  } else if (e.st === 1) { // 現身開火
+    e.vis = Math.min(1, e.vis + dt * 3);
+    e.collide = e.vis > 0.45;
+    e.ang = Math.PI / 2;
+    if (e.t > 0.28 && !e.fired && canFire(e)) { e.fired = true; fanK(e.x, e.y + 10, 5, 175, 0.18, 'needle'); }
+    if (e.t > 1.15) {
+      e.fired = false; e.hops++;
+      if (e.hops >= 3) e.st = 2;
+      else { e.st = 0; e.tx = clamp(player.x + rand(-130, 130), 40, W - 40); e.ty = rand(70, Math.min(200, player.y - 170)); }
+    }
+  } else { e.vis = Math.max(0, e.vis - dt * 2); e.collide = false; e.y -= 160 * dt; e.x += (e.x < W / 2 ? -1 : 1) * 80 * dt; }
+};
+DRW.stealth = function (e) {
+  const a = 0.08 + e.vis * 0.92;
+  if (a < 0.12 && !SHADOW) { // 隱身時只留淡淡折射
+    ctx.save(); ctx.globalAlpha = 0.2 + 0.15 * Math.sin(e.t * 14);
+    ctx.strokeStyle = 'rgba(180,120,255,0.7)'; ctx.lineWidth = 1;
+    ctx.strokeRect(e.x - 12, e.y - 10, 24, 20);
+    ctx.restore();
+    return;
+  }
+  ctx.save(); ctx.globalAlpha = a;
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y); ctx.rotate((e.ang || Math.PI / 2) - Math.PI / 2);
+    poly([0, 18, 8, 4, 18, -2, 10, -8, 0, -16, -10, -8, -18, -2, -8, 4], '#2a1848');
+    poly([0, 16, 10, 2, 16, -2, 8, -6, 0, -14, -8, -6, -16, -2, -10, 2], '#4a2880');
+    poly([0, 12, 5, 2, 0, -10, -5, 2], '#b060ff');
+    poly([0, 8, 3, 0, 0, -6, -3, 0], '#f0d0ff');
+    if (!SHADOW && e.vis > 0.7) { ctx.fillStyle = 'rgba(220,140,255,0.95)'; ctx.fillRect(-1.5, -18, 3, 6); }
+  }, [12, 22]);
+  ctx.restore();
+};
+
+/* ---------- 軌道狙擊機：預警線鎖定後射出極快的軌道彈（不是光束、不是衝撞） ---------- */
+function railsniper(x, o) {
+  return mkEnemy('railsniper', x, -28, Object.assign({
+    hp: 10 + Math.round(SLV()), r: 15, score: 1200, size: 26,
+    st: 0, stopY: rand(70, 110), shots: 0, dir: x < W / 2 ? 1 : -1
+  }, o));
+}
+UPD.railsniper = function (e, dt) {
+  if (e.st === 0) { e.y += 130 * dt; if (e.y >= e.stopY) { e.st = 1; e.t = 0; } }
+  else if (e.st === 1) { // 鎖定預警
+    e.x += Math.sin(e.t * 2) * 8 * dt;
+    if (player.alive) { e.tx = player.x; e.ty = player.y; e.lockA = aimAng(e.x, e.y + 18); }
+    if (e.t > 0.85) {
+      if (canFire(e)) {
+        const b = eShot(e.x, e.y + 18, e.lockA, 560, false, 'rail');
+        if (b) b.r = 4;
+        SFX.play('laser');
+      }
+      e.shots++; e.st = 2; e.t = 0;
+    }
+  } else if (e.st === 2) {
+    if (e.t > 0.7) {
+      if (e.shots >= 3) e.st = 3;
+      else { e.st = 1; e.t = 0; e.x = clamp(e.x + e.dir * rand(50, 110), 40, W - 40); e.dir *= -1; }
+    }
+  } else { e.y -= 100 * dt; }
+};
+DRW.railsniper = function (e) {
+  if (e.st === 1 && !SHADOW && e.tx !== undefined) {
+    ctx.save(); ctx.setLineDash([7, 5]);
+    ctx.strokeStyle = 'rgba(255,220,80,' + (0.3 + 0.45 * Math.sin(e.t * 28)) + ')'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(e.x, e.y + 18); ctx.lineTo(e.x + Math.cos(e.lockA) * 700, e.y + 18 + Math.sin(e.lockA) * 700); ctx.stroke();
+    ctx.restore();
+  }
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y);
+    // 細長狙擊機，金色軌道砲從機首伸出
+    poly([0, 22, 6, 8, 8, -6, 4, -16, 0, -20, -4, -16, -8, -6, -6, 8], '#1a1a18');
+    poly([0, 16, 4, 4, 3, -10, 0, -14, -3, -10, -4, 4], '#3a3a32');
+    rect(-2, 14, 4, 16, e.st === 1 ? '#ffe080' : '#8a7a40'); // 砲管
+    circ(0, 8, 3, e.st === 1 ? '#fff4a0' : '#c0a040');
+    rect(-12, -2, 8, 5, '#6a5a28'); rect(4, -2, 8, 5, '#6a5a28');
+  }, [12, 28]);
+};
+
+/* ---------- 集束轟炸機：沿著 S 形航線投下會在半空裂成向下子炸彈的集束彈 ---------- */
+function clusterBomber(fromLeft, y, o) {
+  return mkEnemy('clusterbomber', fromLeft ? -60 : W + 60, y || rand(60, 110), Object.assign({
+    hp: 32 + Math.round(SLV() * 4), r: 24, score: 2500, size: 42,
+    dir: fromLeft ? 1 : -1, drop: 'medal', x0: fromLeft ? -60 : W + 60
+  }, o));
+}
+function clusterDrop(x, y) {
+  const b = eShot(x, y, Math.PI / 2, 85, false, 'shell');
+  if (b) { b.fuse = 0.7; b.burst = { n: shotN(4), spd: 155, kind: 'star', mode: 'cluster' }; }
+  return b;
+}
+UPD.clusterbomber = function (e, dt) {
+  e.x += e.dir * 70 * dt;
+  e.y += Math.sin(e.t * 2.2) * 28 * dt;
+  if (e.x > 40 && e.x < W - 40 && canFire(e) && every(e, 'b', 1.15, dt)) clusterDrop(e.x, e.y + 14);
+};
+DRW.clusterbomber = function (e) {
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y);
+    // 肥短貨機：雙尾翼、敞開彈艙，芥末卡其配色（有別於寬飛翼轟炸機）
+    poly([-28, 2, -8, -8, 8, -8, 28, 2, 24, 12, -24, 12], '#6a5a28');
+    ctx.fillStyle = C('#8a7a3a'); ctx.beginPath(); ctx.ellipse(0, 0, 12, 22, 0, 0, TAU); ctx.fill();
+    poly([-10, -22, 10, -22, 7, -14, -7, -14], '#4a3a18'); // 雙尾翼連桿
+    rect(-16, -24, 8, 12, '#4a3a18'); rect(8, -24, 8, 12, '#4a3a18');
+    rect(-8, 8, 16, 10, '#1a1a10'); // 彈艙
+    for (const ox of [-6, 0, 6]) circ(ox, 14, 2.5, Math.floor(e.t * 6 + ox) % 2 ? '#e8c040' : '#4a3010');
+    circ(0, 18, 3, '#c87820');
+    if (!SHADOW) { ctx.fillStyle = Math.floor(e.t * 4) % 2 ? '#ff4040' : '#601010'; ctx.fillRect(-28, 0, 3, 3); ctx.fillRect(25, 0, 3, 3); }
+  }, [16, 32]);
+};
+
+/* ---------- 迴旋鏢側翼機：從側面畫一道大弧再折返，在頂點擲出弧線迴旋彈 ---------- */
+function boomer(fromLeft, y, o) {
+  return mkEnemy('boomer', fromLeft ? -30 : W + 30, y || rand(160, 230), Object.assign({
+    hp: 5 + Math.round(SLV() * 0.5), r: 14, score: 500, size: 22,
+    dir: fromLeft ? 1 : -1, y0: y || rand(160, 230), thrown: false
+  }, o));
+}
+function boomerSet(fromLeft, n) { wave(n || 2, 0.45, (i) => boomer(fromLeft, 140 + i * 50)); }
+UPD.boomer = function (e, dt) {
+  const dur = 2.6, k = Math.min(1, e.t / dur);
+  const x0 = e.dir > 0 ? -30 : W + 30, x1 = e.dir > 0 ? W * 0.74 : W * 0.26;
+  const u = k < 0.5 ? k * 2 : (1 - k) * 2; // 出去再回來
+  e.x = lerp(x0, x1, u);
+  e.y = e.y0 - Math.sin(u * Math.PI) * 130;
+  const nx = k + 0.02 < 0.5 ? (k + 0.02) * 2 : (1 - (k + 0.02)) * 2;
+  e.ang = Math.atan2((e.y0 - Math.sin(nx * Math.PI) * 130) - e.y, lerp(x0, x1, nx) - e.x);
+  if (!e.thrown && k > 0.42 && k < 0.62 && canFire(e)) {
+    e.thrown = true;
+    const a = aimAng(e.x, e.y);
+    for (const s of [-1, 1]) {
+      const b = eShot(e.x, e.y, a + s * 0.55, 170, false, 'boom');
+      if (b) { b.curve = s * 2.4; b.ret = 0.7; b.retSpd = 190; }
+    }
+  }
+  if (k >= 1) e.y = H + 200; // 離場
+};
+DRW.boomer = function (e) {
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y); ctx.rotate((e.ang || 0) - Math.PI / 2);
+    // 新月 / 迴旋鏢機身，銅橘色
+    poly([0, 16, 16, 4, 20, -6, 8, 0, 4, -14, 0, -10, -4, -14, -8, 0, -20, -6, -16, 4], '#a04818');
+    poly([0, 10, 8, 2, 0, -8, -8, 2], '#e09040');
+    circ(0, 4, 3, '#ffe0a0');
+  }, [12, 22]);
+};
+
+/* ---------- 無人機母艦：懸停從機庫放出小型攻擊無人機 ---------- */
+function minidrone(x, y, ang, o) {
+  if (countType('minidrone') >= 8) return null;
+  return mkEnemy('minidrone', x, y, Object.assign({
+    hp: 1, r: 8, score: 80, size: 12, ang: ang || Math.PI / 2, spd: 140, hostileMinor: true, shots: 1
+  }, o));
+}
+UPD.minidrone = function (e, dt) {
+  if (e.t > 0.2 && player.alive) e.ang += clamp(angDiff(e.ang, aimAng(e.x, e.y)), -1.0 * dt, 1.0 * dt);
+  e.spd = Math.min(200, e.spd + 30 * dt);
+  e.x += Math.cos(e.ang) * e.spd * dt; e.y += Math.sin(e.ang) * e.spd * dt;
+  if (e.shots && e.t > 0.55 && canFire(e)) { aimShot(e.x, e.y, 165, 0, 1, false, 'orb'); e.shots--; }
+};
+DRW.minidrone = function (e) {
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y); ctx.rotate(e.ang - Math.PI / 2);
+    poly([0, 9, 6, -2, 0, -8, -6, -2], '#2a4a58');
+    poly([0, 5, 3, -2, 0, -5, -3, -2], '#50c0d0');
+    if (!SHADOW) { ctx.fillStyle = 'rgba(80,220,255,0.7)'; ctx.fillRect(-1, -9, 2, 4); }
+  }, [6, 12]);
+};
+function dcarrier(x, o) {
+  return mkEnemy('dcarrier', x, -50, Object.assign({
+    hp: 36 + Math.round(SLV() * 4), r: 26, score: 2800, size: 46,
+    st: 0, stopY: rand(80, 120), waves: 0, drop: 'medal'
+  }, o));
+}
+UPD.dcarrier = function (e, dt) {
+  if (e.st === 0) { e.y += 80 * dt; if (e.y >= e.stopY) { e.st = 1; e.t = 0; } }
+  else if (e.st === 1) {
+    e.x += Math.sin(e.t * 0.9) * 24 * dt;
+    if (canFire(e) && every(e, 'd', 1.5, dt)) {
+      e.waves++;
+      for (const s of [-1, 1]) minidrone(e.x + s * 18, e.y + 12, Math.PI / 2 + s * 0.4);
+      if (CUR_STAGE >= 5) minidrone(e.x, e.y + 16, Math.PI / 2);
+    }
+    if (canFire(e) && every(e, 'o', 1.7, dt)) aimShot(e.x, e.y + 16, 150, 0.2, 2, false, 'orb');
+    if (e.waves >= 3 + (CUR_STAGE >= 6 ? 1 : 0) && e.t > 5) e.st = 2;
+  } else e.y -= 70 * dt;
+};
+DRW.dcarrier = function (e) {
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y);
+    // 寬扁機庫艦，青灰色，機腹發光艙門
+    poly([-40, -8, -16, -18, 16, -18, 40, -8, 34, 16, -34, 16], '#2a3a44');
+    poly([-28, -4, -10, -12, 10, -12, 28, -4, 22, 8, -22, 8], '#3a5868');
+    rect(-16, 8, 32, 12, '#102028');
+    const glow = 0.4 + 0.4 * Math.sin(e.t * 6);
+    if (!SHADOW) {
+      ctx.fillStyle = 'rgba(60,220,230,' + glow + ')';
+      ctx.fillRect(-12, 10, 24, 8);
+    }
+    circ(-22, 0, 4, '#1a2830'); circ(22, 0, 4, '#1a2830');
+    circ(-22, 0, 2, '#40d0e0'); circ(22, 0, 2, '#40d0e0');
+    rect(-6, -10, 12, 8, '#1a2830');
+    circ(0, -6, 3, '#80e8f0');
+  }, [18, 32]);
+};
+
+/* ---------- 雙連戰機：兩機以能量桿相連，打下其中一架後另一架會狂暴突擊 ---------- */
+function twinLink(cx, o) {
+  const link = { a: null, b: null };
+  const hp = 4 + Math.round(SLV() * 0.4);
+  link.a = mkEnemy('twinfight', cx - 26, -24, Object.assign({ hp, r: 12, score: 400, size: 18, mate: 'a', link, x0: cx, color: 0 }, o));
+  link.b = mkEnemy('twinfight', cx + 26, -24, Object.assign({ hp, r: 12, score: 400, size: 18, mate: 'b', link, x0: cx, color: 1 }, o));
+  return link;
+}
+function twinLinkSet(xs) { for (const x of xs) twinLink(x); }
+UPD.twinfight = function (e, dt) {
+  const mate = e.link && (e.mate === 'a' ? e.link.b : e.link.a);
+  const rage = !mate || mate.dead;
+  if (!rage) {
+    e.y += 95 * dt;
+    e.x = e.x0 + Math.sin(e.t * 2.1) * 28 + (e.mate === 'a' ? -24 : 24);
+    e.ang = Math.PI / 2;
+    if (canFire(e) && every(e, 'f', 1.45, dt)) aimShot(e.x, e.y + 8, 180, 0, 1, false, 'needle');
+  } else {
+    if (!e.raged) { e.raged = true; e.hp += 2; e.maxHp = e.hp; spark(e.x, e.y, 10, '#ff60c0', 160); }
+    const a = player.alive ? aimAng(e.x, e.y) : Math.PI / 2;
+    e.x += Math.cos(a) * 170 * dt; e.y += Math.sin(a) * 170 * dt; e.ang = a;
+    if (canFire(e) && every(e, 'f', 0.65, dt)) aimShot(e.x, e.y, 200, 0.16, 2, false, 'needle');
+  }
+};
+DRW.twinfight = function (e) {
+  const mate = e.link && (e.mate === 'a' ? e.link.b : e.link.a);
+  if (e.mate === 'a' && mate && !mate.dead && !SHADOW) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createLinearGradient(e.x, e.y, mate.x, mate.y);
+    g.addColorStop(0, 'rgba(255,80,200,0.85)'); g.addColorStop(1, 'rgba(255,80,200,0.85)');
+    ctx.strokeStyle = g; ctx.lineWidth = 2.5 + Math.sin(e.t * 10) * 0.8;
+    ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(mate.x, mate.y); ctx.stroke();
+    ctx.restore();
+  }
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y); ctx.rotate((e.ang || Math.PI / 2) - Math.PI / 2);
+    const body = e.raged ? '#ff2080' : '#701848', wing = e.raged ? '#ff80c0' : '#d05090';
+    poly([0, 14, 10, -2, 12, -8, 3, -4, 0, -12, -3, -4, -12, -8, -10, -2], body);
+    poly([0, 8, 5, -2, 0, -8, -5, -2], wing);
+    circ(0, 4, 2.4, '#ffe0f0');
+  }, [10, 18]);
+};
+
+/* ---------- 旋轉飛碟：經典圓碟，邊緣砲塔旋轉掃射（有別於有太陽能板的衛星） ---------- */
+function saucer(x, o) {
+  return mkEnemy('saucer', x, -36, Object.assign({
+    hp: 22 + Math.round(SLV() * 3), r: 20, score: 1800, size: 34,
+    st: 0, stopY: rand(100, 150), spin: 0, cx: x, cy: 0, drop: 'medal'
+  }, o));
+}
+function saucerPair() { saucer(140); saucer(340); }
+UPD.saucer = function (e, dt) {
+  if (e.st === 0) { e.y += 110 * dt; if (e.y >= e.stopY) { e.st = 1; e.t = 0; e.cx = e.x; e.cy = e.y; } }
+  else if (e.st === 1) {
+    e.cy += 12 * dt;
+    const ang = e.t * 1.1, R = 48;
+    e.x = e.cx + Math.cos(ang) * R; e.y = e.cy + Math.sin(ang) * R * 0.45;
+    e.spin += 3.2 * dt;
+    if (canFire(e) && every(e, 't', 0.22, dt)) {
+      eShot(e.x + Math.cos(e.spin) * 18, e.y + Math.sin(e.spin) * 8, e.spin, 140, false, 'rice');
+    }
+    if (canFire(e) && every(e, 'a', 1.6, dt)) aimShot(e.x, e.y + 8, 170, 0.12, 2, false, 'orb');
+    if (e.t > 6.5) e.st = 2;
+  } else e.y -= 90 * dt;
+};
+DRW.saucer = function (e) {
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y);
+    // 扁圓飛碟 + 透明圓頂 + 旋轉彩燈環
+    ctx.fillStyle = C('#5a6a70'); ctx.beginPath(); ctx.ellipse(0, 4, 26, 8, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = C('#8a9aa0'); ctx.beginPath(); ctx.ellipse(0, 2, 20, 5, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = C('#c8f0ff'); ctx.beginPath(); ctx.ellipse(0, -4, 10, 8, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = C('#70c0e8'); ctx.beginPath(); ctx.ellipse(0, -6, 7, 5, 0, 0, TAU); ctx.fill();
+    if (!SHADOW) {
+      const cols = ['#ff4060', '#40ff80', '#ffd040', '#40c0ff'];
+      for (let k = 0; k < 8; k++) {
+        const a = e.spin + k * TAU / 8;
+        ctx.fillStyle = cols[k % 4];
+        ctx.beginPath(); ctx.arc(Math.cos(a) * 22, 4 + Math.sin(a) * 6, 2.4, 0, TAU); ctx.fill();
+      }
+      // 旋轉砲
+      ctx.fillStyle = '#1a2024';
+      ctx.beginPath(); ctx.arc(Math.cos(e.spin) * 18, Math.sin(e.spin) * 6, 3.5, 0, TAU); ctx.fill();
+    }
+  }, [16, 24]);
+};
+
+/* ---------- 電磁脈衝艦：蓄力後放出向外擴張的電擊環，玩家必須穿過環帶的空隙（環本身有厚度） ---------- */
+function empship(x, o) {
+  return mkEnemy('empship', x, -40, Object.assign({
+    hp: 26 + Math.round(SLV() * 3), r: 22, score: 2000, size: 38,
+    st: 0, stopY: rand(110, 150), pulses: 0, drop: 'medal'
+  }, o));
+}
+UPD.empship = function (e, dt) {
+  if (e.waveR !== undefined) {
+    e.waveR += 230 * dt;
+    if (player.alive && player.inv <= 0 && !(player.entering > 0)) {
+      const d = Math.hypot(player.x - e.x, player.y - e.y);
+      if (Math.abs(d - e.waveR) < 11) killPlayer();
+    }
+    if (e.waveR > 460) e.waveR = undefined;
+  }
+  if (e.st === 0) { e.y += 95 * dt; if (e.y >= e.stopY) { e.st = 1; e.t = 0; } }
+  else if (e.st === 1) { // 蓄力
+    e.x += Math.sin(e.t * 1.5) * 10 * dt;
+    if (e.t > 1.05) {
+      e.waveR = 24; e.pulses++; e.st = 2; e.t = 0;
+      SFX.play('exM'); addShake(3);
+      if (canFire(e)) ring(e.x, e.y, 6, 90, e.t, false, 'accel');
+    }
+  } else if (e.st === 2) {
+    if (e.t > 1.6) {
+      if (e.pulses >= 2) e.st = 3;
+      else { e.st = 1; e.t = 0; }
+    }
+  } else e.y -= 80 * dt;
+};
+DRW.empship = function (e) {
+  if (!SHADOW && (e.st === 1 || e.waveR !== undefined)) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    if (e.st === 1) {
+      const r = 16 + e.t * 28, a = 0.2 + 0.35 * Math.sin(e.t * 20);
+      ctx.strokeStyle = 'rgba(120,220,255,' + a + ')'; ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, TAU); ctx.stroke();
+    }
+    if (e.waveR !== undefined) {
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(160,240,255,0.85)'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.waveR, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.waveR, 0, TAU); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  drawAir(e, () => {
+    ctx.translate(e.x, e.y);
+    // 方形護衛艦，兩座電漿線圈塔
+    poly([-28, -8, -12, -16, 12, -16, 28, -8, 24, 14, -24, 14], '#1a2a48');
+    poly([-18, -4, -8, -10, 8, -10, 18, -4, 14, 8, -14, 8], '#2a4a78');
+    rect(-16, -22, 8, 16, '#0e1a30'); rect(8, -22, 8, 16, '#0e1a30');
+    const lit = e.st === 1 || e.waveR !== undefined;
+    circ(-12, -22, 5, lit ? '#e0ffff' : '#3060a0');
+    circ(12, -22, 5, lit ? '#e0ffff' : '#3060a0');
+    if (!SHADOW && lit) {
+      ctx.fillStyle = 'rgba(160,230,255,0.8)';
+      ctx.beginPath(); ctx.arc(-12, -26 - Math.random() * 4, 3, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(12, -26 - Math.random() * 4, 3, 0, TAU); ctx.fill();
+    }
+    circ(0, 4, 5, '#102038'); circ(0, 4, 2.5, lit ? '#80e8ff' : '#406080');
+  }, [16, 30]);
+};
+
+</script>
+<script>
 /* 第 2〜5 關中BOSS與BOSS定義 */
 'use strict';
 function fan(x, y, n, spd, spread, big) { aimShot(x, y, spd, spread, n, big); }
@@ -4490,6 +4972,36 @@ const TL_EXTRA = [null,
 ];
 for (let n = 1; n <= 5; n++) { STAGES[n].tl.push(...TL_EXTRA[n].filter((ev) => ev[0] < 88 || ev[0] > 123)); // 中BOSS 期間不加
   STAGES[n].tl.push([131.5, () => bomber(n % 2 === 0, 70)]); STAGES[n].tl.sort((a, b) => a[0] - b[0]); }
+
+/* ===== 十種新敵機配置（避開中 BOSS 期間 88–123 秒） ===== */
+const TL_AIR10 = [null,
+  [ // 第1關：盾面攔截機、迴旋鏢側翼機、雙連戰機
+    [17, () => boomer(true)], [29, () => twinLink(240)], [40, () => shieldjet(160)],
+    [56, () => { boomer(false); twinLink(140); }], [78, () => shieldjet(320)],
+    [126, () => twinLink(240)], [140, () => { shieldjet(120); boomer(true); }], [152, () => shieldRow([140, 340])]],
+  [ // 第2關：加入軌道狙擊機、雙旋翼重砲艇、集束轟炸機
+    [16, () => boomer(true)], [24, () => railsniper(240)], [36, () => twinrotor(true)], [42, () => shieldjet(200)],
+    [54, () => clusterBomber(true, 80)], [64, () => { railsniper(120); railsniper(360); }], [80, () => twinLink(240)],
+    [100, () => twinrotor(false)], [126, () => clusterBomber(false, 70)], [140, () => shieldRow([140, 340])], [150, () => railsniper(240)]],
+  [ // 第3關：加入隱匿伏擊機、無人機母艦
+    [16, () => stealth(240)], [28, () => dcarrier(W / 2)], [40, () => { railsniper(100); railsniper(380); }],
+    [52, () => twinrotor(true)], [64, () => stealthSet(2)], [78, () => clusterBomber(true, 70)],
+    [100, () => dcarrier(200)], [126, () => { stealth(120); shieldjet(360); }], [140, () => twinrotor(false)], [152, () => dcarrier(W / 2)]],
+  [ // 第4關：加入電磁脈衝艦
+    [18, () => empship(240)], [30, () => { boomer(true); boomer(false); }], [42, () => stealth(240)],
+    [56, () => dcarrier(W / 2)], [68, () => { railsniper(120); railsniper(360); }], [80, () => empship(160)],
+    [100, () => { twinrotor(true); clusterBomber(false, 90); }], [128, () => empship(320)],
+    [142, () => stealthSet(2)], [152, () => dcarrier(240)]],
+  [ // 第5關：加入旋轉飛碟，全部登場
+    [14, () => saucer(240)], [26, () => empship(200)], [38, () => stealthSet(2)], [48, () => dcarrier(W / 2)],
+    [58, () => { railsniper(100); railsniper(380); }], [70, () => saucerPair()], [82, () => empship(240)],
+    [100, () => { dcarrier(160); stealth(360); }], [128, () => { saucer(240); railsniper(120); }],
+    [140, () => empship(W / 2)], [152, () => { saucerPair(); shieldjet(240); }]]
+];
+for (let n = 1; n <= 5; n++) {
+  STAGES[n].tl.push(...TL_AIR10[n].filter((ev) => ev[0] < 88 || ev[0] > 123));
+  STAGES[n].tl.sort((a, b) => a[0] - b[0]);
+}
 
 </script>
 <script>
@@ -5756,7 +6268,33 @@ STAGES.push(
   { sub: '小行星帶・生物巢穴', tl: TL9, music: 's9', speed: 40, boss: 'boss9', warnTxt: 'A LIVING CORE IS BREATHING' },
   { sub: '深宇宙・終焉帝星', tl: TL10, music: 's10', speed: 40, boss: 'boss10', warnTxt: 'THE OMEGA EMPEROR HAS DESCENDED' }
 );
-for (const tl of [TL6, TL7, TL8, TL9, TL10]) tl.sort((a, b) => a[0] - b[0]);
+const TL_AIR10B = [
+  [ // 第6關 極地：盾面、迴旋鏢、狙擊、雙旋翼、雙連
+    [16, () => shieldjet(240)], [28, () => { boomer(true); railsniper(360); }], [40, () => twinrotor(true)],
+    [54, () => twinLink(200)], [70, () => shieldRow([120, 360])],
+    [126, () => railsniper(240)], [140, () => { twinrotor(false); boomer(true); }], [152, () => shieldjet(240)]],
+  [ // 第7關 火山：集束轟炸機、雙旋翼、隱匿、雙連、電磁
+    [16, () => clusterBomber(true, 70)], [28, () => twinrotor(false)], [40, () => stealthSet(2)],
+    [56, () => twinLink(240)], [70, () => empship(240)],
+    [126, () => clusterBomber(false, 80)], [140, () => { twinrotor(true); stealth(240); }], [152, () => empship(180)]],
+  [ // 第8關 軌道站：飛碟、母艦、狙擊、電磁、隱匿
+    [14, () => saucer(240)], [26, () => dcarrier(W / 2)], [38, () => { railsniper(100); railsniper(380); }],
+    [52, () => empship(240)], [66, () => { stealth(140); saucer(360); }], [80, () => dcarrier(200)],
+    [126, () => saucerPair()], [140, () => empship(W / 2)], [152, () => { railsniper(240); stealth(120); }]],
+  [ // 第9關 巢穴：隱匿、迴旋鏢、母艦、盾面、雙連
+    [16, () => stealth(240)], [28, () => boomer(true)], [40, () => dcarrier(W / 2)],
+    [56, () => { shieldjet(140); twinLink(340); }], [72, () => stealth(200)],
+    [126, () => stealthSet(2)], [140, () => dcarrier(240)], [152, () => boomer(false)]],
+  [ // 第10關 深宇宙：飛碟、電磁、母艦、狙擊、隱匿
+    [12, () => saucer(240)], [22, () => empship(180)], [36, () => dcarrier(W / 2)],
+    [48, () => { railsniper(100); railsniper(380); stealth(240); }], [60, () => saucerPair()], [74, () => empship(W / 2)],
+    [126, () => { dcarrier(200); saucer(360); }], [138, () => { railsniper(120); railsniper(360); empship(240); }],
+    [150, () => { stealthSet(3); saucer(180); }]]
+];
+[TL6, TL7, TL8, TL9, TL10].forEach((tl, i) => {
+  tl.push(...TL_AIR10B[i].filter((ev) => ev[0] < 88 || ev[0] > 123));
+  tl.sort((a, b) => a[0] - b[0]);
+});
 
 </script>
 <script>
