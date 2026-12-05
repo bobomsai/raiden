@@ -1931,11 +1931,13 @@ function plasmaPath(b, t) {
   return pts;
 }
 function strokePts(pts) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); }
+const LASER_ALPHA = 0.65, PLASMA_ALPHA = 0.65; // 藍雷射／紫電漿整體透明度（約 65%），讓敵彈在光束中依然清楚
 function drawPlasma() {
   const p = player;
   if (!p || !p.alive || !(p.plasmaT > 0) || p.weapon !== 'purple') return;
   const t = performance.now() / 1000;
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.globalAlpha = PLASMA_ALPHA; // 主光束、分岔電弧、命中／發射口光暈全部半透明
   for (const b of plasmaBeams) {
     const pts = plasmaPath(b, t), k = b.main ? 1 : 0.75, L = b.lv;
     ctx.strokeStyle = 'rgba(140,40,255,0.22)'; ctx.lineWidth = (16 + L * 4) * k; strokePts(pts);
@@ -2737,11 +2739,13 @@ function drawPBullets() {
       ctx.restore();
     } else if (b.k === 'l') {
       const w = b.w, glow = 5 + Math.min(12, Math.max(0, w - 16) * 0.16);
+      ctx.globalAlpha = LASER_ALPHA; // 主雷射、側光束、外層光暈一律半透明
       ctx.fillStyle = 'rgba(30,90,255,0.28)'; ctx.fillRect(b.x - w / 2 - glow - 3, b.y - b.h / 2, w + (glow + 3) * 2, b.h);
       ctx.fillStyle = 'rgba(40,130,255,0.50)'; ctx.fillRect(b.x - w / 2 - glow * 0.55, b.y - b.h / 2, w + glow * 1.1, b.h);
       ctx.fillStyle = 'rgba(70,200,255,0.88)'; ctx.fillRect(b.x - w / 2, b.y - b.h / 2, w, b.h);
       ctx.fillStyle = 'rgba(180,240,255,0.96)'; ctx.fillRect(b.x - w * 0.22, b.y - b.h / 2, w * 0.44, b.h);
       ctx.fillStyle = 'rgba(255,255,255,0.98)'; ctx.fillRect(b.x - w * 0.09, b.y - b.h / 2, w * 0.18, b.h);
+      ctx.globalAlpha = 1;
     }
   }
   ctx.restore();
@@ -2759,18 +2763,20 @@ function drawPBullets() {
 }
 
 /* ================= 敵彈 ================= */
-/* 敵彈種類：每種花樣有不同顏色/形狀，方便辨識
-   orb 橘色圓彈 / big 粉紅大彈 / needle 黃白針彈(狙擊) / rice 青色米粒(螺旋) / ring 綠色空心環(環形)
-   wall 紫色菱形(彈牆) / accel 藍色加速彈 / star 紅色碎彈(爆裂) / shell 灰色砲彈(定時爆開)
-   rail 金色長針(軌道狙擊) / boom 橘色菱形(迴旋鏢彈) */
+/* 敵彈種類：每種花樣有不同顏色/形狀，方便辨識（全部避開藍／青／紫，才不會和我方藍雷射、紫電漿混在一起）
+   orb 橘色圓彈 / big 粉紅大彈 / needle 黃白針彈(狙擊) / rice 朱紅米粒(螺旋) / ring 綠色空心環(環形)
+   wall 白熱菱形+紅芯(彈牆) / accel 桃紅加速彈 / star 紅色碎彈(爆裂) / shell 灰色砲彈(定時爆開)
+   rail 金色長針(軌道狙擊) / boom 橘色菱形(迴旋鏢彈) / void 洋紅紅弧線彈
+   每一種都有深色外框 rim（預設 EB_RIM），在任何背景、任何光束上都看得出輪廓 */
+const EB_RIM = '#2c0606', EB_RIM_W = 1.7;
 const BKIND = {
   orb: { g: 'rgba(255,90,40,0.5)', c: '#ffb040', s: 'dot', r: 4 },
   big: { g: 'rgba(255,60,140,0.5)', c: '#ff6ac0', s: 'dot', r: 6 },
   needle: { g: 'rgba(255,235,110,0.5)', c: '#fff4a8', s: 'line', r: 3, len: 8, w: 3.4 },
-  rice: { g: 'rgba(60,220,255,0.5)', c: '#a8f6ff', s: 'line', r: 3.5, len: 4.5, w: 5 },
+  rice: { g: 'rgba(255,50,30,0.5)', c: '#ff5434', s: 'line', r: 3.5, len: 4.5, w: 5 },          // 原：青色 #a8f6ff → 朱紅
   ring: { g: 'rgba(70,255,140,0.5)', c: '#9affb8', s: 'hollow', r: 5 },
-  wall: { g: 'rgba(190,90,255,0.55)', c: '#e6c0ff', s: 'diamond', r: 5 },
-  accel: { g: 'rgba(70,130,255,0.55)', c: '#b0c8ff', s: 'line', r: 4, len: 6, w: 5 },
+  wall: { g: 'rgba(255,120,60,0.6)', c: '#fff2dc', s: 'diamond', r: 5, core: '#ff4422' },        // 原：紫色 #e6c0ff → 白熱＋紅芯
+  accel: { g: 'rgba(255,50,160,0.55)', c: '#ff3fa0', s: 'line', r: 4, len: 6, w: 5 },            // 原：藍色 #b0c8ff → 桃紅
   star: { g: 'rgba(255,40,70,0.5)', c: '#ff8a9a', s: 'dot', r: 3.5 },
   shell: { g: 'rgba(255,60,40,0.35)', c: '#5a5a62', s: 'shell', r: 7 },
   rail: { g: 'rgba(255,220,80,0.7)', c: '#fff6c0', s: 'line', r: 3, len: 18, w: 3.2 },
@@ -2841,8 +2847,8 @@ const _bk = {};
 function drawEBullets() {
   for (const k in BKIND) (_bk[k] || (_bk[k] = [])).length = 0;
   for (const b of eBullets) _bk[b.kind || (b.big ? 'big' : 'orb')].push(b);
-  const t = (G && G.t) || 0, pulse = 1 + Math.sin(t * 20) * 0.15;
-  // 光暈
+  const t = (G && G.t) || 0, pulse = 1 + Math.sin(t * 20) * 0.15, RW = EB_RIM_W;
+  // 1) 光暈（加色，沿用舊版，不用 shadowBlur）
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   for (const k in BKIND) {
     const L = _bk[k]; if (!L.length) continue; const K = BKIND[k];
@@ -2858,7 +2864,31 @@ function drawEBullets() {
     }
   }
   ctx.restore();
-  // 本體
+  // 2) 深色外框（所有彈種先一起畫，之後的亮色本體永遠不會被鄰彈的外框蓋住）
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const k in BKIND) {
+    const L = _bk[k]; if (!L.length) continue; const K = BKIND[k], rim = K.rim || EB_RIM;
+    if (K.s === 'line') {
+      ctx.strokeStyle = rim; ctx.lineWidth = K.w + RW * 2; ctx.beginPath();
+      for (const b of L) { const sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp * K.len, uy = b.vy / sp * K.len; ctx.moveTo(b.x - ux, b.y - uy); ctx.lineTo(b.x + ux, b.y + uy); }
+      ctx.stroke();
+    } else if (K.s === 'hollow') {
+      ctx.strokeStyle = rim; ctx.lineWidth = 2.6 + RW * 2; ctx.beginPath();
+      for (const b of L) { ctx.moveTo(b.x + K.r, b.y); ctx.arc(b.x, b.y, K.r, 0, TAU); }
+      ctx.stroke();
+    } else if (K.s === 'diamond') {
+      const R = K.r + 1.5;
+      ctx.strokeStyle = rim; ctx.lineWidth = RW * 2; ctx.beginPath();
+      for (const b of L) { ctx.moveTo(b.x, b.y - R); ctx.lineTo(b.x + R, b.y); ctx.lineTo(b.x, b.y + R); ctx.lineTo(b.x - R, b.y); ctx.closePath(); }
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = rim; ctx.beginPath();
+      for (const b of L) { const r2 = (K.s === 'shell' ? K.r : b.r) + RW; ctx.moveTo(b.x + r2, b.y); ctx.arc(b.x, b.y, r2, 0, TAU); }
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+  // 3) 亮色實心本體
   ctx.save(); ctx.lineCap = 'round';
   for (const k in BKIND) {
     const L = _bk[k]; if (!L.length) continue; const K = BKIND[k];
@@ -3127,7 +3157,7 @@ function every(o, k, iv, dt) {
 /* 雷射光束（先預警再發射） */
 const beams = [];
 /* 光束配色 [預警, 外暈, 本體]（fire＝熔岩噴泉、ice＝冰晶、void＝虛空） */
-const BEAM_PAL = { def: ['255,60,80', '255,60,120', '255,140,200'], fire: ['255,140,40', '255,90,20', '255,190,80'], ice: ['120,220,255', '80,180,255', '190,240,255'], void: ['190,90,255', '150,60,255', '220,170,255'], bio: ['160,255,90', '110,220,60', '210,255,150'] };
+const BEAM_PAL = { def: ['255,60,80', '255,60,120', '255,140,200'], fire: ['255,140,40', '255,90,20', '255,190,80'], ice: ['255,190,50', '255,150,20', '255,230,140'], void: ['255,30,90', '255,90,110', '255,200,190'], bio: ['160,255,90', '110,220,60', '210,255,150'] };
 function beam(x, y0, w, warn, dur, follow) { beams.push({ x, y0, w, warn, dur, t: 0, follow }); SFX.play('alarm'); }
 function updateBeams(dt) {
   const p = player;
@@ -3148,8 +3178,9 @@ function drawBeams() {
     } else {
       const k = Math.min(1, (b.t - b.warn) / 0.1) * Math.min(1, (b.warn + b.dur - b.t) / 0.15);
       const w = b.w * k * (0.9 + Math.random() * 0.2);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
       const BP2 = BEAM_PAL[b.pal] || BEAM_PAL.def;
+      ctx.fillStyle = 'rgba(30,0,0,0.5)'; ctx.fillRect(b.x - w * 0.7 - 2, b.y0, w * 1.4 + 4, H - b.y0); // 深色底框，讓光束在我方光束上也清楚
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = 'rgba(' + BP2[1] + ',0.45)'; ctx.fillRect(b.x - w * 0.7, b.y0, w * 1.4, H - b.y0);
       ctx.fillStyle = 'rgba(' + BP2[2] + ',0.8)'; ctx.fillRect(b.x - w / 2, b.y0, w, H - b.y0);
       ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fillRect(b.x - w / 5, b.y0, w / 2.5, H - b.y0);
@@ -4645,21 +4676,27 @@ UPD.empship = function (e, dt) {
     }
   } else e.y -= 80 * dt;
 };
+/* EMP 電擊環：改成在「敵彈層」繪製（我方雷射／電漿之上），暖色（橘黃白熱）＋深色外框，不再是青色 */
+function drawEmpWaves() {
+  for (const e of enemies) {
+    if (e.type !== 'empship' || e.dead || e.waveR === undefined) continue;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(44,6,6,0.85)'; ctx.lineWidth = 8 + EB_RIM_W * 2;
+    ctx.beginPath(); ctx.arc(e.x, e.y, e.waveR, 0, TAU); ctx.stroke();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,130,30,0.9)'; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(e.x, e.y, e.waveR, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,245,210,0.95)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(e.x, e.y, e.waveR, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+}
 DRW.empship = function (e) {
-  if (!SHADOW && (e.st === 1 || e.waveR !== undefined)) {
+  if (!SHADOW && e.st === 1) { // 蓄力預警圈（暖色）
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    if (e.st === 1) {
-      const r = 16 + e.t * 28, a = 0.2 + 0.35 * Math.sin(e.t * 20);
-      ctx.strokeStyle = 'rgba(120,220,255,' + a + ')'; ctx.lineWidth = 2;
-      ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, TAU); ctx.stroke();
-    }
-    if (e.waveR !== undefined) {
-      ctx.setLineDash([]);
-      ctx.strokeStyle = 'rgba(160,240,255,0.85)'; ctx.lineWidth = 8;
-      ctx.beginPath(); ctx.arc(e.x, e.y, e.waveR, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(e.x, e.y, e.waveR, 0, TAU); ctx.stroke();
-    }
+    const r = 16 + e.t * 28, a = 0.2 + 0.35 * Math.sin(e.t * 20);
+    ctx.strokeStyle = 'rgba(255,190,60,' + a + ')'; ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, TAU); ctx.stroke();
     ctx.restore();
   }
   drawAir(e, () => {
@@ -5422,10 +5459,10 @@ GS_PAL.push(['#8aa2b4', '#c4d6e2', '#5a7286', '#dce8f0', '#f4fafc'], ['#3a2622',
   ['#8a92a8', '#b8c0d4', '#5a627a', '#d0d6e6', '#f0e0a0'], ['#5a2a3e', '#7a3a54', '#3e1c2a', '#9a5070', '#c07a94'], ['#2a1e40', '#40306a', '#1a1230', '#6a50a0', '#c080ff']);
 
 /* ---- 新彈種 ---- */
-BKIND.ice = { g: 'rgba(255,128,20,0.72)', c: '#ffe07a', s: 'diamond', r: 4, core: '#fff6c8', edge: '#c85810' }; // 暖黃冰晶彈（對深藍灰冰面高對比）
+BKIND.ice = { g: 'rgba(255,128,20,0.72)', c: '#ffe07a', s: 'diamond', r: 4, core: '#fff6c8', edge: '#c85810', rim: '#4a1e04' }; // 暖黃冰晶彈（對深藍灰冰面高對比）
 BKIND.fire = { g: 'rgba(255,110,20,0.6)', c: '#ffd070', s: 'dot', r: 4.5 };          // 火球
 BKIND.spore = { g: 'rgba(170,255,60,0.5)', c: '#d8ff90', s: 'hollow', r: 5 };        // 孢子（緩速追蹤）
-BKIND.void = { g: 'rgba(170,70,255,0.6)', c: '#f0d0ff', s: 'dot', r: 5 };            // 虛空彈（弧線）
+BKIND.void = { g: 'rgba(255,40,110,0.6)', c: '#ff2d6e', s: 'dot', r: 5 };             // 虛空彈（弧線）原：紫色 #f0d0ff → 洋紅紅
 
 /* ---- 共用 ---- */
 function rowsEach(scroll, fn) {
@@ -7934,20 +7971,11 @@ function sprHas(name) { return !!(typeof S1GFX !== 'undefined' && S1GFX[name]); 
   const oEmp = DRW.empship;
   DRW.empship = function (e) {
     if (!sprHas('empship')) return oEmp(e);
-    if (!SHADOW && (e.st === 1 || e.waveR !== undefined)) {
+    if (!SHADOW && e.st === 1) { // 蓄力預警圈（暖色）；電擊環本體改由 drawEmpWaves() 在敵彈層繪製
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      if (e.st === 1) {
-        const r = 16 + e.t * 28, a = 0.2 + 0.35 * Math.sin(e.t * 20);
-        ctx.strokeStyle = 'rgba(120,220,255,' + a + ')'; ctx.lineWidth = 2;
-        ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, TAU); ctx.stroke();
-      }
-      if (e.waveR !== undefined) {
-        ctx.setLineDash([]);
-        ctx.strokeStyle = 'rgba(160,240,255,0.85)'; ctx.lineWidth = 8;
-        ctx.beginPath(); ctx.arc(e.x, e.y, e.waveR, 0, TAU); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.arc(e.x, e.y, e.waveR, 0, TAU); ctx.stroke();
-      }
+      const r = 16 + e.t * 28, a = 0.2 + 0.35 * Math.sin(e.t * 20);
+      ctx.strokeStyle = 'rgba(255,190,60,' + a + ')'; ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, TAU); ctx.stroke();
       ctx.restore();
     }
     air(e, 'empship', [16, 30], 0, function () {
@@ -8465,10 +8493,12 @@ function drawWorld(dt) {
   drawItems();
   for (const e of enemies) if (e.type === 'boss') DRW.boss(e);
   for (const e of enemies) if (!e.ground && e.type !== 'boss') DRW[e.type](e);
+  // 繪製順序（後畫的在上面）：敵機 → 我方子彈／雷射／電漿 → 我方機 → 特效 → 敵方光束 → EMP 電擊環 → 敵彈（最上層）→ 炸彈 → （之後才是 HUD）
   drawPBullets();
   if (state !== 'clear' || player.y > -50) drawPlayer();
   drawFx();
   drawBeams();
+  drawEmpWaves();
   drawEBullets();
   drawBomb();
   ctx.restore();
