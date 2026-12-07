@@ -7,12 +7,99 @@
 <style>
   html, body { margin: 0; height: 100%; background: #05070d; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   body { display: flex; align-items: center; justify-content: center; }
+  #gameWrap { position: relative; line-height: 0; flex: 0 0 auto; }
   canvas { display: block; background: #000; touch-action: none; image-rendering: auto;
            box-shadow: 0 0 40px rgba(80,140,255,0.25); }
+  #stageSel {
+    position: absolute; left: 0; top: 0; z-index: 4;
+    pointer-events: none; display: none;
+    font-family: "Noto Sans CJK TC","Noto Serif CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  #stageToggle {
+    position: absolute; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    height: 28px; padding: 0 8px 0 14px; border-radius: 14px;
+    border: 1.5px solid rgba(159,216,255,0.5);
+    background: rgba(8,12,28,0.9);
+    color: #e8f4ff; cursor: pointer; pointer-events: auto;
+    box-shadow: 0 0 12px rgba(80,140,255,0.22), inset 0 0 0 1px rgba(255,255,255,0.06);
+  }
+  #stageToggle:hover { border-color: #9fd8ff; box-shadow: 0 0 14px rgba(80,140,255,0.4); }
+  #stageToggle .lab {
+    font: bold 13px "Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;
+    letter-spacing: 1px; text-shadow: 0 1px 2px rgba(0,0,0,0.75);
+  }
+  #stageToggle .pill {
+    display: flex; height: 20px; border-radius: 10px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.28); flex: 0 0 auto;
+  }
+  #stageToggle .opt {
+    width: 36px; height: 20px; display: flex; align-items: center; justify-content: center;
+    font: bold 11px "Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;
+    color: rgba(255,255,255,0.38); background: rgba(0,0,0,0.28); letter-spacing: 1px;
+  }
+  #stageToggle:not(.on) .opt.off { background: rgba(90,98,120,0.95); color: #e8e8f0; }
+  #stageToggle.on { border-color: #9fd8ff; }
+  #stageToggle.on .opt.on { background: #ffe060; color: #1a1400; }
+  #stageSelBtn {
+    position: absolute; box-sizing: border-box; display: none;
+    align-items: center; justify-content: center;
+    height: 34px; padding: 0 32px 0 12px; border-radius: 8px;
+    border: 1.5px solid rgba(159,216,255,0.55);
+    background: rgba(8,12,28,0.88);
+    color: #e8f4ff; letter-spacing: 0.3px; text-align: center; cursor: pointer;
+    pointer-events: auto; appearance: none; -webkit-appearance: none;
+    box-shadow: 0 0 14px rgba(80,140,255,0.25), inset 0 0 0 1px rgba(255,255,255,0.06);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.75);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font: bold 13px "Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;
+  }
+  #stageSel.enabled #stageSelBtn { display: flex; }
+  #stageSelBtn:hover, #stageSel.open #stageSelBtn {
+    border-color: #9fd8ff; background: rgba(16,24,52,0.96);
+    box-shadow: 0 0 16px rgba(80,140,255,0.45);
+  }
+  #stageSelBtn .chev {
+    position: absolute; right: 10px; top: 50%;
+    transform: translateY(-50%); color: #ffe060; font-size: 11px; line-height: 1;
+    pointer-events: none;
+  }
+  #stageSel.open #stageSelBtn .chev { transform: translateY(-50%) rotate(180deg); }
+  #stageSelMenu {
+    position: absolute; box-sizing: border-box; display: none;
+    border-radius: 8px; overflow: hidden; pointer-events: auto;
+    border: 1.5px solid rgba(159,216,255,0.7);
+    background: rgba(6,10,24,0.97);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.55), 0 0 18px rgba(80,140,255,0.3);
+    overscroll-behavior: contain; touch-action: pan-y; max-height: 270px; overflow-y: auto;
+  }
+  #stageSel.enabled.open #stageSelMenu { display: block; }
+  #stageSelMenu button {
+    display: flex; align-items: center; width: 100%; height: 26px;
+    margin: 0; padding: 0 12px; border: 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+    background: transparent; color: #d0d8e8; text-align: left; cursor: pointer;
+    appearance: none; -webkit-appearance: none; pointer-events: auto;
+    font: bold 13px "Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;
+  }
+  #stageSelMenu button:last-child { border-bottom: 0; }
+  #stageSelMenu button:hover { background: rgba(40,60,120,0.4); }
+  #stageSelMenu button.on {
+    background: rgba(40,70,140,0.58); color: #ffe060;
+    box-shadow: inset 3px 0 0 #ffe060;
+  }
+  #stageSelMenu .num {
+    flex: 0 0 86px; width: 86px; color: #9fd8ff;
+    font: bold 12px "Courier New", monospace; letter-spacing: 0.4px;
+  }
+  #stageSelMenu button.on .num { color: #ffe060; }
+  #stageSelMenu .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
 <body>
+<div id="gameWrap">
 <canvas id="game" width="480" height="640"></canvas>
+</div>
 <script>
 /* WebAudio 合成音效（背景音樂見 music.js） */
 (function () {
@@ -8330,6 +8417,11 @@ const LAST_STAGE = 10;
 const START_STAGE = clamp(parseInt(PARAMS.get('stage'), 10) || 1, 1, LAST_STAGE);
 function bossTrack(n) { return (STAGES[n] && STAGES[n].boss) || 'boss'; }
 const AUTO = AUTOSTART || PARAMS.has('stage');
+let stageSelOn = false, pickedStage = 1;
+function currentStartStage() {
+  if (PARAMS.has('stage')) return START_STAGE;
+  return stageSelOn ? pickedStage : 1;
+}
 
 function setState(s) {
   state = s; stateT = 0;
@@ -8376,7 +8468,7 @@ function newGame(stage, startT) {
   if (PARAMS.get('mlevel')) { if (!player.missile) player.missile = 'H'; player.mlevel = clamp(+PARAMS.get('mlevel') | 0, 1, player.missile === 'H' ? 5 : 4); }
   resetHud(true);
 }
-function startGame() { setDifficulty(difficulty); newGame(START_STAGE, DEBUG_T); setState('play'); MUSIC.play(G.bossMode ? bossTrack(G.stage) : STAGES[G.stage].music); SFX.play('start'); }
+function startGame() { setDifficulty(difficulty); newGame(currentStartStage(), DEBUG_T); setState('play'); MUSIC.play(G.bossMode ? bossTrack(G.stage) : STAGES[G.stage].music); SFX.play('start'); }
 function nextStage() {
   const p = player;
   loadStage(G.stage + 1, 0);
@@ -8710,7 +8802,7 @@ function drawTitle(dt) {
   ctx.restore();
   txt('R A I D E N  S T Y L E', W / 2, 205, 20, '#9fd8ff');
   txt('- 10 STAGES -', W / 2, 232, 16, '#ffffff');
-  ctx.save(); ctx.translate(W / 2, 298 + Math.sin(titleTime * 2) * 6); ctx.scale(1.6, 1.6); drawPlayerShape(Math.sin(titleTime) * 0.3, true); ctx.restore();
+  ctx.save(); ctx.translate(W / 2, (stageSelOn ? 332 : 298) + Math.sin(titleTime * 2) * 6); ctx.scale(1.6, 1.6); drawPlayerShape(Math.sin(titleTime) * 0.3, true); ctx.restore();
   const btns = titleDiffBtns();
   for (const b of btns) {
     const on = b.id === difficulty, D = DIFF_TABLE[b.id];
@@ -8732,38 +8824,219 @@ function drawTitle(dt) {
     txtCJK(D.name, x + w / 2, y + 18, 16, on ? D.col : '#c8c8d0');
     txt(D.en, x + w / 2, y + 33, 10, on ? '#fff' : 'rgba(255,255,255,0.45)');
   }
-  if (Math.floor(titleTime * 2) % 2 === 0) txtCJK('點擊畫面 或 按 ENTER 開始', W / 2, 410, 17, '#ffe060');
+  const startY = stageSelOn ? 428 : 410, helpY = stageSelOn ? 452 : 438, hiY = stageSelOn ? 606 : 590, footY = stageSelOn ? 628 : 618;
+  if (Math.floor(titleTime * 2) % 2 === 0) txtCJK('點擊畫面 或 按 ENTER 開始', W / 2, startY, 17, '#ffe060');
   const L = [['←↑↓→ / WASD', '移動（Shift 慢速）'], ['Z / SPACE', '射擊（按住連射）'], ['X', '炸彈'], ['P', '暫停'], ['M', '聲音開關'], ['手機', '拖曳移動・自動射擊'], ['', '雙指點擊 或 B 鈕 = 炸彈']];
   for (let i = 0; i < L.length; i++) {
-    txtCJK(L[i][0], W / 2 - 10, 438 + i * 20, 13, '#ffd890', 'right');
-    txtCJK(L[i][1], W / 2 + 10, 438 + i * 20, 13, '#ffffff', 'left');
+    txtCJK(L[i][0], W / 2 - 10, helpY + i * 20, 13, '#ffd890', 'right');
+    txtCJK(L[i][1], W / 2 + 10, helpY + i * 20, 13, '#ffffff', 'left');
   }
-  txt('HI-SCORE ' + currentHi(), W / 2, 590, 16, '#ffd040');
-  txt('procedural canvas game · 10 stages', W / 2, 618, 10, 'rgba(255,255,255,0.5)');
+  txt('HI-SCORE ' + currentHi(), W / 2, hiY, 16, '#ffd040');
+  txt('procedural canvas game · 10 stages', W / 2, footY, 10, 'rgba(255,255,255,0.5)');
   ctx.restore();
   if (stateT > 0.3) {
-    if (hit('ArrowLeft')) { cycleDifficulty(-1); SFX.play('item'); }
-    else if (hit('ArrowRight')) { cycleDifficulty(1); SFX.play('item'); }
-    else if (hit('ArrowUp')) { cycleDifficulty(-1); SFX.play('item'); }
-    else if (hit('ArrowDown')) { cycleDifficulty(1); SFX.play('item'); }
-    if (touch.tap) {
-      const id = diffBtnAt(touch.lx, touch.ly);
-      touch.tap = false;
-      if (id) { setDifficulty(id); SFX.play('item'); }
-      else startGame();
-    } else if (anyConfirm()) startGame();
+    if (stageSelAteTap) { stageSelAteTap = false; touch.tap = false; }
+    if (stageSelOpen) {
+      if (hit('Escape') || hit('Enter') || hit('NumpadEnter') || hit('Space') || hit('KeyZ')) closeStageSel();
+      else if (hit('ArrowUp')) { setPickedStage(pickedStage <= 1 ? LAST_STAGE : pickedStage - 1); SFX.play('item'); }
+      else if (hit('ArrowDown')) { setPickedStage(pickedStage >= LAST_STAGE ? 1 : pickedStage + 1); SFX.play('item'); }
+      if (touch.tap) { touch.tap = false; closeStageSel(true); }
+    } else {
+      if (hit('ArrowLeft')) { cycleDifficulty(-1); SFX.play('item'); }
+      else if (hit('ArrowRight')) { cycleDifficulty(1); SFX.play('item'); }
+      else if (hit('ArrowUp')) { cycleDifficulty(-1); SFX.play('item'); }
+      else if (hit('ArrowDown')) { cycleDifficulty(1); SFX.play('item'); }
+      if (touch.tap) {
+        const id = diffBtnAt(touch.lx, touch.ly);
+        touch.tap = false;
+        if (id) { setDifficulty(id); SFX.play('item'); }
+        else startGame();
+      } else if (anyConfirm()) startGame();
+    }
   }
 }
 function titleOY() { return (H - 640) / 2; }
 function titleDiffBtns() {
   const bw = 120, bh = 40, gap = 12, total = bw * 3 + gap * 2;
-  const x0 = (W - total) / 2, y = titleOY() + 348;
+  const x0 = (W - total) / 2, y = titleOY() + (stageSelOn ? 368 : 348);
   return DIFF_IDS.map((id, i) => ({ id, x: x0 + i * (bw + gap), y, w: bw, h: bh }));
 }
 function diffBtnAt(x, y) {
   for (const b of titleDiffBtns()) if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b.id;
   return null;
 }
+
+/* ---------- 標題畫面：關卡選擇開關＋下拉選單 ---------- */
+const STAGE_TOGGLE_W = 260, STAGE_TOGGLE_H = 28, STAGE_TOGGLE_Y = 244;
+const STAGE_SEL_W = 400, STAGE_SEL_H = 34, STAGE_SEL_Y = 282;
+let stageSelOpen = false, stageSelAteTap = false;
+let stageSelRoot, stageToggle, stageSelBtn, stageSelMenu, stageSelLabel;
+
+function setPickedStage(n) {
+  pickedStage = clamp(n | 0, 1, LAST_STAGE);
+  updateStageSelUI();
+}
+function setStageSelOn(on) {
+  stageSelOn = !!on;
+  if (!stageSelOn) { closeStageSel(); pickedStage = 1; }
+  updateStageSelUI();
+  layoutStageSel();
+}
+function updateStageSelUI() {
+  if (!stageSelRoot) return;
+  stageSelRoot.classList.toggle('enabled', stageSelOn);
+  stageToggle.classList.toggle('on', stageSelOn);
+  stageToggle.setAttribute('aria-checked', stageSelOn ? 'true' : 'false');
+  const sub = (STAGES[pickedStage] && STAGES[pickedStage].sub) || '';
+  stageSelLabel.textContent = '關卡：STAGE ' + pickedStage + ' · ' + sub;
+  if (stageSelMenu) {
+    for (const b of stageSelMenu.children) {
+      const isOn = (+b.dataset.stage === pickedStage);
+      b.classList.toggle('on', isOn);
+      if (isOn) b.setAttribute('aria-selected', 'true');
+      else b.removeAttribute('aria-selected');
+    }
+  }
+}
+function openStageSel() {
+  if (state !== 'title' || !stageSelOn || !stageSelRoot) return;
+  stageSelOpen = true;
+  stageSelRoot.classList.add('open');
+  stageSelBtn.setAttribute('aria-expanded', 'true');
+  layoutStageSel();
+}
+function closeStageSel(fromPointer) {
+  if (stageSelOpen && fromPointer) stageSelAteTap = true;
+  stageSelOpen = false;
+  if (stageSelRoot) {
+    stageSelRoot.classList.remove('open');
+    if (stageSelBtn) stageSelBtn.setAttribute('aria-expanded', 'false');
+  }
+}
+function toggleStageSelOn(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (window.SFX) SFX.init();
+  setStageSelOn(!stageSelOn);
+  stageSelAteTap = true;
+  SFX.play('item');
+}
+function toggleStageSelMenu(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (!stageSelOn) return;
+  if (window.SFX) SFX.init();
+  if (stageSelOpen) closeStageSel(true);
+  else { openStageSel(); SFX.play('item'); }
+}
+function pickStage(n, e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (window.SFX) SFX.init();
+  setPickedStage(n);
+  SFX.play('item');
+  closeStageSel(true);
+}
+function layoutStageSel() {
+  if (!stageSelRoot) return;
+  const r = canvas.getBoundingClientRect(), s = r.width / W;
+  stageSelRoot.style.width = W + 'px';
+  stageSelRoot.style.height = H + 'px';
+  stageSelRoot.style.transform = 'scale(' + s + ')';
+  stageSelRoot.style.transformOrigin = 'top left';
+  const oy = titleOY();
+  stageToggle.style.left = ((W - STAGE_TOGGLE_W) / 2) + 'px';
+  stageToggle.style.top = (oy + STAGE_TOGGLE_Y) + 'px';
+  stageToggle.style.width = STAGE_TOGGLE_W + 'px';
+  const x = (W - STAGE_SEL_W) / 2, y = oy + STAGE_SEL_Y;
+  stageSelBtn.style.left = x + 'px';
+  stageSelBtn.style.top = y + 'px';
+  stageSelBtn.style.width = STAGE_SEL_W + 'px';
+  stageSelMenu.style.left = x + 'px';
+  stageSelMenu.style.top = (y + STAGE_SEL_H + 4) + 'px';
+  stageSelMenu.style.width = STAGE_SEL_W + 'px';
+}
+function initStageSel() {
+  const wrap = document.getElementById('gameWrap') || canvas.parentNode;
+  stageSelRoot = document.createElement('div');
+  stageSelRoot.id = 'stageSel';
+
+  stageToggle = document.createElement('div');
+  stageToggle.id = 'stageToggle';
+  stageToggle.setAttribute('role', 'switch');
+  stageToggle.setAttribute('aria-checked', 'false');
+  stageToggle.setAttribute('aria-label', '關卡選擇');
+  const lab = document.createElement('span');
+  lab.className = 'lab';
+  lab.textContent = '關卡選擇';
+  const pill = document.createElement('span');
+  pill.className = 'pill';
+  const optOff = document.createElement('span');
+  optOff.className = 'opt off';
+  optOff.textContent = '關';
+  const optOn = document.createElement('span');
+  optOn.className = 'opt on';
+  optOn.textContent = '開';
+  pill.appendChild(optOff);
+  pill.appendChild(optOn);
+  stageToggle.appendChild(lab);
+  stageToggle.appendChild(pill);
+
+  stageSelBtn = document.createElement('button');
+  stageSelBtn.id = 'stageSelBtn';
+  stageSelBtn.type = 'button';
+  stageSelBtn.tabIndex = -1;
+  stageSelBtn.setAttribute('aria-haspopup', 'listbox');
+  stageSelBtn.setAttribute('aria-expanded', 'false');
+  stageSelBtn.setAttribute('aria-label', '選擇關卡');
+  stageSelLabel = document.createElement('span');
+  stageSelLabel.id = 'stageSelLabel';
+  const chev = document.createElement('span');
+  chev.className = 'chev';
+  chev.textContent = '▼';
+  stageSelBtn.appendChild(stageSelLabel);
+  stageSelBtn.appendChild(chev);
+
+  stageSelMenu = document.createElement('div');
+  stageSelMenu.id = 'stageSelMenu';
+  stageSelMenu.setAttribute('role', 'listbox');
+  for (let n = 1; n <= LAST_STAGE; n++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.tabIndex = -1;
+    b.dataset.stage = String(n);
+    b.setAttribute('role', 'option');
+    const num = document.createElement('span');
+    num.className = 'num';
+    num.textContent = 'STAGE ' + n;
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = (STAGES[n] && STAGES[n].sub) || '';
+    b.appendChild(num);
+    b.appendChild(name);
+    b.addEventListener('pointerdown', (e) => pickStage(n, e));
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+    stageSelMenu.appendChild(b);
+  }
+
+  stageSelRoot.appendChild(stageToggle);
+  stageSelRoot.appendChild(stageSelBtn);
+  stageSelRoot.appendChild(stageSelMenu);
+  wrap.appendChild(stageSelRoot);
+
+  const eat = (e) => { e.preventDefault(); e.stopPropagation(); };
+  stageToggle.addEventListener('pointerdown', toggleStageSelOn);
+  stageToggle.addEventListener('click', eat);
+  stageSelBtn.addEventListener('pointerdown', toggleStageSelMenu);
+  stageSelBtn.addEventListener('click', eat);
+  stageSelMenu.addEventListener('pointerdown', eat);
+  stageSelMenu.addEventListener('click', eat);
+  document.addEventListener('pointerdown', (e) => {
+    if (!stageSelOpen || !stageSelRoot) return;
+    if (stageSelRoot.contains(e.target)) return;
+    closeStageSel(true);
+  }, true);
+  updateStageSelUI();
+  layoutStageSel();
+}
+initStageSel();
 
 function drawPause() {
   ctx.fillStyle = 'rgba(0,0,20,0.55)'; ctx.fillRect(0, 0, W, H);
@@ -8870,10 +9143,17 @@ function layoutButtons() {
   else { by = bottom + r.height * (60 / H); bx = right + 10; }
   btnBomb.style.bottom = by + 'px'; btnBomb.style.right = bx + 'px';
 }
-window.addEventListener('resize', () => setTimeout(layoutButtons, 50));
-if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(layoutButtons, 50));
+const relayoutUI = () => { layoutButtons(); layoutStageSel(); };
+window.addEventListener('resize', () => setTimeout(relayoutUI, 50));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(relayoutUI, 50));
 function updateButtons() {
   layoutButtons();
+  layoutStageSel();
+  if (stageSelRoot) {
+    const onTitle = state === 'title';
+    stageSelRoot.style.display = onTitle ? 'block' : 'none';
+    if (!onTitle) closeStageSel();
+  }
   btnPause.style.display = (state === 'play' || state === 'pause') ? 'block' : 'none';
   btnPause.textContent = state === 'pause' ? '▶' : 'Ⅱ';
   btnBomb.style.display = IS_TOUCH && state === 'play' ? 'block' : 'none';
@@ -8922,7 +9202,7 @@ if (AUTO) startGame(); else MUSIC.play('title');
 requestAnimationFrame(frame);
 
 // 測試用掛鉤
-window.__raiden = { get state() { return state; }, get G() { return G; }, get player() { return player; }, get boss() { return boss; }, enemies, eBullets, pBullets, beams, items, particles, explode, addScore, startGame, nextStage, hud, get fps() { return fpsEma; }, get fxCount() { return particles.length; }, get difficulty() { return difficulty; }, get diff() { return DIFF(); }, get W() { return W; }, get H() { return H; }, hiScores, setDifficulty, DIFF_TABLE, thrustParts, get thrustClock() { return thrustClock; }, WPN_MAX, pickItem, spawnItem, laserWidth, laserDmg, laserVolley, VULCAN, PLASMA_DPS, PLASMA_N };
+window.__raiden = { get state() { return state; }, get G() { return G; }, get player() { return player; }, get boss() { return boss; }, enemies, eBullets, pBullets, beams, items, particles, explode, addScore, startGame, nextStage, hud, get fps() { return fpsEma; }, get fxCount() { return particles.length; }, get difficulty() { return difficulty; }, get diff() { return DIFF(); }, get W() { return W; }, get H() { return H; }, hiScores, setDifficulty, DIFF_TABLE, thrustParts, get thrustClock() { return thrustClock; }, WPN_MAX, pickItem, spawnItem, laserWidth, laserDmg, laserVolley, VULCAN, PLASMA_DPS, PLASMA_N, get startStage() { return currentStartStage(); }, get stageSelOn() { return stageSelOn; }, setStageSelOn, get pickedStage() { return pickedStage; }, setPickedStage, get stageSelOpen() { return stageSelOpen; } };
 
 </script>
 </body>
