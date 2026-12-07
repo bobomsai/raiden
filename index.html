@@ -1446,13 +1446,15 @@ function newCloud(y, layer) {
   const st = CLOUD_STYLE[CUR_STAGE];
   const hide = hideClouds();
   const aMul = far ? 1 : 0.55;
-  return {
+  const c = {
     layer: layer, x: rand(-60, W + 60), y: y,
     spd: far ? rand(0.22, 0.42) : rand(1.55, 2.15),
     blobs: hide ? [] : blobs,
     a: rand(st[3], st[4]) * aMul,
     col: st[0] + ',' + st[1] + ',' + st[2]
   };
+  if (CUR_STAGE === 1 && c.blobs.length) bindS1CloudSpr(c, far);
+  return c;
 }
 function initClouds() {
   clouds.length = 0;
@@ -1472,7 +1474,147 @@ function updateClouds(dt, scrollSpeed) {
   }
   updateMotes(dt, scrollSpeed);
 }
+
+/* 第一關像素雲：低解析預渲染一次，近鄰放大；僅關卡 1／封面使用，其他關仍用圓形雲 */
+const S1_CLOUD_PAL = [
+  [255, 255, 255], [246, 250, 255], [230, 240, 250], [212, 226, 240],
+  [190, 208, 226], [166, 188, 210], [140, 166, 192], [116, 144, 174],
+  [94, 122, 152], [76, 104, 134]
+];
+const S1_BAYER8 = [
+  [ 0,32, 8,40, 2,34,10,42], [48,16,56,24,50,18,58,26],
+  [12,44, 4,36,14,46, 6,38], [60,28,52,20,62,30,54,22],
+  [ 3,35,11,43, 1,33, 9,41], [51,19,59,27,49,17,57,25],
+  [15,47, 7,39,13,45, 5,37], [63,31,55,23,61,29,53,21]
+];
+/* lobes: [cx, cy, rx, ry, weight] — 積雲造型（寬扁、頂上多個鼓包） */
+const S1_CLOUD_DEFS = [
+  { w: 72, h: 32, lobes: [[36,20,30,10,1.15],[16,16,14,11,1.0],[36,12,16,12,1.2],[54,15,14,11,1.0],[8,20,8,7,0.85],[64,20,8,7,0.85],[26,10,10,8,0.95],[46,11,9,7,0.8]] },
+  { w: 64, h: 36, lobes: [[32,24,26,10,1.15],[32,16,16,14,1.25],[16,20,13,11,1.0],[50,18,12,12,1.05],[28,8,10,8,0.95],[8,26,8,6,0.8],[44,12,9,8,0.85],[20,12,8,7,0.75]] },
+  { w: 52, h: 24, lobes: [[26,15,22,8,1.15],[14,12,11,9,1.0],[28,9,12,10,1.2],[40,12,11,8,1.0],[6,16,6,5,0.75],[34,8,8,6,0.8]] },
+  { w: 56, h: 22, lobes: [[28,14,24,7,1.15],[12,11,10,8,1.0],[22,8,9,8,1.05],[36,9,10,8,1.05],[46,12,9,7,0.95],[6,15,6,5,0.7]] },
+  { w: 36, h: 18, lobes: [[18,11,15,6,1.15],[10,9,8,7,1.0],[20,6,9,7,1.15],[28,9,7,6,0.95],[6,12,5,4,0.7]] },
+  { w: 28, h: 16, lobes: [[14,10,12,5,1.15],[8,8,7,6,1.0],[18,7,8,6,1.1],[22,11,5,4,0.75]] },
+  { w: 68, h: 20, lobes: [[34,12,30,7,1.2],[14,9,10,7,1.0],[28,7,11,7,1.1],[44,8,10,7,1.0],[56,10,9,6,0.95],[6,13,6,5,0.7],[62,13,5,4,0.65]] },
+  { w: 50, h: 22, lobes: [[22,14,18,7,1.15],[12,11,10,8,1.0],[24,8,11,9,1.2],[38,12,12,6,0.95],[46,14,7,4,0.7],[8,15,6,5,0.7],[18,7,7,6,0.8]] }
+];
+const S1_CLOUD_FAR_IDS = [0, 1, 6, 2];
+const S1_CLOUD_NEAR_IDS = [2, 3, 4, 5, 7, 3];
+let S1_CLOUD_SPR = null;
+
+function s1CloudField(x, y, lobes) {
+  let s = 0;
+  for (let i = 0; i < lobes.length; i++) {
+    const L = lobes[i];
+    const dx = (x + 0.5 - L[0]) / L[2], dy = (y + 0.5 - L[1]) / L[3];
+    const r2 = dx * dx + dy * dy;
+    if (r2 < 2) {
+      const u = 1 - r2;
+      if (u > 0) s += L[4] * u * u;
+    }
+  }
+  return s;
+}
+function rasterS1Cloud(def) {
+  const w = def.w, h = def.h, lobes = def.lobes;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'), img = g.createImageData(w, h), d = img.data;
+  const field = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) field[y * w + x] = s1CloudField(x, y, lobes);
+  const SOLID = 0.52, WISP = 0.26, palN = S1_CLOUD_PAL.length;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x, v = field[i];
+      if (v < WISP) continue;
+      const gx = (x + 1 < w ? field[i + 1] : v) - (x > 0 ? field[i - 1] : v);
+      const gy = (y + 1 < h ? field[i + w] : v) - (y > 0 ? field[i - w] : v);
+      let nx = -gx, ny = -gy;
+      const nl = Math.hypot(nx, ny) || 1;
+      nx /= nl; ny /= nl;
+      const relY = y / (h - 1), relX = x / (w - 1);
+      let shade = 0.36 + 0.44 * (nx * -0.52 + ny * -0.78) + 0.34 * (1 - relY) - 0.08 * relX;
+      if (shade < 0) shade = 0; else if (shade > 1) shade = 1;
+      const f = shade * (palN - 1.001);
+      let idx = f | 0;
+      const bayer = S1_BAYER8[y & 7][x & 7] / 64;
+      if (f - idx > bayer) idx++;
+      if (idx >= palN) idx = palN - 1;
+      let a;
+      if (v >= SOLID) {
+        a = 255;
+        const empty = (xx, yy) => xx < 0 || yy < 0 || xx >= w || yy >= h || field[yy * w + xx] < SOLID;
+        if (relY < 0.72 && (empty(x - 1, y) || empty(x, y - 1) || empty(x - 1, y - 1))) idx = idx > 1 ? idx - 2 : 0;
+        else if (relY > 0.48 && (empty(x + 1, y + 1) || empty(x, y + 1) || empty(x + 1, y))) idx = Math.min(palN - 1, idx + 1);
+      } else {
+        const edge = (v - WISP) / (SOLID - WISP);
+        if (edge < bayer * 0.92) continue;
+        a = Math.round(70 + edge * 160);
+        idx = Math.min(palN - 1, Math.max(2, idx + 1));
+      }
+      const col = S1_CLOUD_PAL[idx], o = i * 4;
+      d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = a;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return cv;
+}
+function makeS1CloudShadow(src) {
+  const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
+  const g = cv.getContext('2d');
+  g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = 'rgba(12, 22, 38, 1)';
+  g.fillRect(0, 0, cv.width, cv.height);
+  return cv;
+}
+function ensureS1CloudSpr() {
+  if (S1_CLOUD_SPR) return S1_CLOUD_SPR;
+  S1_CLOUD_SPR = S1_CLOUD_DEFS.map(def => {
+    const img = rasterS1Cloud(def);
+    return { img: img, sh: makeS1CloudShadow(img), w: def.w, h: def.h };
+  });
+  return S1_CLOUD_SPR;
+}
+function bindS1CloudSpr(c, far) {
+  ensureS1CloudSpr();
+  let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+  for (const b of c.blobs) {
+    if (b.x - b.r < minx) minx = b.x - b.r;
+    if (b.x + b.r > maxx) maxx = b.x + b.r;
+    if (b.y - b.r < miny) miny = b.y - b.r;
+    if (b.y + b.r > maxy) maxy = b.y + b.r;
+  }
+  c.cx = (minx + maxx) * 0.5;
+  c.cy = (miny + maxy) * 0.5;
+  c.cw = Math.max(8, maxx - minx);
+  c.ch = Math.max(6, maxy - miny);
+  const pool = far ? S1_CLOUD_FAR_IDS : S1_CLOUD_NEAR_IDS;
+  c.sid = pool[(Math.random() * pool.length) | 0];
+}
+function drawS1CloudLayer(layer) {
+  ensureS1CloudSpr();
+  const shadow = layer === 'far' ? 0.22 : 0.3;
+  const ox = layer === 'far' ? 18 : 22, oy = layer === 'far' ? 28 : 36;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  for (const c of clouds) {
+    if (c.layer !== layer || !c.blobs.length) continue;
+    const spr = S1_CLOUD_SPR[c.sid];
+    if (!spr) continue;
+    const sc = Math.max(c.cw / spr.w, c.ch / spr.h);
+    const dw = spr.w * sc, dh = spr.h * sc;
+    const dx = Math.round(c.x + (c.cx || 0) - dw / 2);
+    const dy = Math.round(c.y + (c.cy || 0) - dh / 2);
+    ctx.globalAlpha = c.a * shadow;
+    ctx.drawImage(spr.sh, dx + ox, dy + oy, dw, Math.round(dh * 0.9));
+    ctx.globalAlpha = Math.min(1, c.a * 1.28);
+    ctx.drawImage(spr.img, dx, dy, dw, dh);
+  }
+  ctx.restore();
+}
+
 function drawCloudLayer(layer) {
+  if (CUR_STAGE === 1) { drawS1CloudLayer(layer); return; }
   for (const c of clouds) {
     if (c.layer !== layer || !c.blobs.length) continue;
     const shadow = layer === 'far' ? 0.22 : 0.3;
@@ -1890,8 +2032,28 @@ function laserVolley(L) {
   return out;
 }
 
+function ceasePlayerFire() {
+  const p = player;
+  pBullets.length = 0;
+  plasmaBeams.length = 0;
+  if (p) {
+    p.plasmaT = 0;
+    p.fireT = 1;
+    p.mfireT = 1;
+    if (p.plasma) { for (const s of p.plasma) s.tgt = null; p.plasma.length = 0; }
+    p.ceaseFire = true;
+  }
+  if (typeof SFX !== 'undefined' && SFX.plasma) SFX.plasma(false);
+}
+function resumePlayerFire() {
+  if (player) player.ceaseFire = false;
+}
+function playerWeaponsActive() {
+  return typeof state === 'undefined' || (state !== 'clear' && state !== 'ending' && state !== 'title' && state !== 'gameover');
+}
 function playerFire(dt) {
   const p = player;
+  if (!p || p.ceaseFire || !playerWeaponsActive()) return;
   p.fireT -= dt; p.mfireT -= dt;
   if (p.weapon === 'purple') plasmaFire(dt);
   else if (p.fireT <= 0) {
@@ -2021,7 +2183,8 @@ function strokePts(pts) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for
 const LASER_ALPHA = 0.65, PLASMA_ALPHA = 0.65; // 藍雷射／紫電漿整體透明度（約 65%），讓敵彈在光束中依然清楚
 function drawPlasma() {
   const p = player;
-  if (!p || !p.alive || !(p.plasmaT > 0) || p.weapon !== 'purple') return;
+  if (!p || !p.alive || p.ceaseFire || !playerWeaponsActive()) return;
+  if (!(p.plasmaT > 0) || p.weapon !== 'purple') return;
   const t = performance.now() / 1000;
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.globalAlpha = PLASMA_ALPHA; // 主光束、分岔電弧、命中／發射口光暈全部半透明
@@ -2806,6 +2969,7 @@ function updatePBullets(dt) {
   }
 }
 function drawPBullets() {
+  if (!playerWeaponsActive()) return;
   drawPlasma();
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const b of pBullets) {
@@ -8474,6 +8638,7 @@ function nextStage() {
   loadStage(G.stage + 1, 0);
   p.alive = true; p.x = W / 2; p.y = H + 30; p.inv = 3; p.entering = 0.7;
   p.bombs = Math.min(7, p.bombs + 1);
+  resumePlayerFire();
   pBullets.length = 0;
   setState('play');
   MUSIC.play(STAGES[G.stage].music);
@@ -8526,6 +8691,7 @@ function startClear() {
   if (G.stage === LAST_STAGE) lines.push(['全破獎勵 ALL CLEAR', G.continues ? 'CONTINUE ×' + G.continues : 'NO CONTINUE', G.continues ? 100000 : 300000]);
   G.tally = { lines, shown: 0, t: 0, total: 0, done: false };
   G.running = false;
+  ceasePlayerFire();
   pBullets.length = 0; eBullets.length = 0; beams.length = 0;
   setState('clear');
 }
@@ -9202,7 +9368,7 @@ if (AUTO) startGame(); else MUSIC.play('title');
 requestAnimationFrame(frame);
 
 // 測試用掛鉤
-window.__raiden = { get state() { return state; }, get G() { return G; }, get player() { return player; }, get boss() { return boss; }, enemies, eBullets, pBullets, beams, items, particles, explode, addScore, startGame, nextStage, hud, get fps() { return fpsEma; }, get fxCount() { return particles.length; }, get difficulty() { return difficulty; }, get diff() { return DIFF(); }, get W() { return W; }, get H() { return H; }, hiScores, setDifficulty, DIFF_TABLE, thrustParts, get thrustClock() { return thrustClock; }, WPN_MAX, pickItem, spawnItem, laserWidth, laserDmg, laserVolley, VULCAN, PLASMA_DPS, PLASMA_N, get startStage() { return currentStartStage(); }, get stageSelOn() { return stageSelOn; }, setStageSelOn, get pickedStage() { return pickedStage; }, setPickedStage, get stageSelOpen() { return stageSelOpen; } };
+window.__raiden = { get state() { return state; }, startClear, nextStage, ceasePlayerFire, resumePlayerFire, get plasmaBeams() { return plasmaBeams; }, get G() { return G; }, get player() { return player; }, get boss() { return boss; }, enemies, eBullets, pBullets, beams, items, particles, explode, addScore, startGame, nextStage, hud, get fps() { return fpsEma; }, get fxCount() { return particles.length; }, get difficulty() { return difficulty; }, get diff() { return DIFF(); }, get W() { return W; }, get H() { return H; }, hiScores, setDifficulty, DIFF_TABLE, thrustParts, get thrustClock() { return thrustClock; }, WPN_MAX, pickItem, spawnItem, laserWidth, laserDmg, laserVolley, VULCAN, PLASMA_DPS, PLASMA_N, get startStage() { return currentStartStage(); }, get stageSelOn() { return stageSelOn; }, setStageSelOn, get pickedStage() { return pickedStage; }, setPickedStage, get stageSelOpen() { return stageSelOpen; } };
 
 </script>
 </body>
