@@ -1475,11 +1475,13 @@ function updateClouds(dt, scrollSpeed) {
   updateMotes(dt, scrollSpeed);
 }
 
-/* 第一關像素雲：低解析預渲染一次，近鄰放大；僅關卡 1／封面使用，其他關仍用圓形雲 */
+/* 第一關像素雲：高解析預渲染一次（細像素＋柔邊透明＋多階漸層），近鄰／輕柔縮放；僅關卡 1／封面 */
 const S1_CLOUD_PAL = [
-  [255, 255, 255], [246, 250, 255], [230, 240, 250], [212, 226, 240],
-  [190, 208, 226], [166, 188, 210], [140, 166, 192], [116, 144, 174],
-  [94, 122, 152], [76, 104, 134]
+  [255, 252, 247], [255, 250, 245], [252, 248, 250], [246, 246, 252],
+  [238, 242, 250], [228, 236, 248], [216, 228, 244], [204, 220, 238],
+  [190, 210, 232], [176, 200, 224], [162, 190, 216], [148, 178, 206],
+  [134, 166, 196], [122, 154, 186], [110, 144, 176], [98, 132, 164],
+  [88, 122, 154], [78, 112, 144], [70, 102, 134], [62, 92, 124]
 ];
 const S1_BAYER8 = [
   [ 0,32, 8,40, 2,34,10,42], [48,16,56,24,50,18,58,26],
@@ -1487,41 +1489,173 @@ const S1_BAYER8 = [
   [ 3,35,11,43, 1,33, 9,41], [51,19,59,27,49,17,57,25],
   [15,47, 7,39,13,45, 5,37], [63,31,55,23,61,29,53,21]
 ];
-/* lobes: [cx, cy, rx, ry, weight] — 積雲造型（寬扁、頂上多個鼓包） */
-const S1_CLOUD_DEFS = [
-  { w: 72, h: 32, lobes: [[36,20,30,10,1.15],[16,16,14,11,1.0],[36,12,16,12,1.2],[54,15,14,11,1.0],[8,20,8,7,0.85],[64,20,8,7,0.85],[26,10,10,8,0.95],[46,11,9,7,0.8]] },
-  { w: 64, h: 36, lobes: [[32,24,26,10,1.15],[32,16,16,14,1.25],[16,20,13,11,1.0],[50,18,12,12,1.05],[28,8,10,8,0.95],[8,26,8,6,0.8],[44,12,9,8,0.85],[20,12,8,7,0.75]] },
-  { w: 52, h: 24, lobes: [[26,15,22,8,1.15],[14,12,11,9,1.0],[28,9,12,10,1.2],[40,12,11,8,1.0],[6,16,6,5,0.75],[34,8,8,6,0.8]] },
-  { w: 56, h: 22, lobes: [[28,14,24,7,1.15],[12,11,10,8,1.0],[22,8,9,8,1.05],[36,9,10,8,1.05],[46,12,9,7,0.95],[6,15,6,5,0.7]] },
-  { w: 36, h: 18, lobes: [[18,11,15,6,1.15],[10,9,8,7,1.0],[20,6,9,7,1.15],[28,9,7,6,0.95],[6,12,5,4,0.7]] },
-  { w: 28, h: 16, lobes: [[14,10,12,5,1.15],[8,8,7,6,1.0],[18,7,8,6,1.1],[22,11,5,4,0.75]] },
-  { w: 68, h: 20, lobes: [[34,12,30,7,1.2],[14,9,10,7,1.0],[28,7,11,7,1.1],[44,8,10,7,1.0],[56,10,9,6,0.95],[6,13,6,5,0.7],[62,13,5,4,0.65]] },
-  { w: 50, h: 22, lobes: [[22,14,18,7,1.15],[12,11,10,8,1.0],[24,8,11,9,1.2],[38,12,12,6,0.95],[46,14,7,4,0.7],[8,15,6,5,0.7],[18,7,7,6,0.8]] }
+/* kind + size in pixels; lobes are generated as many small puffs */
+const S1_CLOUD_SPECS = [
+  { w: 180, h: 80, kind: 'dense' },
+  { w: 168, h: 92, kind: 'tall' },
+  { w: 144, h: 64, kind: 'classic' },
+  { w: 156, h: 58, kind: 'spread' },
+  { w: 100, h: 50, kind: 'compact' },
+  { w: 80, h: 46, kind: 'puff' },
+  { w: 192, h: 54, kind: 'flat' },
+  { w: 140, h: 62, kind: 'swept' },
+  { w: 176, h: 46, kind: 'wispy' },
+  { w: 180, h: 76, kind: 'scattered' },
+  { w: 150, h: 80, kind: 'heap' },
+  { w: 166, h: 66, kind: 'layered' },
+  { w: 152, h: 56, kind: 'broken' },
+  { w: 92, h: 42, kind: 'thin' }
 ];
-const S1_CLOUD_FAR_IDS = [0, 1, 6, 2];
-const S1_CLOUD_NEAR_IDS = [2, 3, 4, 5, 7, 3];
+const S1_CLOUD_FAR_IDS = [0, 1, 6, 9, 11, 2, 10];
+const S1_CLOUD_NEAR_IDS = [2, 3, 4, 5, 7, 8, 12, 13, 3, 4];
 let S1_CLOUD_SPR = null;
 
+function s1CloudAdd(lobes, x, y, rx, ry, wt) {
+  if (rx < 1.2 || ry < 1.2) return;
+  lobes.push([x, y, rx, ry, wt]);
+}
+function s1CloudLobes(w, h, kind) {
+  const L = [];
+  const add = (x, y, rx, ry, wt) => s1CloudAdd(L, x, y, rx, ry, wt);
+  const ridge = (x0, x1, y, amp, n, rxk, ryk, wt) => {
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0.5 : i / (n - 1);
+      const x = x0 + (x1 - x0) * t;
+      const bump = Math.sin(t * Math.PI);
+      const jig = ((i * 37 + n * 13) % 7) - 3;
+      add(x, y - amp * bump + jig * 0.35, (rxk * (0.82 + (i % 3) * 0.12)) * w,
+        (ryk * (0.9 + (i % 2) * 0.14)) * h, wt + (i % 3) * 0.06);
+    }
+  };
+  if (kind === 'dense') {
+    add(w * 0.50, h * 0.70, w * 0.46, h * 0.26, 1.45);
+    ridge(w * 0.18, w * 0.82, h * 0.36, h * 0.12, 7, 0.09, 0.20, 0.92);
+    ridge(w * 0.28, w * 0.72, h * 0.24, h * 0.08, 5, 0.07, 0.16, 0.82);
+    add(w * 0.10, h * 0.62, w * 0.09, h * 0.14, 0.70);
+    add(w * 0.90, h * 0.60, w * 0.09, h * 0.13, 0.68);
+    add(w * 0.50, h * 0.18, w * 0.10, h * 0.14, 0.75);
+  } else if (kind === 'tall') {
+    add(w * 0.50, h * 0.72, w * 0.40, h * 0.24, 1.40);
+    add(w * 0.50, h * 0.46, w * 0.22, h * 0.22, 1.15);
+    ridge(w * 0.22, w * 0.78, h * 0.40, h * 0.10, 5, 0.09, 0.16, 0.90);
+    add(w * 0.36, h * 0.22, w * 0.11, h * 0.16, 0.88);
+    add(w * 0.62, h * 0.26, w * 0.10, h * 0.14, 0.82);
+    add(w * 0.14, h * 0.68, w * 0.09, h * 0.12, 0.68);
+    add(w * 0.86, h * 0.64, w * 0.08, h * 0.12, 0.66);
+  } else if (kind === 'classic') {
+    add(w * 0.50, h * 0.68, w * 0.44, h * 0.28, 1.40);
+    ridge(w * 0.20, w * 0.80, h * 0.36, h * 0.12, 5, 0.10, 0.20, 0.95);
+    add(w * 0.34, h * 0.24, w * 0.11, h * 0.16, 0.88);
+    add(w * 0.60, h * 0.22, w * 0.12, h * 0.16, 0.90);
+    add(w * 0.10, h * 0.62, w * 0.08, h * 0.14, 0.66);
+  } else if (kind === 'spread') {
+    add(w * 0.50, h * 0.70, w * 0.47, h * 0.26, 1.38);
+    ridge(w * 0.16, w * 0.84, h * 0.38, h * 0.10, 6, 0.08, 0.20, 0.90);
+    add(w * 0.10, h * 0.60, w * 0.08, h * 0.12, 0.64);
+    add(w * 0.92, h * 0.58, w * 0.07, h * 0.12, 0.62);
+  } else if (kind === 'compact') {
+    add(w * 0.50, h * 0.66, w * 0.42, h * 0.28, 1.35);
+    ridge(w * 0.24, w * 0.76, h * 0.36, h * 0.10, 4, 0.11, 0.20, 0.95);
+    add(w * 0.38, h * 0.24, w * 0.12, h * 0.16, 0.88);
+    add(w * 0.12, h * 0.58, w * 0.09, h * 0.14, 0.68);
+  } else if (kind === 'puff') {
+    add(w * 0.50, h * 0.62, w * 0.42, h * 0.30, 1.28);
+    add(w * 0.34, h * 0.42, w * 0.20, h * 0.24, 1.00);
+    add(w * 0.66, h * 0.40, w * 0.20, h * 0.24, 1.05);
+    add(w * 0.50, h * 0.28, w * 0.14, h * 0.18, 0.86);
+  } else if (kind === 'flat') {
+    add(w * 0.50, h * 0.68, w * 0.47, h * 0.26, 1.42);
+    ridge(w * 0.14, w * 0.86, h * 0.40, h * 0.08, 7, 0.07, 0.22, 0.88);
+    add(w * 0.08, h * 0.62, w * 0.07, h * 0.14, 0.60);
+    add(w * 0.93, h * 0.60, w * 0.07, h * 0.12, 0.58);
+  } else if (kind === 'swept') {
+    add(w * 0.42, h * 0.68, w * 0.38, h * 0.26, 1.35);
+    ridge(w * 0.16, w * 0.58, h * 0.36, h * 0.10, 4, 0.10, 0.18, 0.92);
+    add(w * 0.70, h * 0.54, w * 0.18, h * 0.16, 0.86);
+    add(w * 0.86, h * 0.60, w * 0.11, h * 0.12, 0.68);
+    add(w * 0.94, h * 0.64, w * 0.07, h * 0.09, 0.48);
+    add(w * 0.30, h * 0.26, w * 0.11, h * 0.16, 0.82);
+  } else if (kind === 'wispy') {
+    add(w * 0.50, h * 0.62, w * 0.44, h * 0.22, 1.05);
+    ridge(w * 0.16, w * 0.84, h * 0.42, h * 0.08, 6, 0.07, 0.18, 0.70);
+    add(w * 0.22, h * 0.34, w * 0.09, h * 0.12, 0.52);
+    add(w * 0.55, h * 0.30, w * 0.11, h * 0.12, 0.55);
+    add(w * 0.78, h * 0.38, w * 0.09, h * 0.10, 0.48);
+    add(w * 0.08, h * 0.56, w * 0.07, h * 0.10, 0.40);
+    add(w * 0.93, h * 0.58, w * 0.07, h * 0.10, 0.38);
+  } else if (kind === 'scattered') {
+    add(w * 0.38, h * 0.66, w * 0.26, h * 0.24, 1.20);
+    add(w * 0.64, h * 0.64, w * 0.24, h * 0.22, 1.15);
+    add(w * 0.50, h * 0.68, w * 0.22, h * 0.18, 0.90);
+    ridge(w * 0.20, w * 0.48, h * 0.38, h * 0.08, 3, 0.08, 0.16, 0.85);
+    ridge(w * 0.56, w * 0.84, h * 0.34, h * 0.08, 3, 0.08, 0.16, 0.82);
+    add(w * 0.12, h * 0.62, w * 0.08, h * 0.12, 0.58);
+    add(w * 0.90, h * 0.54, w * 0.09, h * 0.12, 0.60);
+  } else if (kind === 'heap') {
+    add(w * 0.50, h * 0.72, w * 0.42, h * 0.24, 1.42);
+    add(w * 0.50, h * 0.50, w * 0.26, h * 0.22, 1.18);
+    ridge(w * 0.22, w * 0.78, h * 0.36, h * 0.10, 5, 0.09, 0.16, 0.92);
+    add(w * 0.36, h * 0.22, w * 0.12, h * 0.16, 0.90);
+    add(w * 0.62, h * 0.24, w * 0.11, h * 0.14, 0.86);
+    add(w * 0.16, h * 0.66, w * 0.09, h * 0.14, 0.70);
+    add(w * 0.84, h * 0.64, w * 0.09, h * 0.14, 0.68);
+  } else if (kind === 'layered') {
+    add(w * 0.50, h * 0.72, w * 0.46, h * 0.24, 1.38);
+    ridge(w * 0.18, w * 0.82, h * 0.48, h * 0.08, 6, 0.08, 0.16, 0.90);
+    ridge(w * 0.26, w * 0.74, h * 0.32, h * 0.08, 4, 0.08, 0.16, 0.84);
+    add(w * 0.50, h * 0.20, w * 0.12, h * 0.14, 0.76);
+  } else if (kind === 'broken') {
+    add(w * 0.34, h * 0.64, w * 0.24, h * 0.24, 1.10);
+    add(w * 0.68, h * 0.62, w * 0.22, h * 0.22, 1.05);
+    add(w * 0.50, h * 0.68, w * 0.16, h * 0.16, 0.80);
+    ridge(w * 0.22, w * 0.44, h * 0.40, h * 0.08, 2, 0.09, 0.16, 0.78);
+    ridge(w * 0.60, w * 0.84, h * 0.36, h * 0.08, 2, 0.09, 0.16, 0.76);
+    add(w * 0.12, h * 0.60, w * 0.07, h * 0.11, 0.48);
+    add(w * 0.90, h * 0.52, w * 0.07, h * 0.11, 0.46);
+  } else { // thin
+    add(w * 0.50, h * 0.64, w * 0.42, h * 0.26, 1.10);
+    ridge(w * 0.22, w * 0.78, h * 0.40, h * 0.08, 4, 0.09, 0.18, 0.78);
+    add(w * 0.16, h * 0.54, w * 0.09, h * 0.12, 0.54);
+    add(w * 0.84, h * 0.52, w * 0.09, h * 0.12, 0.52);
+  }
+  return L;
+}
 function s1CloudField(x, y, lobes) {
   let s = 0;
   for (let i = 0; i < lobes.length; i++) {
     const L = lobes[i];
     const dx = (x + 0.5 - L[0]) / L[2], dy = (y + 0.5 - L[1]) / L[3];
     const r2 = dx * dx + dy * dy;
-    if (r2 < 2) {
-      const u = 1 - r2;
+    if (r2 < 2.2) {
+      const u = 1 - r2 * 0.55;
       if (u > 0) s += L[4] * u * u;
     }
   }
   return s;
 }
-function rasterS1Cloud(def) {
-  const w = def.w, h = def.h, lobes = def.lobes;
+function s1ShadeRGB(shade) {
+  const pal = S1_CLOUD_PAL, n = pal.length;
+  const f = shade * (n - 1.001);
+  const i = f | 0, t = f - i;
+  const a = pal[i], b = pal[i + 1 < n ? i + 1 : n - 1];
+  return [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t
+  ];
+}
+function rasterS1Cloud(spec) {
+  const w = spec.w, h = spec.h, lobes = s1CloudLobes(w, h, spec.kind);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d'), img = g.createImageData(w, h), d = img.data;
   const field = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) field[y * w + x] = s1CloudField(x, y, lobes);
-  const SOLID = 0.52, WISP = 0.26, palN = S1_CLOUD_PAL.length;
+  let maxV = 0.001;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const v = s1CloudField(x, y, lobes);
+    field[y * w + x] = v;
+    if (v > maxV) maxV = v;
+  }
+  const SOLID = 0.42 * maxV, WISP = 0.10 * maxV, CORE = 0.72 * maxV;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x, v = field[i];
@@ -1532,27 +1666,28 @@ function rasterS1Cloud(def) {
       const nl = Math.hypot(nx, ny) || 1;
       nx /= nl; ny /= nl;
       const relY = y / (h - 1), relX = x / (w - 1);
-      let shade = 0.36 + 0.44 * (nx * -0.52 + ny * -0.78) + 0.34 * (1 - relY) - 0.08 * relX;
+      let shade = 0.40 + 0.40 * (nx * -0.50 + ny * -0.78) + 0.30 * (1 - relY) - 0.07 * relX;
+      if (v > CORE) shade += 0.06;
       if (shade < 0) shade = 0; else if (shade > 1) shade = 1;
-      const f = shade * (palN - 1.001);
-      let idx = f | 0;
       const bayer = S1_BAYER8[y & 7][x & 7] / 64;
-      if (f - idx > bayer) idx++;
-      if (idx >= palN) idx = palN - 1;
+      shade += (bayer - 0.5) * 0.035;
+      if (shade < 0) shade = 0; else if (shade > 1) shade = 1;
       let a;
       if (v >= SOLID) {
-        a = 255;
-        const empty = (xx, yy) => xx < 0 || yy < 0 || xx >= w || yy >= h || field[yy * w + xx] < SOLID;
-        if (relY < 0.72 && (empty(x - 1, y) || empty(x, y - 1) || empty(x - 1, y - 1))) idx = idx > 1 ? idx - 2 : 0;
-        else if (relY > 0.48 && (empty(x + 1, y + 1) || empty(x, y + 1) || empty(x + 1, y))) idx = Math.min(palN - 1, idx + 1);
+        const deep = (v - SOLID) / (maxV - SOLID + 1e-6);
+        a = Math.round(188 + Math.min(1, deep) * 67);
+        const empty = (xx, yy) => xx < 0 || yy < 0 || xx >= w || yy >= h || field[yy * w + xx] < SOLID * 0.85;
+        if (relY < 0.70 && (empty(x - 1, y) || empty(x, y - 1) || empty(x - 1, y - 1))) shade = Math.min(1, shade + 0.16);
+        else if (relY > 0.50 && (empty(x + 1, y + 1) || empty(x, y + 1) || empty(x + 1, y))) shade = Math.max(0, shade - 0.10);
       } else {
-        const edge = (v - WISP) / (SOLID - WISP);
-        if (edge < bayer * 0.92) continue;
-        a = Math.round(70 + edge * 160);
-        idx = Math.min(palN - 1, Math.max(2, idx + 1));
+        const t = (v - WISP) / (SOLID - WISP);
+        const s = t * t * (3 - 2 * t);
+        a = Math.round(s * 188);
+        if (a < 18) continue;
+        shade = shade * 0.9 + 0.08;
       }
-      const col = S1_CLOUD_PAL[idx], o = i * 4;
-      d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = a;
+      const col = s1ShadeRGB(shade), o = i * 4;
+      d[o] = col[0] + 0.5; d[o + 1] = col[1] + 0.5; d[o + 2] = col[2] + 0.5; d[o + 3] = a;
     }
   }
   g.putImageData(img, 0, 0);
@@ -1569,9 +1704,9 @@ function makeS1CloudShadow(src) {
 }
 function ensureS1CloudSpr() {
   if (S1_CLOUD_SPR) return S1_CLOUD_SPR;
-  S1_CLOUD_SPR = S1_CLOUD_DEFS.map(def => {
-    const img = rasterS1Cloud(def);
-    return { img: img, sh: makeS1CloudShadow(img), w: def.w, h: def.h };
+  S1_CLOUD_SPR = S1_CLOUD_SPECS.map(spec => {
+    const img = rasterS1Cloud(spec);
+    return { img: img, sh: makeS1CloudShadow(img), w: spec.w, h: spec.h };
   });
   return S1_CLOUD_SPR;
 }
@@ -1607,7 +1742,7 @@ function drawS1CloudLayer(layer) {
     const dy = Math.round(c.y + (c.cy || 0) - dh / 2);
     ctx.globalAlpha = c.a * shadow;
     ctx.drawImage(spr.sh, dx + ox, dy + oy, dw, Math.round(dh * 0.9));
-    ctx.globalAlpha = Math.min(1, c.a * 1.28);
+    ctx.globalAlpha = Math.min(1, c.a * 1.22);
     ctx.drawImage(spr.img, dx, dy, dw, dh);
   }
   ctx.restore();
