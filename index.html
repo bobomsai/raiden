@@ -1453,303 +1453,313 @@ function newCloud(y, layer) {
     a: rand(st[3], st[4]) * aMul,
     col: st[0] + ',' + st[1] + ',' + st[2]
   };
-  if (CUR_STAGE === 1 && c.blobs.length) bindS1CloudSpr(c, far);
+  if (CUR_STAGE === 1 && c.blobs.length) bindS1CloudSpr(c, layer);
   return c;
 }
 function initClouds() {
   clouds.length = 0;
   const st = CLOUD_STYLE[CUR_STAGE];
   if (!st) return;
+  const nNear = CUR_STAGE === 1 ? 7 : st[6];
   for (let i = 0; i < st[5]; i++) clouds.push(newCloud(rand(-80, H + 40), 'far'));
-  for (let i = 0; i < st[6]; i++) clouds.push(newCloud(rand(-80, H + 40), 'near'));
+  for (let i = 0; i < nNear; i++) clouds.push(newCloud(rand(-80, H + 40), 'near'));
+  if (CUR_STAGE === 1 && !hideClouds()) for (let i = 0; i < 3; i++) clouds.push(newCloud(rand(-80, H + 40), 'above'));
   initMotes();
 }
 function updateClouds(dt, scrollSpeed) {
   const hide = hideClouds();
   for (let i = 0; i < clouds.length; i++) {
     const c = clouds[i];
-    c.y += (scrollSpeed * c.spd + (c.layer === 'far' ? 8 : 30)) * dt;
-    if (c.y > H + 140) clouds[i] = newCloud(rand(-280, -100), c.layer);
+    const vExtra = c.layer === 'far' ? 8 : c.layer === 'above' ? 36 : 30;
+    c.y += (scrollSpeed * c.spd + vExtra) * dt;
+    if (c.vx) {
+      c.x += c.vx * dt;
+      const hw = c.hw || 260;
+      if (c.x > W + hw) c.x -= W + hw * 2;
+      else if (c.x < -hw) c.x += W + hw * 2;
+    }
+    const hh = c.hh || 140;
+    if (c.y > H + hh) clouds[i] = newCloud(c.hh ? -hh - rand(0, 120) : rand(-280, -100), c.layer);
     else if (hide && c.blobs.length) c.blobs = [];
   }
   updateMotes(dt, scrollSpeed);
 }
-
-/* 第一關像素雲：高解析預渲染一次（細像素＋柔邊透明＋多階漸層），近鄰／輕柔縮放；僅關卡 1／封面 */
+/* 第一關薄紗飄雲 v2：多種形狀（卷雲絲／纖維束／碎雲點／薄雲幕／破碎雲幕／波紋雲／彎鉤雲）、不同長寬與傾角，
+   高解析預渲染一次（細像素、柔順漸層、柔邊半透明）。三層視差：遠／中在飛機下、上層稀疏在飛機上。僅關卡 1／封面。 */
 const S1_CLOUD_PAL = [
-  [255, 252, 247], [255, 250, 245], [252, 248, 250], [246, 246, 252],
-  [238, 242, 250], [228, 236, 248], [216, 228, 244], [204, 220, 238],
-  [190, 210, 232], [176, 200, 224], [162, 190, 216], [148, 178, 206],
-  [134, 166, 196], [122, 154, 186], [110, 144, 176], [98, 132, 164],
-  [88, 122, 154], [78, 112, 144], [70, 102, 134], [62, 92, 124]
+  [255, 253, 249], [252, 250, 250], [246, 247, 252], [238, 242, 250],
+  [228, 236, 248], [216, 228, 245], [202, 218, 240], [188, 208, 234],
+  [174, 198, 228], [160, 188, 222]
 ];
-const S1_BAYER8 = [
-  [ 0,32, 8,40, 2,34,10,42], [48,16,56,24,50,18,58,26],
-  [12,44, 4,36,14,46, 6,38], [60,28,52,20,62,30,54,22],
-  [ 3,35,11,43, 1,33, 9,41], [51,19,59,27,49,17,57,25],
-  [15,47, 7,39,13,45, 5,37], [63,31,55,23,61,29,53,21]
-];
-/* kind + size in pixels; lobes are generated as many small puffs */
+/* len=沿長軸長度(px) thick=垂直軸寬度(px) ang=傾角(rad) aK=整體淡度係數 */
 const S1_CLOUD_SPECS = [
-  { w: 180, h: 80, kind: 'dense' },
-  { w: 168, h: 92, kind: 'tall' },
-  { w: 144, h: 64, kind: 'classic' },
-  { w: 156, h: 58, kind: 'spread' },
-  { w: 100, h: 50, kind: 'compact' },
-  { w: 80, h: 46, kind: 'puff' },
-  { w: 192, h: 54, kind: 'flat' },
-  { w: 140, h: 62, kind: 'swept' },
-  { w: 176, h: 46, kind: 'wispy' },
-  { w: 180, h: 76, kind: 'scattered' },
-  { w: 150, h: 80, kind: 'heap' },
-  { w: 166, h: 66, kind: 'layered' },
-  { w: 152, h: 56, kind: 'broken' },
-  { w: 92, h: 42, kind: 'thin' }
+  /* 0-5 遠層：大片淡雲幕／破碎雲幕／波紋 */
+  { kind: 'sheet',  len: 300, thick: 150, ang:  0.10, seed: 3,  aK: 0.70 },
+  { kind: 'sheet',  len: 260, thick: 120, ang: -0.18, seed: 41, aK: 0.75 },
+  { kind: 'torn',   len: 290, thick: 140, ang:  0.22, seed: 17, aK: 0.80 },
+  { kind: 'torn',   len: 240, thick: 110, ang: -0.35, seed: 29, aK: 0.85 },
+  { kind: 'bands',  len: 310, thick: 120, ang:  0.05, seed: 7,  aK: 0.75 },
+  { kind: 'cells',  len: 220, thick: 120, ang:  0.40, seed: 13, aK: 0.80 },
+  /* 6-14 中層（飛機下方）：卷雲絲、纖維束、碎雲點、彎鉤 */
+  { kind: 'cirrus', len: 290, thick:  64, ang: -0.28, seed: 5,  aK: 1.00 },
+  { kind: 'cirrus', len: 230, thick:  52, ang:  0.38, seed: 23, aK: 1.00 },
+  { kind: 'cirrus', len: 330, thick:  70, ang:  0.12, seed: 31, aK: 0.95 },
+  { kind: 'fibers', len: 270, thick:  96, ang: -0.52, seed: 11, aK: 0.95 },
+  { kind: 'fibers', len: 310, thick: 104, ang:  0.62, seed: 37, aK: 0.95 },
+  { kind: 'puffs',  len: 210, thick:  72, ang:  0.00, seed: 19, aK: 1.00 },
+  { kind: 'puffs',  len: 170, thick:  60, ang:  0.22, seed: 47, aK: 1.00 },
+  { kind: 'comma',  len: 210, thick:  92, ang: -0.70, seed: 43, aK: 1.00 },
+  { kind: 'torn',   len: 190, thick:  76, ang:  0.50, seed: 53, aK: 0.90 },
+  /* 15-19 上層（飛機上方，稀疏、很淡）：長絲、纖維束、少量碎點 */
+  { kind: 'cirrus', len: 350, thick:  58, ang:  0.46, seed: 61, aK: 0.85 },
+  { kind: 'fibers', len: 330, thick:  84, ang: -0.36, seed: 67, aK: 0.80 },
+  { kind: 'puffs',  len: 150, thick:  54, ang:  0.05, seed: 71, aK: 0.85 },
+  { kind: 'comma',  len: 250, thick:  84, ang:  0.92, seed: 73, aK: 0.85 },
+  { kind: 'cirrus', len: 290, thick:  50, ang: -0.62, seed: 79, aK: 0.85 }
 ];
-const S1_CLOUD_FAR_IDS = [0, 1, 6, 9, 11, 2, 10];
-const S1_CLOUD_NEAR_IDS = [2, 3, 4, 5, 7, 8, 12, 13, 3, 4];
+const S1_CLOUD_FAR_IDS = [0, 1, 2, 3, 4, 5];
+const S1_CLOUD_MID_IDS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 6, 9];
+const S1_CLOUD_ABOVE_IDS = [15, 16, 17, 18, 19];
 let S1_CLOUD_SPR = null;
+/* 截圖／除錯用：可單獨關閉某一層或影子（正式遊戲全部 true） */
+const S1_CLOUD_DBG = { far: true, mid: true, above: true, shadow: true };
 
-function s1CloudAdd(lobes, x, y, rx, ry, wt) {
-  if (rx < 1.2 || ry < 1.2) return;
-  lobes.push([x, y, rx, ry, wt]);
+function s1Hash2(x, y, s) {
+  let h = (x * 374761393 + y * 668265263 + (s | 0) * 1442695041) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
-function s1CloudLobes(w, h, kind) {
-  const L = [];
-  const add = (x, y, rx, ry, wt) => s1CloudAdd(L, x, y, rx, ry, wt);
-  const ridge = (x0, x1, y, amp, n, rxk, ryk, wt) => {
-    for (let i = 0; i < n; i++) {
-      const t = n === 1 ? 0.5 : i / (n - 1);
-      const x = x0 + (x1 - x0) * t;
-      const bump = Math.sin(t * Math.PI);
-      const jig = ((i * 37 + n * 13) % 7) - 3;
-      add(x, y - amp * bump + jig * 0.35, (rxk * (0.82 + (i % 3) * 0.12)) * w,
-        (ryk * (0.9 + (i % 2) * 0.14)) * h, wt + (i % 3) * 0.06);
-    }
-  };
-  if (kind === 'dense') {
-    add(w * 0.50, h * 0.70, w * 0.46, h * 0.26, 1.45);
-    ridge(w * 0.18, w * 0.82, h * 0.36, h * 0.12, 7, 0.09, 0.20, 0.92);
-    ridge(w * 0.28, w * 0.72, h * 0.24, h * 0.08, 5, 0.07, 0.16, 0.82);
-    add(w * 0.10, h * 0.62, w * 0.09, h * 0.14, 0.70);
-    add(w * 0.90, h * 0.60, w * 0.09, h * 0.13, 0.68);
-    add(w * 0.50, h * 0.18, w * 0.10, h * 0.14, 0.75);
-  } else if (kind === 'tall') {
-    add(w * 0.50, h * 0.72, w * 0.40, h * 0.24, 1.40);
-    add(w * 0.50, h * 0.46, w * 0.22, h * 0.22, 1.15);
-    ridge(w * 0.22, w * 0.78, h * 0.40, h * 0.10, 5, 0.09, 0.16, 0.90);
-    add(w * 0.36, h * 0.22, w * 0.11, h * 0.16, 0.88);
-    add(w * 0.62, h * 0.26, w * 0.10, h * 0.14, 0.82);
-    add(w * 0.14, h * 0.68, w * 0.09, h * 0.12, 0.68);
-    add(w * 0.86, h * 0.64, w * 0.08, h * 0.12, 0.66);
-  } else if (kind === 'classic') {
-    add(w * 0.50, h * 0.68, w * 0.44, h * 0.28, 1.40);
-    ridge(w * 0.20, w * 0.80, h * 0.36, h * 0.12, 5, 0.10, 0.20, 0.95);
-    add(w * 0.34, h * 0.24, w * 0.11, h * 0.16, 0.88);
-    add(w * 0.60, h * 0.22, w * 0.12, h * 0.16, 0.90);
-    add(w * 0.10, h * 0.62, w * 0.08, h * 0.14, 0.66);
-  } else if (kind === 'spread') {
-    add(w * 0.50, h * 0.70, w * 0.47, h * 0.26, 1.38);
-    ridge(w * 0.16, w * 0.84, h * 0.38, h * 0.10, 6, 0.08, 0.20, 0.90);
-    add(w * 0.10, h * 0.60, w * 0.08, h * 0.12, 0.64);
-    add(w * 0.92, h * 0.58, w * 0.07, h * 0.12, 0.62);
-  } else if (kind === 'compact') {
-    add(w * 0.50, h * 0.66, w * 0.42, h * 0.28, 1.35);
-    ridge(w * 0.24, w * 0.76, h * 0.36, h * 0.10, 4, 0.11, 0.20, 0.95);
-    add(w * 0.38, h * 0.24, w * 0.12, h * 0.16, 0.88);
-    add(w * 0.12, h * 0.58, w * 0.09, h * 0.14, 0.68);
-  } else if (kind === 'puff') {
-    add(w * 0.50, h * 0.62, w * 0.42, h * 0.30, 1.28);
-    add(w * 0.34, h * 0.42, w * 0.20, h * 0.24, 1.00);
-    add(w * 0.66, h * 0.40, w * 0.20, h * 0.24, 1.05);
-    add(w * 0.50, h * 0.28, w * 0.14, h * 0.18, 0.86);
-  } else if (kind === 'flat') {
-    add(w * 0.50, h * 0.68, w * 0.47, h * 0.26, 1.42);
-    ridge(w * 0.14, w * 0.86, h * 0.40, h * 0.08, 7, 0.07, 0.22, 0.88);
-    add(w * 0.08, h * 0.62, w * 0.07, h * 0.14, 0.60);
-    add(w * 0.93, h * 0.60, w * 0.07, h * 0.12, 0.58);
-  } else if (kind === 'swept') {
-    add(w * 0.42, h * 0.68, w * 0.38, h * 0.26, 1.35);
-    ridge(w * 0.16, w * 0.58, h * 0.36, h * 0.10, 4, 0.10, 0.18, 0.92);
-    add(w * 0.70, h * 0.54, w * 0.18, h * 0.16, 0.86);
-    add(w * 0.86, h * 0.60, w * 0.11, h * 0.12, 0.68);
-    add(w * 0.94, h * 0.64, w * 0.07, h * 0.09, 0.48);
-    add(w * 0.30, h * 0.26, w * 0.11, h * 0.16, 0.82);
-  } else if (kind === 'wispy') {
-    add(w * 0.50, h * 0.62, w * 0.44, h * 0.22, 1.05);
-    ridge(w * 0.16, w * 0.84, h * 0.42, h * 0.08, 6, 0.07, 0.18, 0.70);
-    add(w * 0.22, h * 0.34, w * 0.09, h * 0.12, 0.52);
-    add(w * 0.55, h * 0.30, w * 0.11, h * 0.12, 0.55);
-    add(w * 0.78, h * 0.38, w * 0.09, h * 0.10, 0.48);
-    add(w * 0.08, h * 0.56, w * 0.07, h * 0.10, 0.40);
-    add(w * 0.93, h * 0.58, w * 0.07, h * 0.10, 0.38);
-  } else if (kind === 'scattered') {
-    add(w * 0.38, h * 0.66, w * 0.26, h * 0.24, 1.20);
-    add(w * 0.64, h * 0.64, w * 0.24, h * 0.22, 1.15);
-    add(w * 0.50, h * 0.68, w * 0.22, h * 0.18, 0.90);
-    ridge(w * 0.20, w * 0.48, h * 0.38, h * 0.08, 3, 0.08, 0.16, 0.85);
-    ridge(w * 0.56, w * 0.84, h * 0.34, h * 0.08, 3, 0.08, 0.16, 0.82);
-    add(w * 0.12, h * 0.62, w * 0.08, h * 0.12, 0.58);
-    add(w * 0.90, h * 0.54, w * 0.09, h * 0.12, 0.60);
-  } else if (kind === 'heap') {
-    add(w * 0.50, h * 0.72, w * 0.42, h * 0.24, 1.42);
-    add(w * 0.50, h * 0.50, w * 0.26, h * 0.22, 1.18);
-    ridge(w * 0.22, w * 0.78, h * 0.36, h * 0.10, 5, 0.09, 0.16, 0.92);
-    add(w * 0.36, h * 0.22, w * 0.12, h * 0.16, 0.90);
-    add(w * 0.62, h * 0.24, w * 0.11, h * 0.14, 0.86);
-    add(w * 0.16, h * 0.66, w * 0.09, h * 0.14, 0.70);
-    add(w * 0.84, h * 0.64, w * 0.09, h * 0.14, 0.68);
-  } else if (kind === 'layered') {
-    add(w * 0.50, h * 0.72, w * 0.46, h * 0.24, 1.38);
-    ridge(w * 0.18, w * 0.82, h * 0.48, h * 0.08, 6, 0.08, 0.16, 0.90);
-    ridge(w * 0.26, w * 0.74, h * 0.32, h * 0.08, 4, 0.08, 0.16, 0.84);
-    add(w * 0.50, h * 0.20, w * 0.12, h * 0.14, 0.76);
-  } else if (kind === 'broken') {
-    add(w * 0.34, h * 0.64, w * 0.24, h * 0.24, 1.10);
-    add(w * 0.68, h * 0.62, w * 0.22, h * 0.22, 1.05);
-    add(w * 0.50, h * 0.68, w * 0.16, h * 0.16, 0.80);
-    ridge(w * 0.22, w * 0.44, h * 0.40, h * 0.08, 2, 0.09, 0.16, 0.78);
-    ridge(w * 0.60, w * 0.84, h * 0.36, h * 0.08, 2, 0.09, 0.16, 0.76);
-    add(w * 0.12, h * 0.60, w * 0.07, h * 0.11, 0.48);
-    add(w * 0.90, h * 0.52, w * 0.07, h * 0.11, 0.46);
-  } else { // thin
-    add(w * 0.50, h * 0.64, w * 0.42, h * 0.26, 1.10);
-    ridge(w * 0.22, w * 0.78, h * 0.40, h * 0.08, 4, 0.09, 0.18, 0.78);
-    add(w * 0.16, h * 0.54, w * 0.09, h * 0.12, 0.54);
-    add(w * 0.84, h * 0.52, w * 0.09, h * 0.12, 0.52);
-  }
-  return L;
+function s1Smooth(t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
+function s1VNoise(x, y, s) {
+  const x0 = Math.floor(x), y0 = Math.floor(y);
+  const fx = s1Smooth(x - x0), fy = s1Smooth(y - y0);
+  const a = s1Hash2(x0, y0, s), b = s1Hash2(x0 + 1, y0, s);
+  const c = s1Hash2(x0, y0 + 1, s), d = s1Hash2(x0 + 1, y0 + 1, s);
+  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
 }
-function s1CloudField(x, y, lobes) {
-  let s = 0;
-  for (let i = 0; i < lobes.length; i++) {
-    const L = lobes[i];
-    const dx = (x + 0.5 - L[0]) / L[2], dy = (y + 0.5 - L[1]) / L[3];
-    const r2 = dx * dx + dy * dy;
-    if (r2 < 2.2) {
-      const u = 1 - r2 * 0.55;
-      if (u > 0) s += L[4] * u * u;
+function s1Fbm(x, y, s) {
+  return (0.55 * s1VNoise(x, y, s) + 0.28 * s1VNoise(x * 2.07, y * 2.07, s + 7) + 0.17 * s1VNoise(x * 4.3, y * 4.3, s + 14)) ;
+}
+function s1G(d) { return Math.exp(-d * d); }
+function s1H(seed, k, j) { return s1Hash2(k, j || 0, seed * 7 + 1); }
+function s1Taper(u, a, b) { const t = Math.min(u / a, (1 - u) / b, 1); return t <= 0 ? 0 : s1Smooth(t); }
+/* u:0..1 沿長軸，v:-1..1 橫軸（已含傾角）；回傳密度 */
+function s1VeilField(u, v, kind, seed, L, T) {
+  let d = 0;
+  if (kind === 'cirrus') {
+    // 卷雲絲：頭粗尾細、尾端彎鉤，纖維沿長軸拉長
+    const hook = Math.pow(Math.max(0, u - 0.70) / 0.30, 2) * (0.9 + 0.5 * s1H(seed, 1));
+    const cv = 0.28 * Math.sin(u * 3.0 + seed * 0.9) + hook * (s1H(seed, 2) < 0.5 ? 1 : -1);
+    const wd = 0.09 + 0.30 * Math.pow(1 - u, 1.4) * (0.55 + 0.45 * s1VNoise(u * 5, seed, seed));
+    const fib = s1Fbm(u * 15, v * 1.7 + seed, seed + 5);
+    d = s1G((v - cv) / wd) * (0.45 + 0.75 * fib);
+    const cv2 = cv + 0.30 * (s1VNoise(u * 4, seed, seed + 3) - 0.5) * 2 + 0.12;
+    d += 0.45 * s1G((v - cv2) / 0.085) * s1Taper((u - 0.15) / 0.65, 0.2, 0.5) * s1Fbm(u * 22, v * 2, seed + 9);
+    d += 0.30 * s1G((v - cv + 0.22) / 0.07) * s1Taper((u - 0.05) / 0.45, 0.2, 0.6) * s1Fbm(u * 26, v * 2, seed + 11);
+    d *= s1Taper(u, 0.06, 0.30);
+  } else if (kind === 'fibers') {
+    const K = 6;
+    for (let k = 0; k < K; k++) {
+      const u0 = 0.02 + 0.28 * s1H(seed, k, 1), u1 = 0.55 + 0.43 * s1H(seed, k, 2);
+      const uu = (u - u0) / (u1 - u0);
+      if (uu <= 0 || uu >= 1) continue;
+      const o = ((k + 0.5) / K - 0.5) * 1.45 + 0.16 * (s1H(seed, k, 3) - 0.5);
+      const cv = o + (k - (K - 1) / 2) * 0.10 * (uu - 0.35) + 0.10 * Math.sin(uu * 4 + k * 1.7);
+      const wd = 0.07 + 0.09 * s1H(seed, k, 4);
+      const amp = 0.35 + 0.65 * s1H(seed, k, 5);
+      d += amp * s1G((v - cv) / wd) * s1Taper(uu, 0.12, 0.42) * (0.5 + 0.7 * s1Fbm(u * 20 + k * 3, v * 2, seed + k));
     }
+  } else if (kind === 'sheet') {
+    const n = s1Fbm(u * 2.8 + seed * 0.13, v * 1.9, seed);
+    const rg = 1 - Math.abs(2 * s1Fbm(u * 6, v * 4, seed + 9) - 1);
+    d = s1Smooth((n - 0.30) / 0.50) * (0.30 + 0.55 * rg);
+    const e = 1 - Math.pow(Math.abs(u - 0.5) * 2, 2.4) - Math.pow(Math.abs(v), 2.4) + 0.55 * (s1Fbm(u * 3, v * 3, seed + 21) - 0.5);
+    d *= s1Smooth(e * 1.6);
+  } else if (kind === 'torn') {
+    const wu = s1Fbm(u * 3, v * 3, seed + 2) - 0.5, wv = s1Fbm(u * 3 + 5, v * 3 + 5, seed + 3) - 0.5;
+    const n = s1Fbm(u * 4.2 + wu * 2.4, v * 3.2 + wv * 2.4, seed);
+    d = s1Smooth((n - 0.40) / 0.36) * (0.30 + 0.6 * s1Fbm(u * 9, v * 6, seed + 6));
+    const e = 1 - Math.pow(Math.abs(u - 0.5) * 2, 2) - Math.pow(Math.abs(v), 2) + 0.7 * (s1Fbm(u * 3.5, v * 3.5, seed + 31) - 0.5);
+    d *= s1Smooth(e * 1.5);
+  } else if (kind === 'bands') {
+    const w = s1Fbm(u * 2, v * 2, seed) - 0.5;
+    const sn = 0.5 + 0.5 * Math.sin(v * 9 + w * 11 + u * 1.5);
+    d = Math.pow(sn, 1.6) * (0.35 + 0.8 * s1Fbm(u * 5, v * 1.3, seed + 4));
+    const e = 1 - Math.pow(Math.abs(u - 0.5) * 2, 2.2) - Math.pow(Math.abs(v), 2.2) + 0.5 * (s1Fbm(u * 3, v * 3, seed + 21) - 0.5);
+    d *= s1Smooth(e * 1.6);
+  } else if (kind === 'cells') {
+    const wu = s1Fbm(u * 2.5, v * 2.5, seed + 1) - 0.5, wv = s1Fbm(u * 2.5 + 4, v * 2.5 + 4, seed + 2) - 0.5;
+    const c = Math.sin(u * 14 + wu * 9) * Math.sin(v * 8 + wv * 9);
+    d = s1Smooth(c / 0.75) * (0.5 + 0.6 * s1Fbm(u * 4, v * 3, seed + 8));
+    const e = 1 - Math.pow(Math.abs(u - 0.5) * 2, 2) - Math.pow(Math.abs(v), 2) + 0.9 * (s1Fbm(u * 3, v * 3, seed + 40) - 0.5);
+    d *= s1Smooth(e * 1.4);
+  } else if (kind === 'puffs') {
+    // 碎雲點：沿長軸疏落的小塊（橫向拉長、邊緣擾動），夾雜極小細點，不成圓團
+    const aspect = L / (T * 0.5);
+    for (let k = 0; k < 11; k++) {
+      const pu = 0.08 + 0.84 * s1H(seed, k, 1), pv = (s1H(seed, k, 2) - 0.5) * 1.3;
+      const rx = 0.03 + 0.10 * Math.pow(s1H(seed, k, 3), 1.6);
+      const ry = Math.max(0.05, rx * aspect * (0.30 + 0.35 * s1H(seed, k, 4)));
+      const pert = 1 + 0.55 * (s1Fbm(u * 18 + k, v * 10, seed + k) - 0.5);
+      const dd = Math.hypot((u - pu) / (rx * pert), (v - pv) / (ry * pert));
+      d += (0.35 + 0.65 * s1H(seed, k, 5)) * s1G(dd * 1.05) * (0.55 + 0.7 * s1Fbm(u * 34 + k, v * 16, seed + 50 + k));
+    }
+    for (let k = 0; k < 9; k++) {
+      const pu = 0.04 + 0.92 * s1H(seed, k + 20, 1), pv = (s1H(seed, k + 20, 2) - 0.5) * 1.6;
+      const rx = 0.010 + 0.016 * s1H(seed, k + 20, 3);
+      d += 0.55 * s1G(Math.hypot((u - pu) / rx, (v - pv) / (rx * aspect * 0.5)));
+    }
+    d = Math.min(1.1, d) * s1Smooth(d / 0.18);
+  } else { // comma 彎鉤雲
+    const cv = -0.55 * Math.sin(u * Math.PI * 0.95) + 0.25 * Math.pow(u, 3) * (s1H(seed, 1) < 0.5 ? 1 : -1);
+    const wd = 0.09 + 0.30 * Math.sin(Math.min(1, Math.pow(u, 0.55)) * Math.PI) * (1 - 0.35 * u);
+    const fib = s1Fbm(u * 13, v * 1.8 + seed, seed + 5);
+    d = s1G((v - cv) / Math.max(0.04, wd)) * (0.45 + 0.8 * fib);
+    d += 0.35 * s1G((v - cv - 0.30) / 0.09) * s1Taper((u - 0.10) / 0.7, 0.2, 0.5) * s1Fbm(u * 20, v * 2, seed + 7);
+    d *= s1Taper(u, 0.05, 0.22);
   }
-  return s;
+  return d;
 }
 function s1ShadeRGB(shade) {
   const pal = S1_CLOUD_PAL, n = pal.length;
   const f = shade * (n - 1.001);
   const i = f | 0, t = f - i;
   const a = pal[i], b = pal[i + 1 < n ? i + 1 : n - 1];
-  return [
-    a[0] + (b[0] - a[0]) * t,
-    a[1] + (b[1] - a[1]) * t,
-    a[2] + (b[2] - a[2]) * t
-  ];
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
 function rasterS1Cloud(spec) {
-  const w = spec.w, h = spec.h, lobes = s1CloudLobes(w, h, spec.kind);
+  const ca = Math.cos(spec.ang), sa = Math.sin(spec.ang), L = spec.len, T = spec.thick;
+  const pad = 6;
+  const w = Math.ceil(Math.abs(L * ca) + Math.abs(T * sa)) + pad * 2;
+  const h = Math.ceil(Math.abs(L * sa) + Math.abs(T * ca)) + pad * 2;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d'), img = g.createImageData(w, h), d = img.data;
   const field = new Float32Array(w * h);
   let maxV = 0.001;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const v = s1CloudField(x, y, lobes);
-    field[y * w + x] = v;
-    if (v > maxV) maxV = v;
+    const px = x + 0.5 - w / 2, py = y + 0.5 - h / 2;
+    const qx = px * ca + py * sa, qy = -px * sa + py * ca;
+    const u = qx / L + 0.5, v = qy / (T * 0.5);
+    if (u <= 0 || u >= 1 || v <= -1 || v >= 1) continue;
+    let val = s1VeilField(u, v, spec.kind, spec.seed, L, T);
+    // 邊界淡出，避免任何硬邊
+    val *= s1Smooth(Math.min(u, 1 - u) / 0.07) * s1Smooth((1 - Math.abs(v)) / 0.22);
+    field[y * w + x] = val;
+    if (val > maxV) maxV = val;
   }
-  const SOLID = 0.42 * maxV, WISP = 0.10 * maxV, CORE = 0.72 * maxV;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const i = y * w + x, v = field[i];
-      if (v < WISP) continue;
-      const gx = (x + 1 < w ? field[i + 1] : v) - (x > 0 ? field[i - 1] : v);
-      const gy = (y + 1 < h ? field[i + w] : v) - (y > 0 ? field[i - w] : v);
-      let nx = -gx, ny = -gy;
-      const nl = Math.hypot(nx, ny) || 1;
-      nx /= nl; ny /= nl;
-      const relY = y / (h - 1), relX = x / (w - 1);
-      let shade = 0.40 + 0.40 * (nx * -0.50 + ny * -0.78) + 0.30 * (1 - relY) - 0.07 * relX;
-      if (v > CORE) shade += 0.06;
-      if (shade < 0) shade = 0; else if (shade > 1) shade = 1;
-      const bayer = S1_BAYER8[y & 7][x & 7] / 64;
-      shade += (bayer - 0.5) * 0.035;
-      if (shade < 0) shade = 0; else if (shade > 1) shade = 1;
-      let a;
-      if (v >= SOLID) {
-        const deep = (v - SOLID) / (maxV - SOLID + 1e-6);
-        a = Math.round(188 + Math.min(1, deep) * 67);
-        const empty = (xx, yy) => xx < 0 || yy < 0 || xx >= w || yy >= h || field[yy * w + xx] < SOLID * 0.85;
-        if (relY < 0.70 && (empty(x - 1, y) || empty(x, y - 1) || empty(x - 1, y - 1))) shade = Math.min(1, shade + 0.16);
-        else if (relY > 0.50 && (empty(x + 1, y + 1) || empty(x, y + 1) || empty(x + 1, y))) shade = Math.max(0, shade - 0.10);
-      } else {
-        const t = (v - WISP) / (SOLID - WISP);
-        const s = t * t * (3 - 2 * t);
-        a = Math.round(s * 188);
-        if (a < 18) continue;
-        shade = shade * 0.9 + 0.08;
-      }
+      const i = y * w + x;
+      const t = field[i] / maxV;
+      if (t < 0.03) continue;
+      const s = Math.pow(t, 1.35) * s1Smooth(t / 0.16);
+      const a = Math.round(s * 235);
+      if (a < 3) continue;
+      const relY = y / (h - 1);
+      const above = y > 0 ? field[i - w] : field[i];
+      const below = y + 1 < h ? field[i + w] : field[i];
+      let shade = 0.16 + 0.52 * relY + 0.28 * Math.max(-1, Math.min(1, (below - above) / (maxV * 0.22)));
+      shade -= 0.12 * t;
+      shade = Math.max(0, Math.min(1, shade));
       const col = s1ShadeRGB(shade), o = i * 4;
-      d[o] = col[0] + 0.5; d[o + 1] = col[1] + 0.5; d[o + 2] = col[2] + 0.5; d[o + 3] = a;
+      d[o] = Math.round(col[0]); d[o + 1] = Math.round(col[1]); d[o + 2] = Math.round(col[2]); d[o + 3] = a;
     }
   }
   g.putImageData(img, 0, 0);
-  return cv;
+  return { cv: cv, w: w, h: h };
 }
-function makeS1CloudShadow(src) {
+function makeS1CloudShadow(src, blur) {
   const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
   const g = cv.getContext('2d');
-  g.drawImage(src, 0, 0);
+  if (blur > 1) {
+    const small = document.createElement('canvas');
+    small.width = Math.max(2, Math.round(src.width / blur)); small.height = Math.max(2, Math.round(src.height / blur));
+    const sg = small.getContext('2d');
+    sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = 'high';
+    sg.drawImage(src, 0, 0, small.width, small.height);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(small, 0, 0, cv.width, cv.height);
+  } else g.drawImage(src, 0, 0);
   g.globalCompositeOperation = 'source-in';
-  g.fillStyle = 'rgba(12, 22, 38, 1)';
+  g.fillStyle = 'rgba(10, 26, 52, 1)';
   g.fillRect(0, 0, cv.width, cv.height);
   return cv;
 }
 function ensureS1CloudSpr() {
   if (S1_CLOUD_SPR) return S1_CLOUD_SPR;
   S1_CLOUD_SPR = S1_CLOUD_SPECS.map(spec => {
-    const img = rasterS1Cloud(spec);
-    return { img: img, sh: makeS1CloudShadow(img), w: spec.w, h: spec.h };
+    const r = rasterS1Cloud(spec);
+    return { img: r.cv, sh: makeS1CloudShadow(r.cv, 1), shSoft: makeS1CloudShadow(r.cv, 3), w: r.w, h: r.h, aK: spec.aK, kind: spec.kind };
   });
   return S1_CLOUD_SPR;
 }
-function bindS1CloudSpr(c, far) {
-  ensureS1CloudSpr();
-  let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
-  for (const b of c.blobs) {
-    if (b.x - b.r < minx) minx = b.x - b.r;
-    if (b.x + b.r > maxx) maxx = b.x + b.r;
-    if (b.y - b.r < miny) miny = b.y - b.r;
-    if (b.y + b.r > maxy) maxy = b.y + b.r;
-  }
-  c.cx = (minx + maxx) * 0.5;
-  c.cy = (miny + maxy) * 0.5;
-  c.cw = Math.max(8, maxx - minx);
-  c.ch = Math.max(6, maxy - miny);
-  const pool = far ? S1_CLOUD_FAR_IDS : S1_CLOUD_NEAR_IDS;
+function s1LayerPool(layer) {
+  return layer === 'far' ? S1_CLOUD_FAR_IDS : layer === 'above' ? S1_CLOUD_ABOVE_IDS : S1_CLOUD_MID_IDS;
+}
+/* 每朵雲：深度 depth(0 遠 ~ 1 近) 決定大小、速度、淡度、影子偏移與柔度 */
+function bindS1CloudSpr(c, layer) {
+  const spr = ensureS1CloudSpr();
+  const pool = s1LayerPool(layer);
   c.sid = pool[(Math.random() * pool.length) | 0];
+  const S = spr[c.sid];
+  if (layer === 'far') { c.depth = rand(0.05, 0.30); c.scl = rand(0.85, 1.45); c.a = rand(0.15, 0.26); c.spd = rand(0.20, 0.40); c.vx = rand(2, 5); }
+  else if (layer === 'above') { c.depth = rand(0.80, 1.00); c.scl = rand(0.90, 1.45); c.a = rand(0.12, 0.22); c.spd = rand(2.0, 2.7); c.vx = rand(12, 22); }
+  else { c.depth = rand(0.40, 0.70); c.scl = rand(0.62, 1.20); c.a = rand(0.16, 0.30); c.spd = rand(1.1, 1.9); c.vx = rand(6, 12); }
+  c.a = Math.min(0.35, c.a * S.aK + 0.02);
+  if (Math.random() < 0.5) c.vx = -c.vx;
+  c.flip = Math.random() < 0.5 ? -1 : 1;
+  c.dw = S.w * c.scl; c.dh = S.h * c.scl;
+  c.hw = c.dw * 0.5 + 20; c.hh = c.dh * 0.5 + 20;
+}
+function s1CloudRect(c) {
+  return { dx: c.x - c.dw / 2, dy: c.y - c.dh / 2, dw: c.dw, dh: c.dh };
+}
+function drawS1CloudShadows() {
+  if (!S1_CLOUD_DBG.shadow) return;
+  ensureS1CloudSpr();
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  for (const c of clouds) {
+    if (!c.blobs.length || c.sid == null) continue;
+    if (!S1_CLOUD_DBG[c.layer === 'near' ? 'mid' : c.layer]) continue;
+    const spr = S1_CLOUD_SPR[c.sid];
+    if (!spr) continue;
+    const k = c.depth;                             // 越近（高）→ 偏移越大、越大、越柔、越淡
+    const ox = 8 + k * 34, oy = 12 + k * 52, sc = 1 + k * 0.16;
+    const sw = c.dw * sc, sh = c.dh * sc;
+    ctx.globalAlpha = Math.min(0.30, c.a * (0.95 - 0.30 * k));
+    ctx.drawImage(k > 0.55 ? spr.shSoft : spr.sh,
+      c.x - sw / 2 + ox, c.y - sh / 2 + oy, c.flip * sw, sh);
+  }
+  ctx.restore();
 }
 function drawS1CloudLayer(layer) {
+  const key = layer === 'near' ? 'mid' : layer;
+  if (!S1_CLOUD_DBG[key]) return;
   ensureS1CloudSpr();
-  const shadow = layer === 'far' ? 0.22 : 0.3;
-  const ox = layer === 'far' ? 18 : 22, oy = layer === 'far' ? 28 : 36;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const c of clouds) {
     if (c.layer !== layer || !c.blobs.length) continue;
     const spr = S1_CLOUD_SPR[c.sid];
     if (!spr) continue;
-    const sc = Math.max(c.cw / spr.w, c.ch / spr.h);
-    const dw = spr.w * sc, dh = spr.h * sc;
-    const dx = Math.round(c.x + (c.cx || 0) - dw / 2);
-    const dy = Math.round(c.y + (c.cy || 0) - dh / 2);
-    ctx.globalAlpha = c.a * shadow;
-    ctx.drawImage(spr.sh, dx + ox, dy + oy, dw, Math.round(dh * 0.9));
-    ctx.globalAlpha = Math.min(1, c.a * 1.22);
-    ctx.drawImage(spr.img, dx, dy, dw, dh);
+    ctx.globalAlpha = c.a;
+    if (c.flip < 0) ctx.drawImage(spr.img, c.x + c.dw / 2, c.y - c.dh / 2, -c.dw, c.dh);
+    else ctx.drawImage(spr.img, c.x - c.dw / 2, c.y - c.dh / 2, c.dw, c.dh);
   }
   ctx.restore();
 }
+function drawS1AboveClouds() {
+  if (CUR_STAGE !== 1) return;
+  drawS1CloudLayer('above');
+}
 
 function drawCloudLayer(layer) {
-  if (CUR_STAGE === 1) { drawS1CloudLayer(layer); return; }
+  if (CUR_STAGE === 1) {
+    if (layer === 'far') drawS1CloudShadows();
+    drawS1CloudLayer(layer);
+    return;
+  }
   for (const c of clouds) {
     if (c.layer !== layer || !c.blobs.length) continue;
     const shadow = layer === 'far' ? 0.22 : 0.3;
@@ -8889,6 +8899,7 @@ function drawWorld(dt) {
   // 繪製順序（後畫的在上面）：敵機 → 我方子彈／雷射／電漿 → 我方機 → 特效 → 敵方光束 → EMP 電擊環 → 敵彈（最上層）→ 炸彈 → （之後才是 HUD）
   drawPBullets();
   if (state !== 'clear' || player.y > -50) drawPlayer();
+  drawS1AboveClouds();
   drawFx();
   drawBeams();
   drawEmpWaves();
@@ -9087,6 +9098,7 @@ function drawTitle(dt) {
   drawTerrain(titleScroll % 1100, titleTime);
   drawFarLayer(titleScroll % 1100, titleTime);
   drawNearLayer(titleScroll % 1100);
+  drawS1AboveClouds();
   ctx.fillStyle = 'rgba(0,10,30,0.45)'; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.translate(0, (H - 640) / 2);
   ctx.save();
