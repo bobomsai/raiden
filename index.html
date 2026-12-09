@@ -18,8 +18,8 @@
   }
   #stageToggle {
     position: absolute; box-sizing: border-box;
-    display: flex; align-items: center; justify-content: center; gap: 12px;
-    height: 28px; padding: 0 8px 0 14px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    height: 28px; padding: 0 6px 0 10px; border-radius: 14px;
     border: 1.5px solid rgba(159,216,255,0.5);
     background: rgba(8,12,28,0.9);
     color: #e8f4ff; cursor: pointer; pointer-events: auto;
@@ -35,13 +35,39 @@
     border: 1px solid rgba(255,255,255,0.28); flex: 0 0 auto;
   }
   #stageToggle .opt {
-    width: 36px; height: 20px; display: flex; align-items: center; justify-content: center;
+    width: 28px; height: 20px; display: flex; align-items: center; justify-content: center;
     font: bold 11px "Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;
     color: rgba(255,255,255,0.38); background: rgba(0,0,0,0.28); letter-spacing: 1px;
   }
   #stageToggle:not(.on) .opt.off { background: rgba(90,98,120,0.95); color: #e8e8f0; }
   #stageToggle.on { border-color: #9fd8ff; }
   #stageToggle.on .opt.on { background: #ffe060; color: #1a1400; }
+  #shakeToggle {
+    position: absolute; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    height: 28px; padding: 0 6px 0 10px; border-radius: 14px;
+    border: 1.5px solid rgba(159,216,255,0.5);
+    background: rgba(8,12,28,0.9);
+    color: #e8f4ff; cursor: pointer; pointer-events: auto;
+    box-shadow: 0 0 12px rgba(80,140,255,0.22), inset 0 0 0 1px rgba(255,255,255,0.06);
+  }
+  #shakeToggle:hover { border-color: #9fd8ff; box-shadow: 0 0 14px rgba(80,140,255,0.4); }
+  #shakeToggle .lab {
+    font: bold 13px "Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;
+    letter-spacing: 1px; text-shadow: 0 1px 2px rgba(0,0,0,0.75); white-space: nowrap;
+  }
+  #shakeToggle .pill {
+    display: flex; height: 20px; border-radius: 10px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.28); flex: 0 0 auto;
+  }
+  #shakeToggle .opt {
+    width: 28px; height: 20px; display: flex; align-items: center; justify-content: center;
+    font: bold 11px "Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;
+    color: rgba(255,255,255,0.38); background: rgba(0,0,0,0.28); letter-spacing: 1px;
+  }
+  #shakeToggle:not(.on) .opt.off { background: rgba(90,98,120,0.95); color: #e8e8f0; }
+  #shakeToggle.on { border-color: #9fd8ff; }
+  #shakeToggle.on .opt.on { background: #ffe060; color: #1a1400; }
   #stageSelBtn {
     position: absolute; box-sizing: border-box; display: none;
     align-items: center; justify-content: center;
@@ -2032,7 +2058,9 @@ function capFx() { while (particles.length > MAX_FX) evictFx(); }
 function addP(p) { if (particles.length >= MAX_FX) evictFx(); particles.push(p); }
 function fxRoom() { return Math.max(0, 1 - particles.length / MAX_FX); }
 
-function addShake(v) { shake = Math.max(shake, v); }
+/* 畫面震動開關（封面）：預設開；關閉時所有震動來源都不生效。每次載入重置為開，可用 ?shake=0 關閉 */
+let SHAKE_ON = PARAMS.get('shake') !== '0';
+function addShake(v) { if (!SHAKE_ON) return; shake = Math.max(shake, v); }
 function haloFor(col) {
   const c = col || '';
   if (c === '#9ef' || c === '#aef' || c === '#cfe8ff' || c.indexOf('#5') === 0 || c.indexOf('#6') === 0 || c.indexOf('#8') === 0 || c.indexOf('#9') === 0 || c.indexOf('#ae') === 0 || c.indexOf('#cf') === 0) return HALO_COLD;
@@ -8957,7 +8985,7 @@ function updateEnding(dt) {
 /* ================= 繪製 ================= */
 function drawWorld(dt) {
   ctx.save();
-  if (shake > 0) ctx.translate(rand(-shake, shake), rand(-shake, shake));
+  if (shake > 0 && SHAKE_ON) ctx.translate(rand(-shake, shake), rand(-shake, shake));
   drawTerrain(G.scroll, G.t);
   drawFarLayer(G.scroll, G.t);
   drawDecals();
@@ -9250,10 +9278,11 @@ function diffBtnAt(x, y) {
 }
 
 /* ---------- 標題畫面：關卡選擇開關＋下拉選單 ---------- */
-const STAGE_TOGGLE_W = 260, STAGE_TOGGLE_H = 28, STAGE_TOGGLE_Y = 244;
+const STAGE_TOGGLE_W = 200, STAGE_TOGGLE_H = 28, STAGE_TOGGLE_Y = 244;
+const SHAKE_TOGGLE_W = 200, SHAKE_TOGGLE_GAP = 12;   // 畫面震動開關：與關卡選擇開關並排
 const STAGE_SEL_W = 400, STAGE_SEL_H = 34, STAGE_SEL_Y = 282;
 let stageSelOpen = false, stageSelAteTap = false;
-let stageSelRoot, stageToggle, stageSelBtn, stageSelMenu, stageSelLabel;
+let stageSelRoot, stageToggle, stageSelBtn, stageSelMenu, stageSelLabel, shakeToggle;
 
 function setPickedStage(n) {
   pickedStage = clamp(n | 0, 1, LAST_STAGE);
@@ -9296,6 +9325,20 @@ function closeStageSel(fromPointer) {
     if (stageSelBtn) stageSelBtn.setAttribute('aria-expanded', 'false');
   }
 }
+function updateShakeUI() {
+  if (!shakeToggle) return;
+  shakeToggle.classList.toggle('on', SHAKE_ON);
+  shakeToggle.setAttribute('aria-checked', SHAKE_ON ? 'true' : 'false');
+}
+function toggleShakeOn(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (window.SFX) SFX.init();
+  SHAKE_ON = !SHAKE_ON;
+  if (!SHAKE_ON) shake = 0;
+  updateShakeUI();
+  stageSelAteTap = true;          // 這一下點擊不要開始遊戲（與關卡選擇開關相同）
+  SFX.play('item');
+}
 function toggleStageSelOn(e) {
   if (e) { e.preventDefault(); e.stopPropagation(); }
   if (window.SFX) SFX.init();
@@ -9325,9 +9368,15 @@ function layoutStageSel() {
   stageSelRoot.style.transform = 'scale(' + s + ')';
   stageSelRoot.style.transformOrigin = 'top left';
   const oy = titleOY();
-  stageToggle.style.left = ((W - STAGE_TOGGLE_W) / 2) + 'px';
+  const pairW = STAGE_TOGGLE_W + SHAKE_TOGGLE_GAP + SHAKE_TOGGLE_W;
+  stageToggle.style.left = ((W - pairW) / 2) + 'px';
   stageToggle.style.top = (oy + STAGE_TOGGLE_Y) + 'px';
   stageToggle.style.width = STAGE_TOGGLE_W + 'px';
+  if (shakeToggle) {
+    shakeToggle.style.left = ((W - pairW) / 2 + STAGE_TOGGLE_W + SHAKE_TOGGLE_GAP) + 'px';
+    shakeToggle.style.top = (oy + STAGE_TOGGLE_Y) + 'px';
+    shakeToggle.style.width = SHAKE_TOGGLE_W + 'px';
+  }
   const x = (W - STAGE_SEL_W) / 2, y = oy + STAGE_SEL_Y;
   stageSelBtn.style.left = x + 'px';
   stageSelBtn.style.top = y + 'px';
@@ -9399,13 +9448,35 @@ function initStageSel() {
     stageSelMenu.appendChild(b);
   }
 
+  shakeToggle = document.createElement('div');
+  shakeToggle.id = 'shakeToggle';
+  shakeToggle.setAttribute('role', 'switch');
+  shakeToggle.setAttribute('aria-label', '畫面震動');
+  const sLab = document.createElement('span');
+  sLab.className = 'lab';
+  sLab.textContent = '畫面震動';
+  const sPill = document.createElement('span');
+  sPill.className = 'pill';
+  const sOff = document.createElement('span');
+  sOff.className = 'opt off';
+  sOff.textContent = '關';
+  const sOn = document.createElement('span');
+  sOn.className = 'opt on';
+  sOn.textContent = '開';
+  sPill.appendChild(sOff);
+  sPill.appendChild(sOn);
+  shakeToggle.appendChild(sLab);
+  shakeToggle.appendChild(sPill);
   stageSelRoot.appendChild(stageToggle);
+  stageSelRoot.appendChild(shakeToggle);
   stageSelRoot.appendChild(stageSelBtn);
   stageSelRoot.appendChild(stageSelMenu);
   wrap.appendChild(stageSelRoot);
 
   const eat = (e) => { e.preventDefault(); e.stopPropagation(); };
   stageToggle.addEventListener('pointerdown', toggleStageSelOn);
+  shakeToggle.addEventListener('pointerdown', toggleShakeOn);
+  shakeToggle.addEventListener('click', eat);
   stageToggle.addEventListener('click', eat);
   stageSelBtn.addEventListener('pointerdown', toggleStageSelMenu);
   stageSelBtn.addEventListener('click', eat);
@@ -9417,6 +9488,7 @@ function initStageSel() {
     closeStageSel(true);
   }, true);
   updateStageSelUI();
+  updateShakeUI();
   layoutStageSel();
 }
 initStageSel();
