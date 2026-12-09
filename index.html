@@ -1798,91 +1798,13 @@ function drawMotes() {
   }
 }
 
-/* 第一關遠景：像素風遠山／島嶼剪影＋像素風霧帶（取代舊的幾何多邊形與白色橢圓）。
+/* 第一關遠景：像素風霧帶（遠山已依需求移除）。
    預渲染成快取精靈，繪製只做整數格對齊的 drawImage；視差速度、排列與舊版相同。 */
 const FS_U = 2;                                   // 一個美術像素＝2 個邏輯像素
-const FS_MTN_TONE = ['#1d3d58', '#2a5372', '#38698a', '#4c84a1', '#6aa4ba'];   // 深→淺（藍綠，融入海色的遠山）
-const FS_ROCK = '#7eaabb', FS_TREE = '#12293a', FS_LEAF = '#224c5c';
-let FS_MTN = null, FS_MIST = null;
+let FS_MIST = null;
 const FS_B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 function fsSmooth(t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
-/* 山脊高度：若干山峰（高斯）＋少量細碎起伏 */
-function fsRidge(cols, rows, peaks, rough, seed) {
-  const h = [];
-  for (let x = 0; x < cols; x++) {
-    const u = (x + 0.5) / cols;
-    let v = 0;
-    for (const p of peaks) { const d = (u - p[0]) / p[2]; v = Math.max(v, p[1] * Math.exp(-d * d)); }
-    v *= 1 + rough * (hash(x, seed, 91) - 0.5) * 2;
-    h.push(v);
-  }
-  return h;
-}
 function fsPaint(g, x, y, col, a) { g.globalAlpha = a; g.fillStyle = col; g.fillRect(x * FS_U, y * FS_U, FS_U, FS_U); }
-const FS_MTN_DEFS = [
-  { peaks: [[0.44, 1.0, 0.30]], cols: 76, rows: 28, rough: 0.05, s: 1 },                              // 單峰（不對稱）
-  { peaks: [[0.36, 1.0, 0.13], [0.56, 0.66, 0.11], [0.76, 0.42, 0.12]], cols: 96, rows: 32, rough: 0.07, s: 2 }, // 主峰＋兩肩
-  { peaks: [[0.30, 0.80, 0.17], [0.64, 1.0, 0.15]], cols: 100, rows: 30, rough: 0.06, s: 3 },         // 雙峰
-  { peaks: [[0.20, 0.55, 0.11], [0.40, 0.82, 0.10], [0.58, 0.60, 0.09], [0.80, 0.96, 0.11]], cols: 124, rows: 28, rough: 0.08, s: 4 }, // 鋸齒嶺
-  { peaks: [[0.40, 0.70, 0.38]], cols: 110, rows: 17, rough: 0.06, s: 5 },                            // 平緩長丘
-  { peaks: [[0.20, 1.0, 0.13], [0.55, 0.42, 0.28], [0.86, 0.34, 0.13]], cols: 104, rows: 30, rough: 0.07, s: 6 }, // 左高右長坡
-  { peaks: [[0.30, 0.62, 0.26], [0.70, 0.56, 0.24]], cols: 120, rows: 18, rough: 0.06, s: 7 }         // 低緩雙丘
-];
-function buildFsMtn(def) {
-  const cols = def.cols, rows = def.rows, seed = def.s;
-  const cv = document.createElement('canvas'); cv.width = cols * FS_U; cv.height = rows * FS_U;
-  const g = cv.getContext('2d');
-  const ridge = fsRidge(cols, rows, def.peaks, def.rough, seed);
-  const top = [], bot = [];
-  for (let x = 0; x < cols; x++) {
-    const u = (x + 0.5) / cols;
-    const foot = fsSmooth(Math.min(u, 1 - u) / 0.10);              // 山腳收尖，不留下方塊邊
-    const hh = Math.min(rows - 1, ridge[x] * (rows - 2)) * foot;
-    top.push(hh >= 2 ? Math.floor(rows - hh) : -1);
-    const fb = (hash(x >> 2, seed, 77) - 0.5) * 3;
-    const bb = Math.round((2 + fb) * foot);
-    bot.push(rows - 1 - Math.max(0, bb));                             // 底緣略不規則
-  }
-  // 受光面在左上：以相鄰山脊高低判斷坡向
-  for (let x = 0; x < cols; x++) {
-    if (top[x] < 0) continue;
-    const t = top[x], b = Math.max(t, bot[x]);
-    const tl = x > 3 && top[x - 4] >= 0 ? top[x - 4] : t + 4, tr = x < cols - 4 && top[x + 4] >= 0 ? top[x + 4] : t + 4;
-    const dz = tr - tl;                                               // >0：往右下降（左上光源→受光）；<0：往右上升（背光）
-    let lit = dz > 1.5 ? 1 : dz < -1.5 ? -1 : 0;
-    const topRow = Math.min(...top.filter(v => v >= 0));
-    for (let y = t; y <= b; y++) {
-      const depth = (y - t) / Math.max(1, b - t);                     // 0 山脊 → 1 山腳
-      const haze = 1 - (y - topRow) / Math.max(1, rows - topRow);     // 越高越被大氣霧化→越淡藍
-      let tone = 2 + (lit > 0 ? 1 : lit < 0 ? -1 : 0) - (depth > 0.55 ? 1 : 0);
-      let col = FS_MTN_TONE[Math.max(0, Math.min(4, tone))];
-      // 山脊邊緣亮線（受光）
-      if (y === t && lit > 0) col = FS_MTN_TONE[4];
-      else if (y === t && lit === 0 && hash(x, 1, seed) > 0.5) col = FS_MTN_TONE[3];
-      else if (y === t + 1 && lit > 0 && depth < 0.2) col = FS_MTN_TONE[3];
-      // 坡面細節：沿坡向下的短脊線（聚成小段）、樹叢小斑塊
-      const ridgeLine = hash(x, (y >> 2) + 40, seed * 13 + 5);
-      const clump = hash(x >> 1, y >> 1, seed * 17 + 9);
-      if (y - t < 5 && ridgeLine > 0.90 && lit > 0) col = FS_ROCK;
-      else if (ridgeLine > 0.955 && depth > 0.1 && depth < 0.8) col = FS_TREE;           // 陰影凹溝
-      else if (ridgeLine < 0.04 && lit > 0 && depth > 0.1 && depth < 0.7) col = FS_MTN_TONE[3]; // 受光小脊
-      else if (clump > 0.90 && depth > 0.35) col = FS_LEAF;                              // 樹叢
-      // 透明度：整體半透明；山腳溶入海面，越高略淡（霧化）
-      let a = 0.74;
-      a *= 1 - 0.22 * haze * (1 - depth * 0.5);
-      const footFade = fsSmooth((b - y + 1) / 5);
-      a *= 0.55 + 0.45 * footFade;
-      // 兩端漸隱
-      const u = (x + 0.5) / cols;
-      a *= fsSmooth(Math.min(u, 1 - u) / 0.07);
-      // 少量抖動噪點，避免色塊過平
-      if (hash(x >> 1, y >> 1, seed * 3 + 1) > 0.88 && depth > 0.2) a *= 0.85;
-      fsPaint(g, x, y, col, a);
-    }
-  }
-  g.globalAlpha = 1;
-  return { cv: cv, w: cols, h: rows, ax: cols / 2 };
-}
 /* 霧帶：水平、細長、不規則邊緣的層狀薄霧，分階透明＋抖動邊 */
 const FS_MIST_DEFS = [
   { len: 170, thick: 12, kind: 0, s: 11 }, { len: 230, thick: 16, kind: 1, s: 12 },
@@ -1939,7 +1861,6 @@ function buildFsMist(def) {
   return { cv: cv, w: cols, h: rows };
 }
 function ensureFarSil() {
-  if (!FS_MTN) FS_MTN = FS_MTN_DEFS.map(buildFsMtn);
   if (!FS_MIST) FS_MIST = FS_MIST_DEFS.map(buildFsMist);
 }
 function drawFsSprite(s, x, y, flip, scale, alpha) {
@@ -1954,15 +1875,6 @@ function drawFarSilStage1(scroll) {
   ensureFarSil();
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  // 遠山／島嶼（視差 0.32，間距 200，同舊版）
-  eachBand(scroll, 0.32, 200, (i, y) => {
-    const s = FS_MTN[Math.floor(hash(i, 21, 31) * FS_MTN.length)];
-    const flip = hash(i, 22, 32) < 0.5;
-    const sc = 0.8 + hash(i, 23, 33) * 0.45;
-    const w = s.cv.width * sc;
-    const x = -40 + hash(i, 1, 11) * (W - 80) + (90 + hash(i, 2, 12) * 180) / 2 - w / 2;
-    drawFsSprite(s, x, y + 8 - s.cv.height * sc, flip, sc, 0.85 + hash(i, 2, 12) * 0.15);
-  });
   // 霧帶（視差 0.2，間距 280，同舊版）
   eachBand(scroll, 0.2, 280, (i, y) => {
     const s = FS_MIST[Math.floor(hash(i, 31, 41) * FS_MIST.length)];
