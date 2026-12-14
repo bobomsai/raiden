@@ -1167,8 +1167,234 @@ function lerpCol(a, b, t) {
   return 'rgb(' + Math.round(lerp(pa[0], pb[0], t)) + ',' + Math.round(lerp(pa[1], pb[1], t)) + ',' + Math.round(lerp(pa[2], pb[2], t)) + ')';
 }
 
+/* ===== 第 1 關：預渲染地形點陣圖（海岸線 / 河岸 / 樹冠） =====
+   舊版以 32x32 大方格逐格填色；新版把第 1 關地形烘焙成分塊離屏畫布（每塊 W x 256 邏輯像素，裝置解析度），
+   海岸線、河岸以約 2 邏輯像素的小格取樣並用 Bayer 抖動柔化邊緣，另加浪花白邊與淺水帶；
+   樹冠改為多種類不規則像素樹（預先繪成小精靈圖）。繪製時只做整數裝置像素偏移的 drawImage，
+   會動的海浪紋仍每幀疊畫。 */
+const S1T_CH = 256, S1T_BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+let s1tRes = 0, s1tPX = 4, s1tTU = 2, s1tImg = null, s1tU32 = null;
+const s1tChunks = new Map(), s1tSprites = new Map();
+function s1tHex(hex) { const n = parseInt(hex.slice(1), 16); return ((255 << 24) | ((n & 255) << 16) | (((n >> 8) & 255) << 8) | ((n >> 16) & 255)) >>> 0; }
+const S1T_COL = {
+  deep: ['#1b4f8a', '#1b508b', '#1c518c'].map(s1tHex), mid: s1tHex('#22669a'), shallow: s1tHex('#2a78a8'), lsh: s1tHex('#3b92bd'), foam: s1tHex('#e4f3f1'), foam2: s1tHex('#a9d8e6'),
+  wet: s1tHex('#c6b06a'), sand: [s1tHex('#d8c27a'), s1tHex('#d2bb72')], speck: s1tHex('#bfa964'), scrub: s1tHex('#a0a858'),
+  floor: [s1tHex('#2f6b2a'), s1tHex('#2b6326')], river: s1tHex('#2a6fa0'), riverL: s1tHex('#3d88b5'), mud: s1tHex('#4a6838')
+};
+function s1tShore(x) { return 1216 + 40 * Math.sin(x * 0.015) + 20 * Math.sin(x * 0.05 + 1); } // 與舊版 shore +16（舊版以格子底邊取樣）
+function s1tRiverX(d) { d -= 16; return W / 2 + 130 * Math.sin(d * 0.0035) + 30 * Math.sin(d * 0.011); }
+function s1tRng(seed) { let a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function s1tHalfW(v) { if (v >= 84) return 26; const t = (84 - v) / 20; return 26 * Math.sqrt(Math.max(0, 1 - t * t)); } // 河口圓頭
+function s1tForestAt(x, d) { const v = d - s1tShore(x); return v >= 62 && (s1tHalfW(v) - Math.abs(x - s1tRiverX(d))) < 3; }
+function s1tWaterType(x, d) { const v = d - s1tShore(x); if (v <= -20) return v < -70 ? 0 : 1; if (v >= 90 && 26 - Math.abs(x - s1tRiverX(d)) > 9) return 1; return -1; }
+function s1tEnsureRes() {
+  if (s1tRes === RES) return;
+  s1tRes = RES; s1tChunks.clear(); s1tSprites.clear(); s1tImg = null; s1tU32 = null;
+  s1tPX = Math.max(2, Math.round(RES * 2)); s1tTU = Math.max(2, Math.round(RES * 1.1));
+}
+
+/* --- 樹冠精靈：5 種樹型，皆為破碎外緣 + 偏移內冠 + 零星葉片像素 --- */
+function s1tMakeTree(type, R, seed) {
+  const TU = s1tTU, ru = R * 1.12 * RES / TU, rnd = s1tRng(seed);
+  const N = Math.ceil(ru * 3.3) + 8, cx = N / 2, cy = N / 2;
+  const A = [0.10 + rnd() * 0.08, 0.08 + rnd() * 0.07, 0.05 + rnd() * 0.06], P = [rnd() * TAU, rnd() * TAU, rnd() * TAU];
+  const sgn = rnd() < 0.5 ? -1 : 1;
+  let blobs, hx, hy, hrx, hry, sh = 3;
+  if (type === 0) { blobs = [{ ox: 0, oy: 0, rx: ru, ry: ru * 0.95, ex: 2 }]; hx = (-0.3 + (rnd() - 0.5) * 0.3) * ru; hy = -0.28 * ru; hrx = hry = 0.55 * ru; }
+  else if (type === 1) { const sw = (rnd() - 0.5) * 0.5 * ru; blobs = [{ ox: 0, oy: 0.2 * ru, rx: 0.42 * ru, ry: 1.3 * ru, ex: 2 }, { ox: sw, oy: -0.7 * ru, rx: 0.33 * ru, ry: 0.75 * ru, ex: 2 }]; hx = -0.1 * ru + sw * 0.4; hy = -0.45 * ru; hrx = 0.22 * ru; hry = 0.75 * ru; sh = 4; }
+  else if (type === 2) { blobs = [{ ox: 0, oy: 0.08 * ru, rx: 1.45 * ru, ry: 0.7 * ru, ex: 4 }, { ox: -0.95 * ru, oy: -0.05 * ru, rx: 0.5 * ru, ry: 0.45 * ru, ex: 2 }, { ox: 0.95 * ru, oy: 0.15 * ru, rx: 0.48 * ru, ry: 0.42 * ru, ex: 2 }]; hx = (-0.25 + (rnd() - 0.5) * 0.4) * ru; hy = -0.2 * ru; hrx = 1.0 * ru; hry = 0.34 * ru; }
+  else if (type === 3) { blobs = []; const a0 = rnd() * TAU, n = 4 + (rnd() < 0.5 ? 1 : 0); for (let i = 0; i < n; i++) { const a = a0 + i * TAU / n + (rnd() - 0.5) * 0.5, dd = (0.55 + rnd() * 0.15) * ru; blobs.push({ ox: Math.cos(a) * dd, oy: Math.sin(a) * dd, rx: (0.36 + rnd() * 0.08) * ru, ry: (0.36 + rnd() * 0.08) * ru, ex: 2 }); } hx = -0.35 * ru; hy = -0.35 * ru; hrx = hry = 0.4 * ru; }
+  else { const rot = sgn * (0.5 + rnd() * 0.3); blobs = [{ ox: sgn * 0.35 * ru, oy: -0.2 * ru, rx: 1.05 * ru, ry: 0.55 * ru, ex: 2, rot }, { ox: -sgn * 0.6 * ru, oy: 0.45 * ru, rx: 0.45 * ru, ry: 0.4 * ru, ex: 2 }]; hx = sgn * 0.5 * ru; hy = -0.35 * ru; hrx = 0.6 * ru; hry = 0.3 * ru; }
+  const mask = new Uint8Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const px = x + 0.5 - cx, py = y + 0.5 - cy;
+    let best = -9;
+    for (const b of blobs) {
+      let dx = px - b.ox, dy = py - b.oy; if (b.rot) { const cr = Math.cos(b.rot), sr = Math.sin(b.rot), t2 = dx * cr + dy * sr; dy = -dx * sr + dy * cr; dx = t2; } const th = Math.atan2(dy, dx);
+      const ex = b.ex, dist = ex === 2 ? Math.sqrt((dx / b.rx) * (dx / b.rx) + (dy / b.ry) * (dy / b.ry)) : Math.pow(Math.pow(Math.abs(dx) / b.rx, ex) + Math.pow(Math.abs(dy) / b.ry, ex), 1 / ex);
+      const edge = 1 + A[0] * Math.sin(th + P[0]) + A[1] * Math.sin(2 * th + P[1]) + A[2] * Math.sin(3 * th + P[2]);
+      const s = edge - dist; if (s > best) best = s;
+    }
+    const rr = hash(x, y, seed);
+    let on = best > 0;
+    if (on && best < 0.2 && rr < 0.4 * (1 - best / 0.2) + 0.12) on = false;          // 外緣破碎
+    else if (!on && best > -0.16 && rr < 0.22) on = true;                                // 外緣凸出的碎塊
+    mask[y * N + x] = on ? 1 : 0;
+  }
+  const out = new Uint32Array(N * N), at = (x, y) => (x < 0 || y < 0 || x >= N || y >= N) ? 0 : mask[y * N + x];
+  const SHADOW = s1tHex('#1d4719'), BASE = s1tHex('#2f7429'), MIDC = s1tHex('#47963a'), LIGHT = s1tHex('#78c75e'), DARK = s1tHex('#2b6a26'), EDGE = s1tHex('#25601f'), LEAF = s1tHex('#7cc468'), LEAF2 = s1tHex('#9bdc86'), LEAFD = s1tHex('#1f5a1d');
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (mask[y * N + x]) { const sx = x + sh, sy = y + sh; if (sx < N && sy < N && !mask[sy * N + sx]) out[sy * N + sx] = SHADOW; }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (!mask[y * N + x]) continue;
+    const px = x + 0.5 - cx, py = y + 0.5 - cy;
+    const L = 1 - Math.sqrt(((px - hx) / hrx) * ((px - hx) / hrx) + ((py - hy) / hry) * ((py - hy) / hry)) + ((S1T_BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 - 0.5) * 0.3;
+    let col = L > 0.42 ? LIGHT : L > 0.02 ? MIDC : BASE;
+    const r2 = hash(x, y, seed + 5);
+    if (r2 < 0.07 && L < 0.4) col = DARK; else if (r2 > 0.95) col = MIDC;
+    const edgeP = !at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1);
+    if (edgeP && (px + py) > 0.2 * ru) col = EDGE;
+    out[y * N + x] = col;
+  }
+  for (let i = 0, n = 3 + Math.floor(rnd() * 4); i < n; i++) { // 零星葉片像素（多在左上亮、右下暗）
+    const a = rnd() * TAU, d = (1.05 + rnd() * 0.3) * ru * (type === 2 ? 1.05 : 0.9), x = Math.floor(cx + Math.cos(a) * d * (type === 1 ? 0.55 : 1)), y = Math.floor(cy + Math.sin(a) * d * (type === 2 ? 0.7 : type === 1 ? 1.2 : 1));
+    if (x >= 0 && y >= 0 && x < N && y < N && !mask[y * N + x]) out[y * N + x] = (Math.cos(a) + Math.sin(a) < 0.1) ? LEAF : LEAFD;
+  }
+  for (let i = 0; i < 3; i++) { const x = Math.floor(cx + hx + (rnd() - 0.5) * hrx * 1.4), y = Math.floor(cy + hy + (rnd() - 0.5) * hry * 1.4); if (x >= 0 && y >= 0 && x < N && y < N && mask[y * N + x]) out[y * N + x] = LEAF2; }
+  const small = document.createElement('canvas'); small.width = small.height = N;
+  const sg = small.getContext('2d'), img = sg.createImageData(N, N); new Uint32Array(img.data.buffer).set(out); sg.putImageData(img, 0, 0);
+  const cv = document.createElement('canvas'); cv.width = cv.height = N * TU;
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(small, 0, 0, N * TU, N * TU);
+  return { cv, cx: cx * TU, cy: cy * TU };
+}
+function s1tTreeSprite(type, ri, vs) {
+  const key = type * 100 + ri * 10 + vs; let s = s1tSprites.get(key);
+  if (!s) { s = s1tMakeTree(type, 6.5 + ri, 9100 + key * 13); s1tSprites.set(key, s); }
+  return s;
+}
+
+/* --- 地形分塊烘焙 --- */
+function s1tBake(k) {
+  const Wd = Math.round(W * RES), CHd = Math.round(S1T_CH * RES), PX = s1tPX, topD = (k + 1) * S1T_CH;
+  const cv = document.createElement('canvas'); cv.width = Wd; cv.height = CHd;
+  const g = cv.getContext('2d');
+  const rLo = Math.floor(k * S1T_CH / TILE) - 1, rHi = Math.ceil(topD / TILE) + 1;
+  const tc = [];
+  let anyLow = false;
+  for (let r = rLo; r <= rHi; r++) for (let c = 0; c < COLS; c++) { const t = terrain1(r, c); tc.push(t); if (t <= 4 && r * TILE < topD && (r + 1) * TILE > k * S1T_CH) anyLow = true; }
+  if (anyLow) {
+    if (!s1tImg || s1tImg.width !== Wd || s1tImg.height !== CHd) { s1tImg = g.createImageData(Wd, CHd); s1tU32 = new Uint32Array(s1tImg.data.buffer); }
+    const u32 = s1tU32, nbx = Math.ceil(Wd / PX), xs = new Float32Array(nbx), shr = new Float32Array(nbx), CO = S1T_COL;
+    for (let b = 0; b < nbx; b++) { xs[b] = (b * PX + PX / 2) / RES; shr[b] = s1tShore(xs[b]); }
+    const u0 = k * CHd, u1 = (k + 1) * CHd - 1;
+    for (let by = Math.floor(u0 / PX), byHi = Math.floor(u1 / PX); by <= byHi; by++) {
+      const d = (by * PX + PX / 2) / RES, rx = s1tRiverX(d), ulo = Math.max(by * PX, u0), uhi = Math.min(by * PX + PX - 1, u1);
+      for (let b = 0; b < nbx; b++) {
+        const x = xs[b], jt = ((S1T_BAYER[(by & 3) * 4 + (b & 3)] + 0.5) / 16 - 0.5) * 3.4 + (hash(b, by, 77) - 0.5) * 1.4, v = d + jt - shr[b];
+        let col;
+        if (v < 0) {
+          const w = -v;
+          if (w > 76) col = CO.deep[Math.floor(hash(b >> 3, by >> 3, 5) * 3)];
+          else if (w > 64) col = CO.mid;
+          else if (w > 14) col = CO.shallow;
+          else if (w > 3.2) col = CO.lsh;
+          else col = hash(b, by, 78) < 0.78 ? CO.foam : CO.foam2;
+        } else if (v < 64) {
+          if (v < 3.2) col = hash(b, by, 78) < 0.2 ? CO.foam : CO.wet;
+          else if (v >= 54) col = CO.scrub;
+          else col = hash(b, by, 79) > 0.975 ? CO.speck : CO.sand[hash(b >> 3, by >> 3, 6) < 0.5 ? 0 : 1];
+        } else {
+          const rd = s1tHalfW(v) - Math.abs(x + jt * 1.2 - rx);
+          if (rd > 5) col = CO.river; else if (rd > 0) col = CO.riverL; else if (rd > -2.6) col = CO.mud;
+          else col = CO.floor[hash(b >> 3, by >> 3, 8) < 0.5 ? 0 : 1];
+        }
+        const i0 = b * PX, i1 = Math.min(i0 + PX, Wd);
+        for (let u = ulo; u <= uhi; u++) { const row = (CHd - 1 - (u - u0)) * Wd; for (let i = i0; i < i1; i++) u32[row + i] = col; }
+      }
+    }
+    g.putImageData(s1tImg, 0, 0);
+  }
+  // 原有的格子地形（農田 / 道路 / 城區，第 5~8 類）維持舊畫法
+  g.setTransform(RES, 0, 0, RES, 0, 0);
+  const tileY = (r) => topD - (r + 1) * TILE;
+  for (let r = rLo; r <= rHi; r++) for (let c = 0; c < COLS; c++) {
+    const t = tc[(r - rLo) * COLS + c]; if (t < 5) continue;
+    const x = c * TILE, y = tileY(r), h = hash(r, c);
+    g.fillStyle = t === 5 ? '#545654' : t === 6 ? FIELD_COLS[Math.floor(hash(r >> 2, c >> 1, 3) * FIELD_COLS.length)] : t === 7 ? (h < 0.5 ? '#6e7470' : '#6a706c') : '#474b49';
+    g.fillRect(x, y, TILE + 1, TILE + 1);
+  }
+  for (let r = rLo; r <= rHi; r++) for (let c = 0; c < COLS; c++) {
+    const t = tc[(r - rLo) * COLS + c]; if (t < 5) continue;
+    const x = c * TILE, y = tileY(r), h = hash(r, c);
+    if (t === 5) {
+      g.fillStyle = '#6f716f'; g.fillRect(x + 1, y, 2, TILE + 1); g.fillRect(x + TILE - 3, y, 2, TILE + 1);
+      if (r % 2 === 0) { g.fillStyle = '#e0c040'; g.fillRect(x + 15, y + 4, 3, 14); }
+    } else if (t === 6) {
+      g.fillStyle = 'rgba(0,0,0,0.12)';
+      for (let q = 0; q < 4; q++) g.fillRect(x, y + 4 + q * 8, TILE + 1, 2);
+      if (hash(r, c, 7) > 0.93) {
+        g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x + 9, y + 9, 18, 16);
+        g.fillStyle = '#e4dccb'; g.fillRect(x + 6, y + 6, 18, 16);
+        g.fillStyle = '#a83a2a'; g.fillRect(x + 6, y + 6, 18, 8);
+        g.fillStyle = '#c24a35'; g.fillRect(x + 6, y + 6, 18, 3);
+      }
+    } else if (t === 7) {
+      g.strokeStyle = '#5c625e'; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, TILE, TILE);
+      const hv = hash(r, c, 9);
+      if (hv > 0.9) {
+        g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x + 6, y + 6, 28, 22);
+        g.fillStyle = '#8d928b'; g.fillRect(x + 2, y + 2, 28, 22);
+        g.fillStyle = '#7b8079'; for (let q = 0; q < 4; q++) g.fillRect(x + 2, y + 4 + q * 5, 28, 2);
+      } else if (hv > 0.82) {
+        g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.arc(x + 19, y + 19, 10, 0, TAU); g.fill();
+        g.fillStyle = '#b8b8a8'; g.beginPath(); g.arc(x + 16, y + 16, 10, 0, TAU); g.fill();
+        g.fillStyle = '#9a9a8c'; g.beginPath(); g.arc(x + 16, y + 16, 5, 0, TAU); g.fill();
+      } else if (hv < 0.05) {
+        g.fillStyle = 'rgba(30,30,30,0.5)'; g.beginPath(); g.arc(x + 16, y + 16, 9, 0, TAU); g.fill();
+      }
+    } else {
+      const cx = W / 2;
+      if (x <= cx && x + TILE > cx && r % 3 === 0) { g.fillStyle = '#e8e8e8'; g.fillRect(cx - 2, y + 4, 4, 20); }
+      if (Math.abs(x + 16 - (cx - 56)) < 17) { g.fillStyle = '#d8d8d8'; g.fillRect(cx - 62, y, 3, TILE + 1); }
+      if (Math.abs(x + 16 - (cx + 56)) < 17) { g.fillStyle = '#d8d8d8'; g.fillRect(cx + 59, y, 3, TILE + 1); }
+    }
+  }
+  // 樹木（依舊版的種子位置：每格 3 棵；型態 / 大小由雜湊決定，固定不閃爍）
+  const trees = [], waves = [];
+  for (let r = rLo; r <= rHi; r++) for (let c = 0; c < COLS; c++) {
+    const t = tc[(r - rLo) * COLS + c], y = tileY(r);
+    if (t >= 2 && t <= 4) for (let q = 0; q < 3; q++) {
+      const tx = c * TILE + hash(r, c, 10 + q) * 30, ty = y + hash(r, c, 20 + q) * 30, rr = 6 + hash(r, c, 30 + q) * 5;
+      if (!s1tForestAt(tx, topD - ty)) continue;
+      const u = hash(r, c, 40 + q), type = u < 0.28 ? 0 : u < 0.42 ? 1 : u < 0.62 ? 2 : u < 0.82 ? 3 : 4;
+      trees.push({ tx, ty, s: s1tTreeSprite(type, Math.min(4, Math.floor(rr - 6)), hash(r, c, 50 + q) < 0.5 ? 0 : 1) });
+    }
+    if (t === 0 || t === 1 || t === 3) {
+      const h = hash(r, c);
+      if (h > 0.55) {
+        const wx = c * TILE + 16, wd = (r + 1) * TILE - 16 - h * 10;
+        if (wd >= k * S1T_CH && wd < topD) { const ty2 = s1tWaterType(wx, wd); if (ty2 >= 0) waves.push(wx, wd, h, ty2); }
+      }
+    }
+  }
+  trees.sort((a, b) => a.ty - b.ty);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  for (const T of trees) g.drawImage(T.s.cv, Math.round(T.tx * RES - T.s.cx), Math.round(T.ty * RES - T.s.cy));
+  return { k, cv, waves: new Float32Array(waves), bytes: Wd * CHd * 4 };
+}
+function s1tGet(k) { let c = s1tChunks.get(k); if (!c) { c = s1tBake(k); s1tChunks.set(k, c); } return c; }
+function s1TerrainStats() { let b = 0; for (const c of s1tChunks.values()) b += c.bytes; return { chunks: s1tChunks.size, bytes: b, sprites: s1tSprites.size, PX: s1tPX, TU: s1tTU, RES }; }
+function drawTerrainS1(scroll, time) {
+  s1tEnsureRes();
+  const kLo = Math.floor(scroll / S1T_CH), kHi = Math.floor((scroll + H) / S1T_CH);
+  const vis = [];
+  for (let k = kLo; k <= kHi; k++) vis.push(s1tGet(k));
+  const title = typeof state !== 'undefined' && state === 'title';
+  if (!s1tChunks.has(kHi + 1) && (title ? kHi + 1 <= 8 : true)) s1tGet(kHi + 1); // 每幀最多預烘一塊
+  if (!title) for (const k of Array.from(s1tChunks.keys())) if (k < kLo - 1 || k > kHi + 2) s1tChunks.delete(k);
+  const m = ctx.getTransform(), sm = ctx.imageSmoothingEnabled;
+  ctx.setTransform(1, 0, 0, 1, m.e, m.f); ctx.imageSmoothingEnabled = false;
+  for (const ch of vis) ctx.drawImage(ch.cv, 0, Math.round((H - ((ch.k + 1) * S1T_CH - scroll)) * RES));
+  ctx.setTransform(m); ctx.imageSmoothingEnabled = sm;
+  // 會動的海浪紋：每幀疊畫（兩種顏色各一次 stroke）
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.strokeStyle = pass === 0 ? 'rgba(120,180,240,0.45)' : 'rgba(200,235,255,0.5)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (const ch of vis) {
+      const w = ch.waves;
+      for (let i = 0; i < w.length; i += 4) {
+        if ((w[i + 3] === 0 ? 0 : 1) !== pass) continue;
+        const y = Math.round((H - (w[i + 1] - scroll)) * RES) / RES; if (y < -10 || y > H + 10) continue;
+        const cx = w[i] + Math.sin(time * 1.5 + w[i + 2] * 20) * 4;
+        ctx.moveTo(cx + 6 * Math.cos(Math.PI * 1.15), y + 6 * Math.sin(Math.PI * 1.15));
+        ctx.arc(cx, y, 6, Math.PI * 1.15, Math.PI * 1.85);
+      }
+    }
+    ctx.stroke();
+  }
+}
+
 function drawTerrain(scroll, time) {
   if (CUR_STAGE >= 6) { drawTerrainX(scroll, time); return; }
+  if (CUR_STAGE === 1 && scroll >= 0 && isFinite(scroll)) { drawTerrainS1(scroll, time); return; }
   const r0 = Math.floor(scroll / TILE) - (CUR_STAGE === 3 ? 3 : 0), r1 = Math.floor((scroll + H) / TILE) + 1;
   const cells = [];
   for (let r = r0; r <= r1; r++) {
