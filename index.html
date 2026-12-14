@@ -2416,11 +2416,64 @@ function updateFx(dt, scrollSpeed) {
   flashScreen = Math.max(0, flashScreen - dt * 2.5);
   hudHit = Math.max(0, hudHit - dt * 2.2);
 }
-function drawDecals() {
-  for (const d of decals) {
-    ctx.fillStyle = 'rgba(25,20,15,' + d.a + ')';
-    ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r, d.r * 0.8, 0, 0, TAU); ctx.fill();
+/* ===== 地面焦痕：預烘焙的不規則像素焦痕（顏色、橢圓範圍與原本相同；永久留在地面，捲出畫面才移除） ===== */
+const SCORCH_VARIANTS = 8, scorchCache = new Map();
+let scorchRes = 0, scorchSeq = 0;
+function makeScorchSprite(r, v) {
+  const U = Math.max(1, Math.round(RES)), R = RES;
+  const rx = r * R, ry = r * 0.8 * R;
+  const pad = 6 * U + 2;
+  const cw = Math.ceil((rx + pad) * 2 / U) * U, ch = Math.ceil((ry + pad) * 2 / U) * U;
+  const nw = Math.round(cw / U), nh = Math.round(ch / U);
+  const small = document.createElement('canvas'); small.width = nw; small.height = nh;
+  const sg = small.getContext('2d'), img = sg.createImageData(nw, nh), px = img.data;
+  const rnd = s1tRng(4200 + v * 977 + Math.round(r * 10) * 31);
+  const A = [0.08 + rnd() * 0.1, 0.06 + rnd() * 0.1, 0.04 + rnd() * 0.08], P = [rnd() * TAU, rnd() * TAU, rnd() * TAU];
+  const lobes = []; for (let i = 0, n = 2 + Math.floor(rnd() * 3); i < n; i++) lobes.push([rnd() * TAU, 0.12 + rnd() * 0.16, 0.25 + rnd() * 0.3]);
+  const cx = cw / 2, cy = ch / 2;
+  for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) {
+    const nx = ((x + 0.5) * U - cx) / rx, ny = ((y + 0.5) * U - cy) / ry;
+    const d = Math.sqrt(nx * nx + ny * ny), th = Math.atan2(ny, nx);
+    let edge = 1 + A[0] * Math.sin(th + P[0]) + A[1] * Math.sin(3 * th + P[1]) + A[2] * Math.sin(5 * th + P[2]);
+    for (const L of lobes) { const da = Math.atan2(Math.sin(th - L[0]), Math.cos(th - L[0])); edge += L[1] * Math.exp(-(da * da) / (L[2] * L[2])); }
+    const rr = hash(x >> 1, y >> 1, v * 7 + 11);
+    let a = 0;
+    if (d < edge * 0.5) a = 1;
+    else if (d < edge * 0.82) a = rr < 0.9 ? 1 : 0;
+    else if (d < edge) a = rr < 0.72 - 0.5 * (d - edge * 0.82) / (edge * 0.18) ? 1 : 0;
+    else if (d < edge + 0.32) { const k = (d - edge) / 0.32; if (rr < 0.2 * (1 - k)) a = 0.8; }
+    if (!a) continue;
+    const i = (y * nw + x) * 4;
+    px[i] = 25; px[i + 1] = 20; px[i + 2] = 15; px[i + 3] = Math.round(255 * 0.55 * a);
   }
+  for (let i = 0, n = 4 + Math.floor(rnd() * 5); i < n; i++) {
+    const th = rnd() * TAU, dd = 1.12 + rnd() * 0.35;
+    const x = Math.floor((cx + Math.cos(th) * dd * rx) / U), y = Math.floor((cy + Math.sin(th) * dd * ry) / U);
+    if (x < 0 || y < 0 || x >= nw || y >= nh) continue;
+    const j = (y * nw + x) * 4; px[j] = 25; px[j + 1] = 20; px[j + 2] = 15; px[j + 3] = Math.round(255 * 0.55 * 0.8);
+  }
+  sg.putImageData(img, 0, 0);
+  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(small, 0, 0, cw, ch);
+  return { cv, hw: cw / 2 / R, hh: ch / 2 / R };
+}
+function scorchSprite(r, v) {
+  if (scorchRes !== RES) { scorchRes = RES; scorchCache.clear(); }
+  const key = Math.round(r * 2) + '_' + v; let s = scorchCache.get(key);
+  if (!s) { s = makeScorchSprite(Math.round(r * 2) / 2, v); scorchCache.set(key, s); }
+  return s;
+}
+function drawDecals() {
+  if (!decals.length) return;
+  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  for (const d of decals) {
+    if (d.v === undefined) { d.v = (scorchSeq = (scorchSeq + 1) % SCORCH_VARIANTS); d.fx = Math.random() < 0.5 ? -1 : 1; d.fy = Math.random() < 0.5 ? -1 : 1; }
+    const s = scorchSprite(d.r, d.v);
+    const flip = !(d.fx === 1 && d.fy === 1);
+    if (flip) { ctx.save(); ctx.translate(d.x, d.y); ctx.scale(d.fx, d.fy); ctx.drawImage(s.cv, -s.hw, -s.hh, s.hw * 2, s.hh * 2); ctx.restore(); }
+    else ctx.drawImage(s.cv, d.x - s.hw, d.y - s.hh, s.hw * 2, s.hh * 2);
+  }
+  ctx.imageSmoothingEnabled = sm;
 }
 function drawFx() {
   for (const p of particles) {
