@@ -1345,21 +1345,31 @@ function s1tBake(k) {
     if (t >= 2 && t <= 4) for (let q = 0; q < 3; q++) {
       const tx = c * TILE + hash(r, c, 10 + q) * 30, ty = y + hash(r, c, 20 + q) * 30, rr = 6 + hash(r, c, 30 + q) * 5;
       if (!s1tForestAt(tx, topD - ty)) continue;
-      const u = hash(r, c, 40 + q), type = u < 0.28 ? 0 : u < 0.42 ? 1 : u < 0.62 ? 2 : u < 0.82 ? 3 : 4;
+      const u = hash(r, c, 40 + q), type = u < 0.35 ? 0 : u < 0.525 ? 1 : u < 0.775 ? 3 : 4;
       trees.push({ tx, ty, s: s1tTreeSprite(type, Math.min(4, Math.floor(rr - 6)), hash(r, c, 50 + q) < 0.5 ? 0 : 1) });
     }
-    if (t === 0 || t === 1 || t === 3) {
-      const h = hash(r, c);
-      if (h > 0.55) {
-        const wx = c * TILE + 16, wd = (r + 1) * TILE - 16 - h * 10;
-        if (wd >= k * S1T_CH && wd < topD) { const ty2 = s1tWaterType(wx, wd); if (ty2 >= 0) waves.push(wx, wd, h, ty2); }
-      }
+  }
+  const foam = [], spark = [], GR = 18;
+  const dLo = k * S1T_CH, dHi = topD;
+  for (let gy = Math.floor(dLo / GR); gy <= Math.floor((dHi - 0.001) / GR); gy++) for (let gx = 0; gx < Math.ceil(W / GR); gx++) {
+    const fx = gx * GR + 2 + hash(gx, gy, 301) * (GR - 4), fd = gy * GR + 2 + hash(gx, gy, 302) * (GR - 4);
+    if (fd < dLo || fd >= dHi) continue;
+    const wt = s1tWaterType(fx, fd); if (wt < 0) continue;
+    const r0 = hash(gx, gy, 303);
+    if (r0 < 0.34) { // 像素浪花：短橫線 + 附帶亮點
+      const len = 3 + Math.floor(hash(gx, gy, 304) * 7), br = hash(gx, gy, 305), ph = hash(gx, gy, 306) * TAU;
+      const seg = len > 5 && hash(gx, gy, 307) < 0.45 ? 2 + Math.floor(hash(gx, gy, 308) * (len - 4)) : 0; // 斷開的兩段
+      const dot = hash(gx, gy, 309) < 0.55 ? Math.floor(hash(gx, gy, 310) * (len + 4)) - 2 : -99;
+      const dotY = hash(gx, gy, 311) < 0.5 ? -2 : 2;
+      foam.push(fx, fd, len, br, ph, seg, dot, dotY, wt);
+    } else if (r0 > 0.80) { // 波光閃點
+      spark.push(fx, fd, hash(gx, gy, 312) * 4, hash(gx, gy, 313), hash(gx, gy, 314) < 0.5 ? 0 : 1, wt);
     }
   }
   trees.sort((a, b) => a.ty - b.ty);
   g.setTransform(1, 0, 0, 1, 0, 0);
   for (const T of trees) g.drawImage(T.s.cv, Math.round(T.tx * RES - T.s.cx), Math.round(T.ty * RES - T.s.cy));
-  return { k, cv, waves: new Float32Array(waves), bytes: Wd * CHd * 4 };
+  return { k, cv, foam: new Float32Array(foam), spark: new Float32Array(spark), bytes: Wd * CHd * 4 };
 }
 function s1tGet(k) { let c = s1tChunks.get(k); if (!c) { c = s1tBake(k); s1tChunks.set(k, c); } return c; }
 function s1TerrainStats() { let b = 0; for (const c of s1tChunks.values()) b += c.bytes; return { chunks: s1tChunks.size, bytes: b, sprites: s1tSprites.size, PX: s1tPX, TU: s1tTU, RES }; }
@@ -1375,21 +1385,41 @@ function drawTerrainS1(scroll, time) {
   ctx.setTransform(1, 0, 0, 1, m.e, m.f); ctx.imageSmoothingEnabled = false;
   for (const ch of vis) ctx.drawImage(ch.cv, 0, Math.round((H - ((ch.k + 1) * S1T_CH - scroll)) * RES));
   ctx.setTransform(m); ctx.imageSmoothingEnabled = sm;
-  // 會動的海浪紋：每幀疊畫（兩種顏色各一次 stroke）
-  for (let pass = 0; pass < 2; pass++) {
-    ctx.strokeStyle = pass === 0 ? 'rgba(120,180,240,0.45)' : 'rgba(200,235,255,0.5)'; ctx.lineWidth = 2; ctx.beginPath();
-    for (const ch of vis) {
-      const w = ch.waves;
-      for (let i = 0; i < w.length; i += 4) {
-        if ((w[i + 3] === 0 ? 0 : 1) !== pass) continue;
-        const y = Math.round((H - (w[i + 1] - scroll)) * RES) / RES; if (y < -10 || y > H + 10) continue;
-        const cx = w[i] + Math.sin(time * 1.5 + w[i + 2] * 20) * 4;
-        ctx.moveTo(cx + 6 * Math.cos(Math.PI * 1.15), y + 6 * Math.sin(Math.PI * 1.15));
-        ctx.arc(cx, y, 6, Math.PI * 1.15, Math.PI * 1.85);
+  // 像素浪花與波光：每幀疊畫，只用 fillRect（以裝置像素為單位，整數對齊）
+  const m2 = ctx.getTransform(), sm2 = ctx.imageSmoothingEnabled;
+  ctx.setTransform(1, 0, 0, 1, m2.e, m2.f); ctx.imageSmoothingEnabled = false;
+  const U = Math.max(1, Math.round(RES)), inv = 1 / RES;
+  const snap = (v) => Math.round(v * RES);
+  for (const ch of vis) {
+    const f = ch.foam;
+    for (let i = 0; i < f.length; i += 9) {
+      const y = H - (f[i + 1] - scroll); if (y < -6 || y > H + 6) continue;
+      const ph = f[i + 4], tw = 0.5 + 0.5 * Math.sin(time * 0.9 + ph);
+      if (tw < 0.18) continue; // 慢慢閃爍
+      const x = f[i] + Math.sin(time * 0.45 + ph) * 2.5; // 慢慢左右漂
+      const a = (0.22 + 0.38 * tw) * (0.55 + 0.45 * f[i + 3]);
+      ctx.fillStyle = (f[i + 8] === 1 ? 'rgba(210,238,250,' : 'rgba(160,205,240,') + a.toFixed(3) + ')';
+      const len = f[i + 2], seg = f[i + 5], X = snap(x - len / 2), Y = snap(y);
+      if (seg > 0) { ctx.fillRect(X, Y, seg * U, U); const s2 = seg + 2; ctx.fillRect(X + s2 * U, Y, (len - s2) * U, U); }
+      else ctx.fillRect(X, Y, len * U, U);
+      if (f[i + 6] > -90) ctx.fillRect(X + f[i + 6] * U, Y + f[i + 7] * U, U, U);
+    }
+    const sp = ch.spark;
+    for (let i = 0; i < sp.length; i += 6) {
+      const y = H - (sp[i + 1] - scroll); if (y < -4 || y > H + 4) continue;
+      const period = 1.6 + sp[i + 3] * 1.8, phs = ((time / period) + sp[i + 2]) % 1;
+      if (phs > 0.32) continue; // 只在一小段時間亮起
+      const k2 = Math.sin(phs / 0.32 * Math.PI), a = 0.35 + 0.55 * k2;
+      const X = snap(sp[i]), Y = snap(y);
+      ctx.fillStyle = (sp[i + 4] ? 'rgba(255,255,255,' : 'rgba(190,240,255,') + a.toFixed(3) + ')';
+      ctx.fillRect(X, Y, U, U);
+      if (k2 > 0.75) { // 最亮時加十字光芒
+        ctx.fillStyle = (sp[i + 4] ? 'rgba(255,255,255,' : 'rgba(190,240,255,') + (a * 0.45).toFixed(3) + ')';
+        ctx.fillRect(X - U, Y, U, U); ctx.fillRect(X + U, Y, U, U); ctx.fillRect(X, Y - U, U, U); ctx.fillRect(X, Y + U, U, U);
       }
     }
-    ctx.stroke();
   }
+  ctx.setTransform(m2); ctx.imageSmoothingEnabled = sm2;
 }
 
 function drawTerrain(scroll, time) {
