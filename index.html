@@ -2495,6 +2495,7 @@ function floatText(x, y, str, col) { texts.push({ x, y, str, col: col || '#fff',
 
 function updateFx(dt, scrollSpeed) {
   capFx();
+  if (DEBRIS.length) updateDebris(dt, scrollSpeed);
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     if (p.delay > 0) { p.delay -= dt; continue; }
@@ -2637,6 +2638,197 @@ function drawFx() {
   ctx.globalAlpha = 1;
 }
 resizeCanvas();
+
+/* ===== 第一關頭目：爆炸碎片飛散 / 零件被打爆時碎片墜落地面 ===== */
+const DEBRIS = [];
+const DEB_MAX = 150;
+let debSpr = null, debSprKey = '';
+function debBoss1On() { return CUR_STAGE === 1 && typeof BOSS1 !== 'undefined' && typeof S1GFX !== 'undefined'; }
+function debHullName(b) { return b && b.form >= 3 ? 'boss3' : b && b.form >= 2 ? 'boss2' : 'boss1'; }
+function debMkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+/* 從來源點陣圖切出一塊不規則碎片：不規則多邊形遮罩、亮邊、暗邊、燒焦缺口 */
+function debCut(src, sx, sy, w, h, seed, opt) {
+  opt = opt || {};
+  const pad = 1, cw = w + pad * 2, ch = h + pad * 2;
+  const c = debMkCanvas(cw, ch), g = c.getContext('2d');
+  g.drawImage(src, sx, sy, w, h, pad, pad, w, h);
+  const img = g.getImageData(0, 0, cw, ch), d = img.data;
+  const rnd = s1tRng(seed), n = 7 + Math.floor(rnd() * 3), rad = [];
+  for (let i = 0; i < n; i++) rad.push(0.62 + rnd() * 0.38);
+  const cx = cw / 2, cy = ch / 2, rx = w / 2, ry = h / 2;
+  const inside = (x, y) => {
+    const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, r = Math.sqrt(dx * dx + dy * dy);
+    let a = Math.atan2(dy, dx); if (a < 0) a += TAU;
+    const f = a / TAU * n, i0 = Math.floor(f) % n, i1 = (i0 + 1) % n, t = f - Math.floor(f);
+    return r <= rad[i0] * (1 - t) + rad[i1] * t;
+  };
+  const mask = new Uint8Array(cw * ch);
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const i = y * cw + x; if (inside(x, y) && d[i * 4 + 3] > 40) mask[i] = 1; }
+  const out = g.createImageData(cw, ch), o = out.data;
+  const edge = (x, y) => x < 0 || y < 0 || x >= cw || y >= ch || !mask[y * cw + x];
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    const i = y * cw + x; if (!mask[i]) continue;
+    let r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2];
+    const lum = (r + gg + b) / 3;
+    if (lum > 200) { r = 150; gg = 155; b = 165; } // 核心等過亮的像素改成金屬灰，碎片看起來是裝甲
+    const top = edge(x, y - 1) || edge(x - 1, y), bot = edge(x, y + 1) || edge(x + 1, y);
+    if (top && !bot) { r = r * 0.45 + 200 * 0.55; gg = gg * 0.45 + 205 * 0.55; b = b * 0.45 + 215 * 0.55; }
+    else if (bot || edge(x - 1, y) || edge(x + 1, y)) { r *= 0.28; gg *= 0.28; b *= 0.3; }
+    if (opt.burn && hash(x >> 1, y >> 1, seed) < 0.22) { r = r * 0.35 + 20; gg = gg * 0.3 + 14; b = b * 0.3 + 10; }
+    o[i * 4] = r; o[i * 4 + 1] = gg; o[i * 4 + 2] = b; o[i * 4 + 3] = 255;
+  }
+  g.putImageData(out, 0, 0);
+  const dk = debMkCanvas(cw, ch), dg = dk.getContext('2d');
+  dg.drawImage(c, 0, 0); dg.globalCompositeOperation = 'source-atop'; dg.fillStyle = 'rgba(8,6,6,0.62)'; dg.fillRect(0, 0, cw, ch);
+  return { cv: c, dk, w: cw, h: ch };
+}
+function debFindPatch(src, data, sw, sh, w, h, rnd) {
+  for (let k = 0; k < 40; k++) {
+    const x = Math.floor(rnd() * Math.max(1, sw - w)), y = Math.floor(rnd() * Math.max(1, sh - h));
+    let ok = 0, tot = 0;
+    for (let yy = 0; yy < h; yy += 2) for (let xx = 0; xx < w; xx += 2) { tot++; if (data[((y + yy) * sw + x + xx) * 4 + 3] > 40) ok++; }
+    if (ok / tot > 0.9) return [x, y];
+  }
+  return [Math.floor(sw / 2 - w / 2), Math.floor(sh / 2 - h / 2)];
+}
+function debEnsure(hullName) {
+  const key = hullName + '@' + RES;
+  if (debSpr && debSprKey === key) return debSpr;
+  const hull = S1GFX[hullName] || S1GFX.boss1;
+  const src = hull.normal, sw = src.width, sh = src.height;
+  const data = src.getContext('2d').getImageData(0, 0, sw, sh).data;
+  const rnd = s1tRng(777);
+  const hulls = [];
+  const sizes = [[11, 9], [13, 11], [15, 12], [18, 14], [21, 16], [24, 18], [30, 22], [36, 27], [42, 31], [48, 36], [16, 16], [28, 17]];
+  for (let i = 0; i < sizes.length; i++) {
+    const [w, h] = sizes[i], [px, py] = debFindPatch(src, data, sw, sh, w, h, rnd);
+    hulls.push(debCut(src, px, py, w, h, 100 + i * 17, { burn: i % 3 === 0 }));
+  }
+  const parts = {};
+  for (const [kind, nm] of [['cannon', 'partCannon'], ['turret', 'partTurret'], ['core', 'partCore']]) {
+    const s = S1GFX[nm]; if (!s) continue;
+    const ps = s.normal, pw = ps.width, ph = ps.height, pd = ps.getContext('2d').getImageData(0, 0, pw, ph).data, arr = [];
+    const psz = kind === 'turret' ? [[10, 8], [12, 10], [15, 12], [11, 11], [16, 11], [9, 8]] : [[12, 10], [14, 11], [18, 14], [21, 16], [13, 13], [16, 10]];
+    for (let i = 0; i < psz.length; i++) {
+      const [w, h] = psz[i], [px, py] = debFindPatch(ps, pd, pw, ph, w, h, rnd);
+      arr.push(debCut(ps, px, py, w, h, 500 + i * 23 + kind.length, { burn: i % 2 === 0 }));
+    }
+    parts[kind] = arr;
+  }
+  debSpr = { hulls, parts }; debSprKey = key;
+  return debSpr;
+}
+function debPush(f) { if (DEBRIS.length >= DEB_MAX) DEBRIS.shift(); DEBRIS.push(f); }
+
+/* 頭目爆炸：碎片往四面八方炸開，big=大塊比例 */
+function debrisBurst(b, n, opt) {
+  if (!debBoss1On()) return;
+  opt = opt || {};
+  const S = debEnsure(debHullName(b));
+  const q = 0.45 + 0.55 * fxRoom();
+  n = Math.max(3, Math.round(n * q));
+  const base = opt.ang;
+  for (let i = 0; i < n; i++) {
+    const a = base !== undefined ? base + rand(-0.9, 0.9) : rand(0, TAU);
+    const big = Math.random() < (opt.big || 0.25);
+    const idx = big ? 6 + Math.floor(Math.random() * (S.hulls.length - 6)) : Math.floor(Math.random() * 7);
+    const spd = (big ? rand(90, 190) : rand(150, 340)) * (opt.spd || 1);
+    const d0 = rand(0, 30);
+    debPush({ k: 'fly', spr: S.hulls[idx], big, x: b.x + Math.cos(a) * d0 + rand(-20, 20), y: b.y + Math.sin(a) * d0 * 0.6 + rand(-14, 14),
+      vx: Math.cos(a) * spd, vy: Math.sin(a) * spd * 0.85, rot: rand(0, TAU), vr: rand(-7, 7) * (big ? 0.6 : 1.3),
+      life: big ? rand(2.2, 3.0) : rand(1.5, 2.4), max: 3.0, age: 0, smokeT: rand(0, 0.05), scl: big ? rand(0.95, 1.2) : rand(0.8, 1.05), fl: rand(0, TAU) });
+  }
+  for (let i = 0, m = Math.round(n * 0.6); i < m; i++) { const a = rand(0, TAU), s = rand(120, 320); addP({ t: 'spark', x: b.x, y: b.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.3, 0.7), max: 0.7, col: Math.random() < 0.5 ? '#fff2a0' : '#ffa030', size: rand(1.2, 3) }); }
+}
+
+/* 零件被打爆：碎片飛出、拋起再落下，縮小變暗，落地揚塵並留下焦痕 */
+function debrisPartFall(p) {
+  if (!debBoss1On()) return;
+  const b = p.parent, S = debEnsure(debHullName(b));
+  const kind = p.kind === 'cannon' ? 'cannon' : p.kind === 'core' ? 'core' : 'turret';
+  const arr = S.parts[kind] || S.parts.turret; if (!arr) return;
+  const q = 0.5 + 0.5 * fxRoom();
+  const n = Math.max(5, Math.round((kind === 'cannon' ? 13 : 10) * q));
+  const outA = Math.atan2(p.y - (b ? b.y : p.y), p.x - (b ? b.x : p.x));
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() < 0.6 ? outA + rand(-1.2, 1.2) : rand(0, TAU);
+    const spd = rand(70, 190);
+    debPush({ k: 'fall', spr: arr[Math.floor(Math.random() * arr.length)], x: p.x + rand(-6, 6), y: p.y + rand(-6, 6),
+      vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - rand(10, 50), z: 30, vz: rand(110, 200), rot: rand(0, TAU), vr: rand(-9, 9),
+      life: 6, age: 0, sz: (p.size || 26) / 26, landed: false });
+  }
+  spark(p.x, p.y, 8, '#ffd080', 220);
+}
+function updateDebris(dt, scrollSpeed) {
+  for (let i = DEBRIS.length - 1; i >= 0; i--) {
+    const f = DEBRIS[i]; f.age += dt;
+    if (f.k === 'fly') {
+      f.life -= dt;
+      f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
+      const dr = Math.pow(0.42, dt); f.vx *= dr; f.vy *= dr;
+      f.vy += scrollSpeed * 0.35 * dt;
+      f.smokeT -= dt;
+      if (f.smokeT <= 0 && f.life > 0.3) {
+        f.smokeT = f.big ? 0.045 : 0.07;
+        if (fxRoom() > 0.15) addP({ t: 'smoke', x: f.x + rand(-2, 2), y: f.y + rand(-2, 2), vx: rand(-8, 8), vy: rand(-6, 10), life: rand(0.45, 0.8), max: 0.8, size: f.big ? rand(7, 11) : rand(4, 7) });
+        if (f.big && Math.random() < 0.5) addP({ t: 'spark', x: f.x, y: f.y, vx: rand(-30, 30), vy: rand(-30, 30), life: 0.25, max: 0.3, col: '#ffb040', size: 1.6 });
+      }
+      if (f.life <= 0 || f.x < -80 || f.x > W + 80 || f.y < -80 || f.y > H + 80) DEBRIS.splice(i, 1);
+    } else {
+      if (!f.landed) {
+        f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
+        f.z += f.vz * dt; f.vz -= 230 * dt;
+        f.vx *= Math.pow(0.7, dt); f.vy *= Math.pow(0.7, dt);
+        if (f.z <= 0 && f.vz < 0) {
+          f.landed = true; f.z = 0; f.landT = 0;
+          for (let k = 0; k < 4; k++) addP({ t: 'smoke', x: f.x + rand(-5, 5), y: f.y + rand(-4, 4), vx: rand(-25, 25), vy: rand(-20, 5), life: rand(0.35, 0.6), max: 0.6, size: rand(4, 7) });
+          spark(f.x, f.y, 3, '#e8c890', 90);
+          decals.push({ x: f.x, y: f.y, r: rand(5, 8) * f.sz, a: 0.55 });
+        }
+      } else {
+        f.landT += dt; f.y += scrollSpeed * dt;
+        if (f.landT > 1.0 || f.y > H + 60) DEBRIS.splice(i, 1);
+      }
+      if (!f.landed && (f.y > H + 80 || f.age > 6)) DEBRIS.splice(i, 1);
+    }
+  }
+}
+function drawDebrisFly() {
+  if (!DEBRIS.length) return;
+  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  for (const f of DEBRIS) {
+    if (f.k !== 'fly') continue;
+    const s = f.spr, fade = Math.min(1, f.life / 0.45);
+    const tumble = 0.55 + 0.45 * Math.abs(Math.cos(f.age * (f.big ? 5 : 8) + f.fl));
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scl, f.scl * tumble);
+    ctx.globalAlpha = fade;
+    ctx.drawImage(s.cv, -s.w / 2, -s.h / 2);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = sm;
+}
+function drawDebrisFallen() {
+  if (!DEBRIS.length) return;
+  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  for (const f of DEBRIS) {
+    if (f.k !== 'fall') continue;
+    const s = f.spr;
+    if (f.landed) {
+      const a = Math.max(0, 1 - Math.max(0, f.landT - 0.4) / 0.6);
+      ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(0.62 * f.sz, 0.62 * f.sz);
+      ctx.globalAlpha = a; ctx.drawImage(s.dk, -s.w / 2, -s.h / 2); ctx.restore();
+    } else {
+      const hgt = Math.max(0, f.z) / 60, sc = (0.7 + 0.5 * Math.min(1, hgt * 1.2)) * f.sz * 1.15;
+      // 地面影子
+      ctx.globalAlpha = 0.28; ctx.fillStyle = '#000';
+      ctx.fillRect(Math.round(f.x - s.w * 0.25), Math.round(f.y + 3), Math.round(s.w * 0.5), 2);
+      ctx.save(); ctx.translate(f.x, f.y - f.z * 0.55); ctx.rotate(f.rot); ctx.scale(sc, sc);
+      ctx.globalAlpha = 1; ctx.drawImage(s.cv, -s.w / 2, -s.h / 2);
+      if (hgt < 0.3) { ctx.globalAlpha = 0.55 * (1 - hgt / 0.3); ctx.drawImage(s.dk, -s.w / 2, -s.h / 2); } ctx.restore();
+    }
+  }
+  ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = sm;
+}
 
 </script>
 <script>
@@ -9258,7 +9450,7 @@ function setState(s) {
 
 function resetWorld() {
   pBullets.length = eBullets.length = enemies.length = items.length = 0;
-  particles.length = decals.length = texts.length = beams.length = 0;
+  particles.length = decals.length = texts.length = beams.length = 0; DEBRIS.length = 0;
   boss = null; shake = 0; flashScreen = 0;
 }
 function loadStage(n, startT) {
@@ -9411,11 +9603,13 @@ function drawWorld(dt) {
   drawItems();
   for (const e of enemies) if (e.type === 'boss') DRW.boss(e);
   for (const e of enemies) if (!e.ground && e.type !== 'boss') DRW[e.type](e);
+  if (DEBRIS.length) drawDebrisFallen();
   // 繪製順序（後畫的在上面）：敵機 → 我方子彈／雷射／電漿 → 我方機 → 特效 → 敵方光束 → EMP 電擊環 → 敵彈（最上層）→ 炸彈 → （之後才是 HUD）
   drawPBullets();
   if (state !== 'clear' || player.y > -50) drawPlayer();
   drawS1AboveClouds();
   drawFx();
+  if (DEBRIS.length) drawDebrisFly();
   drawBeams();
   drawEmpWaves();
   drawEBullets();
@@ -10075,6 +10269,35 @@ requestAnimationFrame(frame);
 
 // 測試用掛鉤
 window.__raiden = { get state() { return state; }, startClear, nextStage, ceasePlayerFire, resumePlayerFire, get plasmaBeams() { return plasmaBeams; }, get G() { return G; }, get player() { return player; }, get boss() { return boss; }, enemies, eBullets, pBullets, beams, items, particles, explode, addScore, startGame, nextStage, hud, get fps() { return fpsEma; }, get fxCount() { return particles.length; }, get difficulty() { return difficulty; }, get diff() { return DIFF(); }, get W() { return W; }, get H() { return H; }, hiScores, setDifficulty, DIFF_TABLE, thrustParts, get thrustClock() { return thrustClock; }, WPN_MAX, pickItem, spawnItem, laserWidth, laserDmg, laserVolley, VULCAN, PLASMA_DPS, PLASMA_N, get startStage() { return currentStartStage(); }, get stageSelOn() { return stageSelOn; }, setStageSelOn, get pickedStage() { return pickedStage; }, setPickedStage, get stageSelOpen() { return stageSelOpen; } };
+
+/* ===== 第一關頭目碎片：掛勾（只影響第 1 關頭目 BOSS1） ===== */
+(function hookDebris() {
+  const isB1 = (b) => typeof BOSS1 !== 'undefined' && b && b.def === BOSS1 && CUR_STAGE === 1;
+  if (typeof UPD !== 'undefined' && UPD.gboss) {
+    const o = UPD.gboss;
+    UPD.gboss = function (b, dt) {
+      const was = b.dying > 0, prev = b.dying;
+      o(b, dt);
+      if (!isB1(b)) return;
+      if (b.dying > 0) {
+        if (!b.debInit) { b.debInit = true; b.debWave = 0; debrisBurst(b, 22, { big: 0.35 }); addShake(8); }
+        // 分波：隨死亡倒數，約每 0.55 秒一波
+        const w = Math.floor((3.2 - b.dying) / 0.55);
+        if (w > b.debWave) { b.debWave = w; debrisBurst(b, 13 + w * 3, { big: 0.3 }); }
+      } else if (was && b.dead) {
+        debrisBurst(b, 60, { big: 0.45, spd: 1.25 });
+      }
+    };
+  }
+  if (typeof killEnemy === 'function') {
+    const ok = killEnemy;
+    killEnemy = function (e) {
+      const part = e.type === 'bosspart' && !e.dead && e.parent && isB1(e.parent) && e.kind !== 'core' && !(e.parent.dying > 0);
+      ok(e);
+      if (part) debrisPartFall(e);
+    };
+  }
+})();
 
 </script>
 </body>
