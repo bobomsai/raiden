@@ -1189,7 +1189,7 @@ function s1tForestAt(x, d) { const v = d - s1tShore(x); return v >= 62 && (s1tHa
 function s1tWaterType(x, d) { const v = d - s1tShore(x); if (v <= -20) return v < -70 ? 0 : 1; if (v >= 90 && 26 - Math.abs(x - s1tRiverX(d)) > 9) return 1; return -1; }
 function s1tEnsureRes() {
   if (s1tRes === RES) return;
-  s1tRes = RES; s1tChunks.clear(); s1tSprites.clear(); s1tImg = null; s1tU32 = null;
+  s1tRes = RES; s1tChunks.clear(); s1tSprites.clear(); s1bSprites.clear(); s1tImg = null; s1tU32 = null;
   s1tPX = Math.max(2, Math.round(RES * 2)); s1tTU = Math.max(2, Math.round(RES * 1.1));
 }
 
@@ -1253,6 +1253,116 @@ function s1tTreeSprite(type, ri, vs) {
 }
 
 /* --- 地形分塊烘焙 --- */
+/* ===== 第 1 關後半段：像素房屋 / 建築 / 儲槽（預烘小精靈，烘進地形塊） ===== */
+const s1bSprites = new Map();
+const S1B_HOUSE = [['#b8402e', '#d86a50', '#8a2c20', '#5a1c16'], ['#9a6a44', '#bf8d62', '#6e4630', '#432c1e'], ['#58708c', '#8aa4c0', '#3e5068', '#26323f'], ['#4f8450', '#7cb070', '#35603a', '#1f3b24']];
+const S1B_FLAT = [['#8f948d', '#797e78', '#b0b5ac', '#555a55', '#7d827c'], ['#b7aa8a', '#9c9072', '#d4c8a8', '#6a604a', '#8e8368'], ['#7a8794', '#667380', '#a2b0be', '#47525e', '#6a7580'], ['#a8a8a0', '#908f88', '#c8c8c0', '#5e5e58', '#8c8b84']];
+const S1B_WARE = [['#5f84a8', '#4a6a8a', '#86a8c8'], ['#628a68', '#4a6e50', '#88b090'], ['#a06a4a', '#84543a', '#c48a66'], ['#8a9096', '#70767c', '#aab0b6']];
+const S1B_SILO = [['#cfd0c0', '#b8b8a8', '#9a9a8c', '#6a6a60'], ['#d0906a', '#b0704a', '#8c5236', '#5e3624'], ['#9ab6bc', '#6a8a90', '#52707a', '#364c54'], ['#e0e0d8', '#c4c4bc', '#a2a29a', '#70706a']];
+function s1bMake(kind, ci, vs) {
+  const TU = s1tTU, u = (L) => Math.max(1, Math.round(L * RES / TU));
+  let w = 28, h = 22, sh = 4;
+  if (kind === 'house') { w = 18; h = 16; sh = 3; } else if (kind === 'silo') { w = 20; h = 20; sh = 3; } else if (kind === 'vent') { w = 18; h = 18; sh = 0; } else if (kind === 'tall') sh = 6;
+  const Wu = u(w), Hu = u(h), Su = sh ? u(sh) : 0, Nw = Wu + Su, Nh = Hu + Su;
+  const px = new Uint32Array(Nw * Nh), rnd = s1tRng(9100 + ci * 31 + vs * 7 + kind.length * 101 + kind.charCodeAt(0));
+  const C = s1tHex, bay = (x, y) => (S1T_BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 - 0.5;
+  const disc = kind === 'silo' || kind === 'vent', R = Wu / 2;
+  const inBody = (x, y) => x >= 0 && y >= 0 && x < Wu && y < Hu && (!disc || ((x + 0.5 - R) * (x + 0.5 - R) + (y + 0.5 - R) * (y + 0.5 - R)) <= R * R);
+  if (Su) { // 陰影（半透明黑，往右下偏移，與舊版一致）
+    const SH = (77 << 24) >>> 0;
+    for (let y = 0; y < Hu; y++) for (let x = 0; x < Wu; x++) if (inBody(x, y)) { const sx = x + Su, sy = y + Su; if (!inBody(sx, sy)) px[sy * Nw + sx] = SH; }
+    if (!disc) for (let y = 0; y < Su; y++) for (let x = 0; x < Wu; x++) { /* 填滿矩形陰影角落 */ }
+  }
+  const set = (x, y, c) => { if (inBody(x, y)) px[y * Nw + x] = c; };
+  const rect = (x0, y0, ww, hh, c) => { for (let y = y0; y < y0 + hh; y++) for (let x = x0; x < x0 + ww; x++) set(x, y, c); };
+  const win = (x, y, ww, hh, lit) => { rect(x, y, ww, hh, C(lit ? '#e8d070' : '#2e3a46')); if (!lit) set(x, y, C('#8fb4cc')); };
+  if (kind === 'house') {
+    const P = S1B_HOUSE[ci], wallU = u(3.5), roofH = Hu - wallU, mid = Math.floor(roofH / 2), vert = vs === 1;
+    const lit = C(P[0]), ridge = C(P[1]), dark = C(P[2]), deep = C(P[3]);
+    for (let y = 0; y < roofH; y++) for (let x = 0; x < Wu; x++) {
+      let c, k, n;
+      if (!vert) { k = y < mid ? 0 : y === mid ? 2 : 1; n = y < mid ? y : roofH - 1 - y; } else { const m2 = Math.floor(Wu / 2); k = x < m2 ? 0 : x === m2 ? 2 : 1; n = x < m2 ? x : Wu - 1 - x; }
+      const rowAlt = (vert ? x : y) & 1;
+      if (k === 2) c = ridge;
+      else if (k === 0) c = rowAlt ? lit : (bay(x, y) > 0.28 ? ridge : lit);
+      else c = rowAlt ? dark : (bay(x, y) > 0.3 ? lit : dark);
+      if (k === 1 && n === 0 && !vert) c = deep; if (k === 1 && n === 0 && vert) c = deep;
+      if (x === 0 || x === Wu - 1) c = k === 0 ? dark : deep; if (y === 0) c = k === 0 && !vert ? dark : c;
+      set(x, y, c);
+    }
+    const cx = 2 + Math.floor(rnd() * (Wu - 6)), cy = vert ? 2 : 1;
+    rect(cx, cy, 2, 2, C('#5a4a44')); set(cx, cy, C('#8a7a72')); // 煙囪
+    const wl = C('#e4dccb'), wd = C('#b8ae9a');
+    rect(0, roofH, Wu, wallU, wl); rect(0, roofH, Wu, 1, wd); rect(0, Hu - 1, Wu, 1, C('#c0b6a0'));
+    const nw = Wu > 10 ? 2 : 1;
+    for (let i = 0; i < nw; i++) win(2 + i * Math.floor((Wu - 4) / nw) + (i ? 1 : 0), roofH + 1, 2, Math.max(1, wallU - 2), false);
+    rect(Wu - 5, roofH + 1, 2, Math.max(1, wallU - 1), C('#6a4a30'));
+  } else if (kind === 'block' || kind === 'tall') {
+    const P = S1B_FLAT[ci], tall = kind === 'tall', wallU = u(tall ? 9 : 5), roofH = Hu - wallU;
+    const lit = C(P[0]), dk = C(P[1]), pl = C(P[2]), pd = C(P[3]), wallC = [C(P[4]), C(P[3])];
+    for (let y = 0; y < roofH; y++) for (let x = 0; x < Wu; x++) {
+      const t = (x / Wu + y / roofH) / 2;
+      let c = t + bay(x, y) * 0.55 > 0.5 ? dk : lit;
+      if (y === 0 || x === 0) c = pl; else if (y === roofH - 1 || x === Wu - 1) c = pd;
+      set(x, y, c);
+    }
+    const nAC = tall ? 1 : 2 + Math.floor(rnd() * 2);
+    for (let i = 0; i < nAC; i++) {
+      const aw = 3 + Math.floor(rnd() * 2), ah = 3, ax = 2 + Math.floor(rnd() * Math.max(1, Wu - aw - 5)), ay = 2 + Math.floor(rnd() * Math.max(1, roofH - ah - 4));
+      rect(ax + 1, ay + 1, aw, ah, pd); rect(ax, ay, aw, ah, C('#c4c8c0')); rect(ax, ay + ah - 1, aw, 1, C('#9aa09a')); set(ax + 1, ay + 1, C('#e0e4dc'));
+    }
+    if (tall) { // 直升機坪 H 或天線
+      if (vs === 0) { const hx = Math.floor(Wu / 2) + 2, hy = Math.floor(roofH / 2); rect(hx - 2, hy - 2, 5, 5, C('#6a7078')); rect(hx - 2, hy, 5, 1, C('#e8e8e0')); rect(hx - 2, hy - 2, 1, 5, C('#e8e8e0')); rect(hx + 2, hy - 2, 1, 5, C('#e8e8e0')); }
+      else { rect(3, 3, 2, 2, C('#444a50')); set(3, 3, C('#c04030')); rect(Wu - 6, 2, 1, 4, C('#444a50')); }
+    } else rect(Wu - 6, roofH - 5, 3, 2, C('#444a50'));
+    for (let y = roofH; y < Hu; y++) for (let x = 0; x < Wu; x++) set(x, y, bay(x, y) + (y - roofH) / wallU * 0.9 > 0.2 ? wallC[1] : wallC[0]);
+    rect(0, roofH, Wu, 1, C('#33383a'));
+    const rows = tall ? [1, 4] : [1];
+    for (const ry of rows) for (let x = 1; x + 1 < Wu; x += 4) win(x, roofH + ry + (tall ? 0 : 0), 2, 2, rnd() < 0.15);
+    rect(0, Hu - 1, Wu, 1, C('#33383a'));
+  } else if (kind === 'ware') {
+    const P = S1B_WARE[ci], wallU = u(4), roofH = Hu - wallU, mid = Math.floor(roofH / 2);
+    const a = C(P[0]), b = C(P[1]), c2 = C(P[2]);
+    for (let y = 0; y < roofH; y++) for (let x = 0; x < Wu; x++) {
+      let c = (x % 3 === 0) ? b : a;
+      if (y === mid) c = c2; else if (y < mid) { if ((x % 3 !== 0) && bay(x, y) > 0.25) c = c2; } else if (y > mid && bay(x, y) < -0.3) c = b;
+      if (y === 0 || x === 0) c = c2; if (y === roofH - 1 || x === Wu - 1) c = C('#3c4046');
+      set(x, y, c);
+    }
+    for (let i = 0; i < 3; i++) { const sx = 3 + Math.floor(rnd() * (Wu - 9)), sy = 2 + (rnd() < 0.5 ? 0 : mid); rect(sx, sy, 3, 1, C('#b6d4e4')); set(sx, sy, C('#e6f2f8')); }
+    rect(0, roofH, Wu, wallU, C('#aaa597')); rect(0, roofH, Wu, 1, C('#6e6a60')); rect(0, Hu - 1, Wu, 1, C('#7c786c'));
+    const dx = 3 + Math.floor(rnd() * 4), dw = Math.min(8, Wu - dx - 8);
+    rect(dx, roofH + 1, dw, wallU - 1, C('#3a3f44')); for (let y = roofH + 2; y < Hu; y += 2) rect(dx, y, dw, 1, C('#6a7078'));
+    win(dx + dw + 2, roofH + 1, 2, 1, false); win(Wu - 4, roofH + 1, 2, 1, false);
+  } else if (kind === 'silo') {
+    const P = S1B_SILO[ci], cl = [C(P[0]), C(P[1]), C(P[2]), C(P[3])];
+    for (let y = 0; y < Hu; y++) for (let x = 0; x < Wu; x++) {
+      if (!inBody(x, y)) continue;
+      const dx = x + 0.5 - R, dy = y + 0.5 - R, d = Math.sqrt(dx * dx + dy * dy) / R, t = ((dx + dy) / R + 1.6) / 3.2;
+      let c;
+      if (d > 0.84) c = cl[3]; else { const q = t + bay(x, y) * 0.5; c = q < 0.38 ? cl[0] : q < 0.7 ? cl[1] : cl[2]; if (d > 0.5 && d < 0.58) c = cl[2]; }
+      set(x, y, c);
+    }
+    rect(Math.floor(R) - 1, Math.floor(R) - 1, 2, 2, cl[3]);
+  } else { // 地面通風口 / 人孔：半透明深色像素圓
+    const dkc = ((140 << 24) | 0x262626) >>> 0, rim = ((150 << 24) | 0x3c3c3c) >>> 0;
+    for (let y = 0; y < Hu; y++) for (let x = 0; x < Wu; x++) {
+      if (!inBody(x, y)) continue;
+      const dx = x + 0.5 - R, dy = y + 0.5 - R, d = Math.sqrt(dx * dx + dy * dy) / R;
+      set(x, y, d > 0.8 ? rim : ((x + y) & 3) === 0 && d < 0.6 ? rim : dkc);
+    }
+  }
+  const sm = document.createElement('canvas'); sm.width = Nw; sm.height = Nh;
+  const sg = sm.getContext('2d'), im = sg.createImageData(Nw, Nh); new Uint32Array(im.data.buffer).set(px); sg.putImageData(im, 0, 0);
+  const cv = document.createElement('canvas'); cv.width = Nw * TU; cv.height = Nh * TU;
+  const cg = cv.getContext('2d'); cg.imageSmoothingEnabled = false; cg.drawImage(sm, 0, 0, Nw * TU, Nh * TU);
+  return { cv };
+}
+function s1bSprite(kind, ci, vs) {
+  const key = kind + ci + '_' + vs; let s = s1bSprites.get(key);
+  if (!s) { s = s1bMake(kind, ci, vs); s1bSprites.set(key, s); }
+  return s;
+}
 function s1tBake(k) {
   const Wd = Math.round(W * RES), CHd = Math.round(S1T_CH * RES), PX = s1tPX, topD = (k + 1) * S1T_CH;
   const cv = document.createElement('canvas'); cv.width = Wd; cv.height = CHd;
@@ -1296,6 +1406,7 @@ function s1tBake(k) {
   // 原有的格子地形（農田 / 道路 / 城區，第 5~8 類）維持舊畫法
   g.setTransform(RES, 0, 0, RES, 0, 0);
   const tileY = (r) => topD - (r + 1) * TILE;
+  const bl = []; // 像素建築：kind, ci, vs, x, y（邏輯座標）
   for (let r = rLo; r <= rHi; r++) for (let c = 0; c < COLS; c++) {
     const t = tc[(r - rLo) * COLS + c]; if (t < 5) continue;
     const x = c * TILE, y = tileY(r), h = hash(r, c);
@@ -1311,26 +1422,16 @@ function s1tBake(k) {
     } else if (t === 6) {
       g.fillStyle = 'rgba(0,0,0,0.12)';
       for (let q = 0; q < 4; q++) g.fillRect(x, y + 4 + q * 8, TILE + 1, 2);
-      if (hash(r, c, 7) > 0.93) {
-        g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x + 9, y + 9, 18, 16);
-        g.fillStyle = '#e4dccb'; g.fillRect(x + 6, y + 6, 18, 16);
-        g.fillStyle = '#a83a2a'; g.fillRect(x + 6, y + 6, 18, 8);
-        g.fillStyle = '#c24a35'; g.fillRect(x + 6, y + 6, 18, 3);
-      }
+      if (hash(r, c, 7) > 0.93) bl.push('house', Math.floor(hash(r, c, 13) * 4), hash(r, c, 14) < 0.5 ? 0 : 1, x + 6, y + 6);
     } else if (t === 7) {
       g.strokeStyle = '#5c625e'; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, TILE, TILE);
       const hv = hash(r, c, 9);
       if (hv > 0.9) {
-        g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x + 6, y + 6, 28, 22);
-        g.fillStyle = '#8d928b'; g.fillRect(x + 2, y + 2, 28, 22);
-        g.fillStyle = '#7b8079'; for (let q = 0; q < 4; q++) g.fillRect(x + 2, y + 4 + q * 5, 28, 2);
-      } else if (hv > 0.82) {
-        g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.arc(x + 19, y + 19, 10, 0, TAU); g.fill();
-        g.fillStyle = '#b8b8a8'; g.beginPath(); g.arc(x + 16, y + 16, 10, 0, TAU); g.fill();
-        g.fillStyle = '#9a9a8c'; g.beginPath(); g.arc(x + 16, y + 16, 5, 0, TAU); g.fill();
-      } else if (hv < 0.05) {
-        g.fillStyle = 'rgba(30,30,30,0.5)'; g.beginPath(); g.arc(x + 16, y + 16, 9, 0, TAU); g.fill();
-      }
+        const kq = hash(r, c, 12), kd = kq < 0.34 ? 'block' : kq < 0.54 ? 'tall' : kq < 0.82 ? 'ware' : 'house';
+        if (kd === 'house') bl.push('house', Math.floor(hash(r, c, 13) * 4), hash(r, c, 14) < 0.5 ? 0 : 1, x + 7, y + 8);
+        else bl.push(kd, Math.floor(hash(r, c, 13) * 4), hash(r, c, 14) < 0.5 ? 0 : 1, x + 2, y + 2);
+      } else if (hv > 0.82) bl.push('silo', Math.floor(hash(r, c, 13) * 4), 0, x + 6, y + 6);
+      else if (hv < 0.05) bl.push('vent', 0, 0, x + 7, y + 7);
     } else {
       const cx = W / 2;
       if (x <= cx && x + TILE > cx && r % 3 === 0) { g.fillStyle = '#e8e8e8'; g.fillRect(cx - 2, y + 4, 4, 20); }
@@ -1368,6 +1469,8 @@ function s1tBake(k) {
   }
   trees.sort((a, b) => a.ty - b.ty);
   g.setTransform(1, 0, 0, 1, 0, 0);
+  g.imageSmoothingEnabled = false;
+  for (let i = 0; i < bl.length; i += 5) { const sp = s1bSprite(bl[i], bl[i + 1], bl[i + 2]); g.drawImage(sp.cv, Math.round(bl[i + 3] * RES), Math.round(bl[i + 4] * RES)); }
   for (const T of trees) g.drawImage(T.s.cv, Math.round(T.tx * RES - T.s.cx), Math.round(T.ty * RES - T.s.cy));
   return { k, cv, foam: new Float32Array(foam), spark: new Float32Array(spark), bytes: Wd * CHd * 4 };
 }
@@ -2405,8 +2508,8 @@ function updateFx(dt, scrollSpeed) {
     if (p.rot !== undefined) p.rot += p.vr * dt;
   }
   for (let i = decals.length - 1; i >= 0; i--) {
-    const d = decals[i]; d.y += scrollSpeed * dt;
-    if (d.y > H + 50) decals.splice(i, 1);
+    const d = decals[i]; d.y += scrollSpeed * dt; d.age = (d.age || 0) + dt;
+    if (d.y > H + 50 || d.age >= DECAL_HOLD + DECAL_FADE) decals.splice(i, 1);
   }
   for (let i = texts.length - 1; i >= 0; i--) {
     const t = texts[i]; t.life -= dt; t.y -= 30 * dt;
@@ -2463,6 +2566,7 @@ function scorchSprite(r, v) {
   if (!s) { s = makeScorchSprite(Math.round(r * 2) / 2, v); scorchCache.set(key, s); }
   return s;
 }
+const DECAL_HOLD = 2, DECAL_FADE = 3; // 焦痕：停 2 秒，再用 3 秒淡出
 function drawDecals() {
   if (!decals.length) return;
   const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
@@ -2470,8 +2574,12 @@ function drawDecals() {
     if (d.v === undefined) { d.v = (scorchSeq = (scorchSeq + 1) % SCORCH_VARIANTS); d.fx = Math.random() < 0.5 ? -1 : 1; d.fy = Math.random() < 0.5 ? -1 : 1; }
     const s = scorchSprite(d.r, d.v);
     const flip = !(d.fx === 1 && d.fy === 1);
+    const fa = (d.age || 0) <= DECAL_HOLD ? 1 : Math.max(0, 1 - ((d.age || 0) - DECAL_HOLD) / DECAL_FADE);
+    if (fa <= 0) continue;
+    ctx.globalAlpha = fa;
     if (flip) { ctx.save(); ctx.translate(d.x, d.y); ctx.scale(d.fx, d.fy); ctx.drawImage(s.cv, -s.hw, -s.hh, s.hw * 2, s.hh * 2); ctx.restore(); }
     else ctx.drawImage(s.cv, d.x - s.hw, d.y - s.hh, s.hw * 2, s.hh * 2);
+    ctx.globalAlpha = 1;
   }
   ctx.imageSmoothingEnabled = sm;
 }
