@@ -6444,6 +6444,10 @@ function vForm(cx, o) {
 function diveSet(n) { wave(n, 0.25, (i) => fighter(rand(40, W - 40), -20, 'dive', { turnY: rand(80, 160), color: 1, shots: 0 })); }
 function stopSet(xs) { for (const x of xs) fighter(x, -20, 'stop', { turnY: rand(110, 180), shots: 2, hp: 4, dir: x < W / 2 ? -1 : 1 }); }
 
+/* 中頭目之後的空窗補兵：只有在中頭目已被打爆（或已離場）時才出兵；中頭目還在場上就不追加，避免疊在頭目戰上 */
+function midPresent() { for (const e of enemies) if (e.type === 'mid' && !e.dead && e.phase !== 2) return true; return false; }
+function afterMid(fn) { return () => { if (!midPresent()) fn(); }; }
+
 const TL1 = [
   [1.5, () => lineDown(110, 5)],
   [4.5, () => lineDown(370, 5)],
@@ -6484,6 +6488,17 @@ const TL1 = [
   [96, () => { tank(-20, 40, 0.2, 40); }],
   [104, () => { tank(W + 20, 40, Math.PI - 0.2, 40); }],
   [112, () => { turret(80, -30); }],
+  // 中頭目後補兵（中頭目仍在場上時略過）
+  [93.5, afterMid(() => { swoop(true, 5); })],
+  [96.5, afterMid(() => { lineDown(240, 6); })],
+  [99.5, afterMid(() => { cross(false, 6, 120); turret(120, -30); })],
+  [102.5, afterMid(() => { vForm(W / 2); })],
+  [105.5, afterMid(() => { sineWave(150, 6, { drop: 'medal' }); tank(ROADX, -30, Math.PI / 2, 22); })],
+  [108.5, afterMid(() => { diveSet(6); })],
+  [111.5, afterMid(() => { gunship(W / 2, { stopY: 120, drop: 'P' }); })],
+  [114.5, afterMid(() => { swoop(false, 6); turret(300, -30, { triple: true }); })],
+  [117, afterMid(() => { cross(true, 6, 150); })],
+  [119.5, afterMid(() => { diveSet(5); })],
   // 農田區
   [122, () => { lineDown(120, 5); lineDown(360, 5); }],
   [124, () => { for (let i = 0; i < 3; i++) tank(ROADX, -30 - i * 50, Math.PI / 2, 20); }],
@@ -6545,6 +6560,17 @@ const TL2 = [ // 沙漠峽谷
   [78, () => diveSet(7)], [82, () => { lineDown(140, 6); lineDown(340, 6); }], [85, () => heli(240, { stay: 6 })],
   [88, () => spawnMid(MID2)],
   [98, () => turret(44, -30)], [106, () => turret(436, -30)], [114, () => tank(240, -30, Math.PI / 2, 25)],
+  // 中頭目後補兵（中頭目仍在場上時略過）
+  [93.5, afterMid(() => { heli(240); })],
+  [96.5, afterMid(() => { lineDown(240, 6); })],
+  [99.5, afterMid(() => { swoop(true, 6); })],
+  [102.5, afterMid(() => { vForm(W / 2); })],
+  [105.5, afterMid(() => { sineWave(240, 6, { drop: 'medal' }); })],
+  [108.5, afterMid(() => { diveSet(5); })],
+  [111.5, afterMid(() => { carrier(W / 2, 'P'); })],
+  [114.5, afterMid(() => { cross(false, 6, 130); heli(240); })],
+  [117, afterMid(() => { swoop(false, 5); turret(44, -30, { triple: true }); })],
+  [119.5, afterMid(() => { swoop(true, 5); })],
   [122, () => { lineDown(120, 6); lineDown(360, 6); }], [125, () => carrier(W / 2, 'P')],
   [127, () => { heavyTank(100, -40, Math.PI / 2, 14); heavyTank(380, -40, Math.PI / 2, 14); }],
   [130, () => { cross(true, 5, 110); cross(false, 5, 170); }], [133, () => gunship(W / 2, { drop: ['P', 'medal'] })],
