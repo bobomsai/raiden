@@ -1510,42 +1510,31 @@ function updateClouds(dt, scrollSpeed) {
   }
   updateMotes(dt, scrollSpeed);
 }
-/* 第一關薄紗飄雲 v2：多種形狀（卷雲絲／纖維束／碎雲點／薄雲幕／破碎雲幕／波紋雲／彎鉤雲）、不同長寬與傾角，
-   高解析預渲染一次（細像素、柔順漸層、柔邊半透明）。三層視差：遠／中在飛機下、上層稀疏在飛機上。僅關卡 1／封面。 */
-const S1_CLOUD_PAL = [
-  [255, 253, 249], [252, 250, 250], [246, 247, 252], [238, 242, 250],
-  [228, 236, 248], [216, 228, 245], [202, 218, 240], [188, 208, 234],
-  [174, 198, 228], [160, 188, 222]
-];
-/* len=沿長軸長度(px) thick=垂直軸寬度(px) ang=傾角(rad) aK=整體淡度係數 */
+/* 第一關積雲：一團一團、鬆軟的立體積雲（重疊的圓潤雲瓣＋平底＋左上受光、底部灰藍），
+   高解析預渲染一次（柔邊半透明、細像素），三層視差：遠／中在飛機下、上層稀疏在飛機上。僅關卡 1／封面。 */
+/* kind: puff 小朵／clump 中型雲團／mass 大型積雲塔；w,h 為精靈尺寸，n 為主雲瓣數 */
 const S1_CLOUD_SPECS = [
-  /* 0-5 遠層：大片淡雲幕／破碎雲幕／波紋 */
-  { kind: 'sheet',  len: 300, thick: 150, ang:  0.10, seed: 3,  aK: 0.70 },
-  { kind: 'sheet',  len: 260, thick: 120, ang: -0.18, seed: 41, aK: 0.75 },
-  { kind: 'torn',   len: 290, thick: 140, ang:  0.22, seed: 17, aK: 0.80 },
-  { kind: 'torn',   len: 240, thick: 110, ang: -0.35, seed: 29, aK: 0.85 },
-  { kind: 'bands',  len: 310, thick: 120, ang:  0.05, seed: 7,  aK: 0.75 },
-  { kind: 'cells',  len: 220, thick: 120, ang:  0.40, seed: 13, aK: 0.80 },
-  /* 6-14 中層（飛機下方）：卷雲絲、纖維束、碎雲點、彎鉤 */
-  { kind: 'cirrus', len: 290, thick:  64, ang: -0.28, seed: 5,  aK: 1.00 },
-  { kind: 'cirrus', len: 230, thick:  52, ang:  0.38, seed: 23, aK: 1.00 },
-  { kind: 'cirrus', len: 330, thick:  70, ang:  0.12, seed: 31, aK: 0.95 },
-  { kind: 'fibers', len: 270, thick:  96, ang: -0.52, seed: 11, aK: 0.95 },
-  { kind: 'fibers', len: 310, thick: 104, ang:  0.62, seed: 37, aK: 0.95 },
-  { kind: 'puffs',  len: 210, thick:  72, ang:  0.00, seed: 19, aK: 1.00 },
-  { kind: 'puffs',  len: 170, thick:  60, ang:  0.22, seed: 47, aK: 1.00 },
-  { kind: 'comma',  len: 210, thick:  92, ang: -0.70, seed: 43, aK: 1.00 },
-  { kind: 'torn',   len: 190, thick:  76, ang:  0.50, seed: 53, aK: 0.90 },
-  /* 15-19 上層（飛機上方，稀疏、很淡）：長絲、纖維束、少量碎點 */
-  { kind: 'cirrus', len: 350, thick:  58, ang:  0.46, seed: 61, aK: 0.85 },
-  { kind: 'fibers', len: 330, thick:  84, ang: -0.36, seed: 67, aK: 0.80 },
-  { kind: 'puffs',  len: 150, thick:  54, ang:  0.05, seed: 71, aK: 0.85 },
-  { kind: 'comma',  len: 250, thick:  84, ang:  0.92, seed: 73, aK: 0.85 },
-  { kind: 'cirrus', len: 290, thick:  50, ang: -0.62, seed: 79, aK: 0.85 }
+  /* 0-3 小朵碎雲 */
+  { kind: 'puff',  w:  92, h: 58, n: 3, seed: 101 },
+  { kind: 'puff',  w: 112, h: 66, n: 4, seed: 102 },
+  { kind: 'puff',  w:  84, h: 54, n: 3, seed: 103 },
+  { kind: 'puff',  w: 126, h: 70, n: 5, seed: 104 },
+  /* 4-9 中型雲團 */
+  { kind: 'clump', w: 150, h:  88, n: 6, seed: 111 },
+  { kind: 'clump', w: 184, h:  98, n: 7, seed: 112 },
+  { kind: 'clump', w: 166, h: 104, n: 6, seed: 113 },
+  { kind: 'clump', w: 200, h: 100, n: 8, seed: 114 },
+  { kind: 'clump', w: 140, h:  92, n: 5, seed: 115 },
+  { kind: 'clump', w: 176, h:  96, n: 7, seed: 116 },
+  /* 10-13 大型積雲 */
+  { kind: 'mass',  w: 262, h: 176, n: 9,  seed: 121 },
+  { kind: 'mass',  w: 296, h: 186, n: 11, seed: 122 },
+  { kind: 'mass',  w: 240, h: 178, n: 9,  seed: 123 },
+  { kind: 'mass',  w: 280, h: 164, n: 10, seed: 124 }
 ];
-const S1_CLOUD_FAR_IDS = [0, 1, 2, 3, 4, 5];
-const S1_CLOUD_MID_IDS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 6, 9];
-const S1_CLOUD_ABOVE_IDS = [15, 16, 17, 18, 19];
+const S1_CLOUD_FAR_IDS = [0, 1, 2, 3, 4, 8, 5];
+const S1_CLOUD_MID_IDS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 1, 3];
+const S1_CLOUD_ABOVE_IDS = [5, 7, 9, 10, 11, 12, 13];
 let S1_CLOUD_SPR = null;
 /* 截圖／除錯用：可單獨關閉某一層或影子（正式遊戲全部 true） */
 const S1_CLOUD_DBG = { far: true, mid: true, above: true, shadow: true };
@@ -1564,131 +1553,106 @@ function s1VNoise(x, y, s) {
   return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
 }
 function s1Fbm(x, y, s) {
-  return (0.55 * s1VNoise(x, y, s) + 0.28 * s1VNoise(x * 2.07, y * 2.07, s + 7) + 0.17 * s1VNoise(x * 4.3, y * 4.3, s + 14)) ;
+  return 0.55 * s1VNoise(x, y, s) + 0.28 * s1VNoise(x * 2.07, y * 2.07, s + 7) + 0.17 * s1VNoise(x * 4.3, y * 4.3, s + 14);
 }
-function s1G(d) { return Math.exp(-d * d); }
 function s1H(seed, k, j) { return s1Hash2(k, j || 0, seed * 7 + 1); }
-function s1Taper(u, a, b) { const t = Math.min(u / a, (1 - u) / b, 1); return t <= 0 ? 0 : s1Smooth(t); }
-/* u:0..1 沿長軸，v:-1..1 橫軸（已含傾角）；回傳密度 */
-function s1VeilField(u, v, kind, seed, L, T) {
-  let d = 0;
-  if (kind === 'cirrus') {
-    // 卷雲絲：頭粗尾細、尾端彎鉤，纖維沿長軸拉長
-    const hook = Math.pow(Math.max(0, u - 0.70) / 0.30, 2) * (0.9 + 0.5 * s1H(seed, 1));
-    const cv = 0.28 * Math.sin(u * 3.0 + seed * 0.9) + hook * (s1H(seed, 2) < 0.5 ? 1 : -1);
-    const wd = 0.09 + 0.30 * Math.pow(1 - u, 1.4) * (0.55 + 0.45 * s1VNoise(u * 5, seed, seed));
-    const fib = s1Fbm(u * 15, v * 1.7 + seed, seed + 5);
-    d = s1G((v - cv) / wd) * (0.45 + 0.75 * fib);
-    const cv2 = cv + 0.30 * (s1VNoise(u * 4, seed, seed + 3) - 0.5) * 2 + 0.12;
-    d += 0.45 * s1G((v - cv2) / 0.085) * s1Taper((u - 0.15) / 0.65, 0.2, 0.5) * s1Fbm(u * 22, v * 2, seed + 9);
-    d += 0.30 * s1G((v - cv + 0.22) / 0.07) * s1Taper((u - 0.05) / 0.45, 0.2, 0.6) * s1Fbm(u * 26, v * 2, seed + 11);
-    d *= s1Taper(u, 0.06, 0.30);
-  } else if (kind === 'fibers') {
-    const K = 6;
-    for (let k = 0; k < K; k++) {
-      const u0 = 0.02 + 0.28 * s1H(seed, k, 1), u1 = 0.55 + 0.43 * s1H(seed, k, 2);
-      const uu = (u - u0) / (u1 - u0);
-      if (uu <= 0 || uu >= 1) continue;
-      const o = ((k + 0.5) / K - 0.5) * 1.45 + 0.16 * (s1H(seed, k, 3) - 0.5);
-      const cv = o + (k - (K - 1) / 2) * 0.10 * (uu - 0.35) + 0.10 * Math.sin(uu * 4 + k * 1.7);
-      const wd = 0.07 + 0.09 * s1H(seed, k, 4);
-      const amp = 0.35 + 0.65 * s1H(seed, k, 5);
-      d += amp * s1G((v - cv) / wd) * s1Taper(uu, 0.12, 0.42) * (0.5 + 0.7 * s1Fbm(u * 20 + k * 3, v * 2, seed + k));
-    }
-  } else if (kind === 'sheet') {
-    const n = s1Fbm(u * 2.8 + seed * 0.13, v * 1.9, seed);
-    const rg = 1 - Math.abs(2 * s1Fbm(u * 6, v * 4, seed + 9) - 1);
-    d = s1Smooth((n - 0.30) / 0.50) * (0.30 + 0.55 * rg);
-    const e = 1 - Math.pow(Math.abs(u - 0.5) * 2, 2.4) - Math.pow(Math.abs(v), 2.4) + 0.55 * (s1Fbm(u * 3, v * 3, seed + 21) - 0.5);
-    d *= s1Smooth(e * 1.6);
-  } else if (kind === 'torn') {
-    const wu = s1Fbm(u * 3, v * 3, seed + 2) - 0.5, wv = s1Fbm(u * 3 + 5, v * 3 + 5, seed + 3) - 0.5;
-    const n = s1Fbm(u * 4.2 + wu * 2.4, v * 3.2 + wv * 2.4, seed);
-    d = s1Smooth((n - 0.40) / 0.36) * (0.30 + 0.6 * s1Fbm(u * 9, v * 6, seed + 6));
-    const e = 1 - Math.pow(Math.abs(u - 0.5) * 2, 2) - Math.pow(Math.abs(v), 2) + 0.7 * (s1Fbm(u * 3.5, v * 3.5, seed + 31) - 0.5);
-    d *= s1Smooth(e * 1.5);
-  } else if (kind === 'bands') {
-    const w = s1Fbm(u * 2, v * 2, seed) - 0.5;
-    const sn = 0.5 + 0.5 * Math.sin(v * 9 + w * 11 + u * 1.5);
-    d = Math.pow(sn, 1.6) * (0.35 + 0.8 * s1Fbm(u * 5, v * 1.3, seed + 4));
-    const e = 1 - Math.pow(Math.abs(u - 0.5) * 2, 2.2) - Math.pow(Math.abs(v), 2.2) + 0.5 * (s1Fbm(u * 3, v * 3, seed + 21) - 0.5);
-    d *= s1Smooth(e * 1.6);
-  } else if (kind === 'cells') {
-    const wu = s1Fbm(u * 2.5, v * 2.5, seed + 1) - 0.5, wv = s1Fbm(u * 2.5 + 4, v * 2.5 + 4, seed + 2) - 0.5;
-    const c = Math.sin(u * 14 + wu * 9) * Math.sin(v * 8 + wv * 9);
-    d = s1Smooth(c / 0.75) * (0.5 + 0.6 * s1Fbm(u * 4, v * 3, seed + 8));
-    const e = 1 - Math.pow(Math.abs(u - 0.5) * 2, 2) - Math.pow(Math.abs(v), 2) + 0.9 * (s1Fbm(u * 3, v * 3, seed + 40) - 0.5);
-    d *= s1Smooth(e * 1.4);
-  } else if (kind === 'puffs') {
-    // 碎雲點：沿長軸疏落的小塊（橫向拉長、邊緣擾動），夾雜極小細點，不成圓團
-    const aspect = L / (T * 0.5);
-    for (let k = 0; k < 11; k++) {
-      const pu = 0.08 + 0.84 * s1H(seed, k, 1), pv = (s1H(seed, k, 2) - 0.5) * 1.3;
-      const rx = 0.03 + 0.10 * Math.pow(s1H(seed, k, 3), 1.6);
-      const ry = Math.max(0.05, rx * aspect * (0.30 + 0.35 * s1H(seed, k, 4)));
-      const pert = 1 + 0.55 * (s1Fbm(u * 18 + k, v * 10, seed + k) - 0.5);
-      const dd = Math.hypot((u - pu) / (rx * pert), (v - pv) / (ry * pert));
-      d += (0.35 + 0.65 * s1H(seed, k, 5)) * s1G(dd * 1.05) * (0.55 + 0.7 * s1Fbm(u * 34 + k, v * 16, seed + 50 + k));
-    }
-    for (let k = 0; k < 9; k++) {
-      const pu = 0.04 + 0.92 * s1H(seed, k + 20, 1), pv = (s1H(seed, k + 20, 2) - 0.5) * 1.6;
-      const rx = 0.010 + 0.016 * s1H(seed, k + 20, 3);
-      d += 0.55 * s1G(Math.hypot((u - pu) / rx, (v - pv) / (rx * aspect * 0.5)));
-    }
-    d = Math.min(1.1, d) * s1Smooth(d / 0.18);
-  } else { // comma 彎鉤雲
-    const cv = -0.55 * Math.sin(u * Math.PI * 0.95) + 0.25 * Math.pow(u, 3) * (s1H(seed, 1) < 0.5 ? 1 : -1);
-    const wd = 0.09 + 0.30 * Math.sin(Math.min(1, Math.pow(u, 0.55)) * Math.PI) * (1 - 0.35 * u);
-    const fib = s1Fbm(u * 13, v * 1.8 + seed, seed + 5);
-    d = s1G((v - cv) / Math.max(0.04, wd)) * (0.45 + 0.8 * fib);
-    d += 0.35 * s1G((v - cv - 0.30) / 0.09) * s1Taper((u - 0.10) / 0.7, 0.2, 0.5) * s1Fbm(u * 20, v * 2, seed + 7);
-    d *= s1Taper(u, 0.05, 0.22);
+/* 產生雲瓣：底部平、上方鼓起，大瓣在中間，頂上再長小瓣（花椰菜狀） */
+function s1CumulusLobes(spec) {
+  const w = spec.w, h = spec.h, n = spec.n, sd = spec.seed;
+  const baseY = h * 0.80;
+  const lobes = [];
+  const maxR = spec.kind === 'puff' ? h * 0.32 : spec.kind === 'clump' ? h * 0.36 : h * 0.33;
+  const side = w * 0.10;
+  for (let i = 0; i < n; i++) {
+    const u = n === 1 ? 0.5 : (i + 0.15 + 0.7 * s1H(sd, i, 1)) / n;       // 0..1，隨機抖動
+    const mid = 1 - Math.pow(Math.abs(u - 0.5) * 2, 1.6);               // 中間高、兩側低
+    const r = Math.max(h * 0.10, maxR * (0.50 + 0.50 * mid) * (0.72 + 0.35 * s1H(sd, i, 2)));
+    const cx = side + u * (w - side * 2);
+    // 底部雲瓣略貼近平底，中間的瓣抬高
+    const lift = r * (0.30 + 0.35 * mid * s1H(sd, i, 3));
+    lobes.push({ x: cx, y: baseY - lift, r: r, tier: 0 });
   }
-  return d;
-}
-function s1ShadeRGB(shade) {
-  const pal = S1_CLOUD_PAL, n = pal.length;
-  const f = shade * (n - 1.001);
-  const i = f | 0, t = f - i;
-  const a = pal[i], b = pal[i + 1 < n ? i + 1 : n - 1];
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  // 第二層：在大瓣頂部／肩部再長較小的瓣
+  const base = lobes.slice();
+  for (let i = 0; i < base.length; i++) {
+    const b = base[i];
+    if (b.r < h * 0.17) continue;
+    const m = (spec.kind === 'puff' ? 1 : 1 + (s1H(sd, i, 4) > 0.45 ? 1 : 0));
+    for (let k = 0; k < m; k++) {
+      const ang = -Math.PI / 2 + (s1H(sd, i, 5 + k) - 0.5) * 1.7;
+      const rr = b.r * (0.50 + 0.28 * s1H(sd, i, 7 + k));
+      lobes.push({ x: b.x + Math.cos(ang) * b.r * 0.62, y: b.y + Math.sin(ang) * b.r * 0.62, r: rr, tier: 1 });
+    }
+  }
+  // 大型積雲：中央再疊一座較高的塔
+  if (spec.kind === 'mass') {
+    let bi = 0; for (let i = 0; i < base.length; i++) if (base[i].r > base[bi].r) bi = i;
+    const b = base[bi];
+    lobes.push({ x: b.x + (s1H(sd, 90, 1) - 0.5) * b.r * 0.5, y: b.y - b.r * 0.72, r: b.r * 0.70, tier: 1 });
+    lobes.push({ x: b.x + (s1H(sd, 91, 1) - 0.5) * b.r * 0.8, y: b.y - b.r * 1.1, r: b.r * 0.42, tier: 2 });
+  }
+  return { lobes: lobes, baseY: baseY };
 }
 function rasterS1Cloud(spec) {
-  const ca = Math.cos(spec.ang), sa = Math.sin(spec.ang), L = spec.len, T = spec.thick;
-  const pad = 6;
-  const w = Math.ceil(Math.abs(L * ca) + Math.abs(T * sa)) + pad * 2;
-  const h = Math.ceil(Math.abs(L * sa) + Math.abs(T * ca)) + pad * 2;
+  const w = spec.w, h = spec.h, sd = spec.seed;
+  const L = s1CumulusLobes(spec), lobes = L.lobes, baseY = L.baseY;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d'), img = g.createImageData(w, h), d = img.data;
-  const field = new Float32Array(w * h);
-  let maxV = 0.001;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const px = x + 0.5 - w / 2, py = y + 0.5 - h / 2;
-    const qx = px * ca + py * sa, qy = -px * sa + py * ca;
-    const u = qx / L + 0.5, v = qy / (T * 0.5);
-    if (u <= 0 || u >= 1 || v <= -1 || v >= 1) continue;
-    let val = s1VeilField(u, v, spec.kind, spec.seed, L, T);
-    // 邊界淡出，避免任何硬邊
-    val *= s1Smooth(Math.min(u, 1 - u) / 0.07) * s1Smooth((1 - Math.abs(v)) / 0.22);
-    field[y * w + x] = val;
-    if (val > maxV) maxV = val;
-  }
+  // 光源：左上前方
+  let lx = -0.50, ly = -0.62, lz = 0.60; const ln = Math.hypot(lx, ly, lz); lx /= ln; ly /= ln; lz /= ln;
+  const edge = spec.kind === 'puff' ? 0.22 : 0.17;     // 邊緣柔化寬度（相對半徑）
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const i = y * w + x;
-      const t = field[i] / maxV;
-      if (t < 0.03) continue;
-      const s = Math.pow(t, 1.35) * s1Smooth(t / 0.16);
-      const a = Math.round(s * 235);
-      if (a < 3) continue;
-      const relY = y / (h - 1);
-      const above = y > 0 ? field[i - w] : field[i];
-      const below = y + 1 < h ? field[i + w] : field[i];
-      let shade = 0.16 + 0.52 * relY + 0.28 * Math.max(-1, Math.min(1, (below - above) / (maxV * 0.22)));
-      shade -= 0.12 * t;
-      shade = Math.max(0, Math.min(1, shade));
-      const col = s1ShadeRGB(shade), o = i * 4;
-      d[o] = Math.round(col[0]); d[o + 1] = Math.round(col[1]); d[o + 2] = Math.round(col[2]); d[o + 3] = a;
+      const px = x + 0.5, py = y + 0.5;
+      // 平底：底線以下柔化消失，底線略有起伏
+      const by = baseY + 3.5 * (s1VNoise(px / 18, 0.5, sd + 3) - 0.5) * 2;
+      const baseMask = s1Smooth((by + 5 - py) / 9);
+      if (baseMask <= 0) continue;
+      const nz = s1Fbm(px / 14, py / 14, sd);
+      let cov = 0, bestH = -1e9, secH = -1e9, nx = 0, ny = 0, nzz = 0, ws = 0;
+      for (let i = 0; i < lobes.length; i++) {
+        const o = lobes[i];
+        const rr = o.r * (1 + 0.16 * (nz - 0.5) * 2);
+        const dx = px - o.x, dy = py - o.y;
+        const d2 = (dx * dx + dy * dy) / (rr * rr);
+        if (d2 >= 1.3) continue;
+        const dd = Math.sqrt(d2);
+        const c = s1Smooth((1.0 - dd) / edge);
+        if (c <= 0) continue;
+        if (c > cov) cov = c;
+        const z = Math.sqrt(Math.max(0, 1 - Math.min(1, d2)));
+        const hh = z * rr * 0.95 - (py - baseY) * 0.0 + o.tier * rr * 0.18;
+        const wt = c * Math.exp((hh - h * 0.4) / (h * 0.045));       // 雲瓣交界處平滑混合法線，避免硬接縫
+        ws += wt; nx += wt * dx / rr; ny += wt * dy / rr; nzz += wt * z;
+        if (hh > bestH) { secH = bestH; bestH = hh; }
+        else if (hh > secH) secH = hh;
+      }
+      if (cov <= 0.01 || ws <= 0) continue;
+      nx /= ws; ny /= ws; nzz /= ws;
+      // 法線（球面）：越靠邊越側向；加入細微噪聲讓表面不平滑得像塑膠
+      const tn = (s1Fbm(px / 7, py / 7, sd + 21) - 0.5) * 0.35;
+      let n1 = nx + tn, n2 = ny + tn * 0.7, n3 = Math.max(0.12, nzz);
+      const nl = Math.hypot(n1, n2, n3); n1 /= nl; n2 /= nl; n3 /= nl;
+      let lam = Math.max(0, n1 * lx + n2 * ly + n3 * lz);          // 0..1
+      let tone = s1Smooth(lam * 1.15);
+      // 雲瓣交界凹縫：略暗（讓一團一團的輪廓更清楚）
+      if (secH > -1e8) {
+        const gap = bestH - secH;
+        const rr0 = Math.max(6, h * 0.12);
+        if (gap < rr0) tone *= 1 - 0.10 * (1 - gap / rr0);
+      }
+      // 底部灰藍：越靠近平底越暗
+      const rel = Math.max(0, Math.min(1, (py - h * 0.18) / (baseY - h * 0.18)));
+      tone *= 1 - 0.46 * s1Smooth((rel - 0.35) / 0.65);
+      tone = Math.max(0, Math.min(1, tone));
+      // 顏色：灰藍 → 白（略帶暖白的受光面）
+      const r0 = 142, g0 = 168, b0 = 204, r1 = 255, g1 = 254, b1 = 250;
+      const R = r0 + (r1 - r0) * tone, G = g0 + (g1 - g0) * tone, B = b0 + (b1 - b0) * tone;
+      // 透明度：邊緣柔化＋輕微不均，底部略淡
+      let a = cov * (0.86 + 0.14 * s1VNoise(px / 9, py / 9, sd + 5));
+      a *= baseMask * (1 - 0.12 * s1Smooth((rel - 0.7) / 0.3));
+      const o4 = (y * w + x) * 4;
+      d[o4] = R | 0; d[o4 + 1] = G | 0; d[o4 + 2] = B | 0; d[o4 + 3] = Math.round(Math.min(1, a) * 240);
     }
   }
   g.putImageData(img, 0, 0);
@@ -1715,7 +1679,7 @@ function ensureS1CloudSpr() {
   if (S1_CLOUD_SPR) return S1_CLOUD_SPR;
   S1_CLOUD_SPR = S1_CLOUD_SPECS.map(spec => {
     const r = rasterS1Cloud(spec);
-    return { img: r.cv, sh: makeS1CloudShadow(r.cv, 1), shSoft: makeS1CloudShadow(r.cv, 3), w: r.w, h: r.h, aK: spec.aK, kind: spec.kind };
+    return { img: r.cv, sh: makeS1CloudShadow(r.cv, 2), shSoft: makeS1CloudShadow(r.cv, 4), w: r.w, h: r.h, kind: spec.kind };
   });
   return S1_CLOUD_SPR;
 }
@@ -1728,10 +1692,9 @@ function bindS1CloudSpr(c, layer) {
   const pool = s1LayerPool(layer);
   c.sid = pool[(Math.random() * pool.length) | 0];
   const S = spr[c.sid];
-  if (layer === 'far') { c.depth = rand(0.05, 0.30); c.scl = rand(0.85, 1.45); c.a = rand(0.15, 0.26); c.spd = rand(0.20, 0.40); c.vx = rand(2, 5); }
-  else if (layer === 'above') { c.depth = rand(0.80, 1.00); c.scl = rand(0.90, 1.45); c.a = rand(0.12, 0.22); c.spd = rand(2.0, 2.7); c.vx = rand(12, 22); }
-  else { c.depth = rand(0.40, 0.70); c.scl = rand(0.62, 1.20); c.a = rand(0.16, 0.30); c.spd = rand(1.1, 1.9); c.vx = rand(6, 12); }
-  c.a = Math.min(0.35, c.a * S.aK + 0.02);
+  if (layer === 'far') { c.depth = rand(0.05, 0.30); c.scl = rand(0.55, 0.95); c.a = rand(0.22, 0.34); c.spd = rand(0.20, 0.40); c.vx = rand(2, 5); }
+  else if (layer === 'above') { c.depth = rand(0.80, 1.00); c.scl = rand(1.00, 1.50); c.a = rand(0.16, 0.26); c.spd = rand(2.0, 2.7); c.vx = rand(12, 22); }
+  else { c.depth = rand(0.40, 0.70); c.scl = rand(0.80, 1.20); c.a = rand(0.30, 0.44); c.spd = rand(1.1, 1.9); c.vx = rand(6, 12); }
   if (Math.random() < 0.5) c.vx = -c.vx;
   c.flip = Math.random() < 0.5 ? -1 : 1;
   c.dw = S.w * c.scl; c.dh = S.h * c.scl;
@@ -1744,17 +1707,17 @@ function drawS1CloudShadows() {
   if (!S1_CLOUD_DBG.shadow) return;
   ensureS1CloudSpr();
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
   for (const c of clouds) {
     if (!c.blobs.length || c.sid == null) continue;
     if (!S1_CLOUD_DBG[c.layer === 'near' ? 'mid' : c.layer]) continue;
     const spr = S1_CLOUD_SPR[c.sid];
     if (!spr) continue;
-    const k = c.depth;                             // 越近（高）→ 偏移越大、越大、越柔、越淡
-    const ox = 8 + k * 34, oy = 12 + k * 52, sc = 1 + k * 0.16;
+    const k = c.depth;                             // 越高（近）→ 偏移越大、越大、越柔；不透明度固定為雲的 0.22 倍
+    const ox = 12 + k * 44, oy = 14 + k * 50, sc = 1 + k * 0.16;   // 往右下偏移
     const sw = c.dw * sc, sh = c.dh * sc;
-    ctx.globalAlpha = Math.min(0.30, c.a * (0.95 - 0.30 * k));
-    ctx.drawImage(k > 0.55 ? spr.shSoft : spr.sh,
+    ctx.globalAlpha = c.a * 0.22;
+    ctx.drawImage(k > 0.5 ? spr.shSoft : spr.sh,
       c.x - sw / 2 + ox, c.y - sh / 2 + oy, c.flip * sw, sh);
   }
   ctx.restore();
@@ -1764,7 +1727,7 @@ function drawS1CloudLayer(layer) {
   if (!S1_CLOUD_DBG[key]) return;
   ensureS1CloudSpr();
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
   for (const c of clouds) {
     if (c.layer !== layer || !c.blobs.length) continue;
     const spr = S1_CLOUD_SPR[c.sid];
