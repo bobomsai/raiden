@@ -1259,6 +1259,10 @@ const S1B_HOUSE = [['#b8402e', '#d86a50', '#8a2c20', '#5a1c16'], ['#9a6a44', '#b
 const S1B_FLAT = [['#8f948d', '#797e78', '#b0b5ac', '#555a55', '#7d827c'], ['#b7aa8a', '#9c9072', '#d4c8a8', '#6a604a', '#8e8368'], ['#7a8794', '#667380', '#a2b0be', '#47525e', '#6a7580'], ['#a8a8a0', '#908f88', '#c8c8c0', '#5e5e58', '#8c8b84']];
 const S1B_WARE = [['#5f84a8', '#4a6a8a', '#86a8c8'], ['#628a68', '#4a6e50', '#88b090'], ['#a06a4a', '#84543a', '#c48a66'], ['#8a9096', '#70767c', '#aab0b6']];
 const S1B_SILO = [['#cfd0c0', '#b8b8a8', '#9a9a8c', '#6a6a60'], ['#d0906a', '#b0704a', '#8c5236', '#5e3624'], ['#9ab6bc', '#6a8a90', '#52707a', '#364c54'], ['#e0e0d8', '#c4c4bc', '#a2a29a', '#70706a']];
+/* 第 2 關沙漠色系（索引 4〜7，共用同一組建築產生器） */
+S1B_FLAT.push(['#c8b48a', '#ad9a72', '#e0cfa6', '#7a6a4c', '#a8946c'], ['#b8a888', '#9e8e70', '#d4c6a6', '#6e6248', '#958668'], ['#a89a80', '#8e826a', '#c6baa0', '#5e5442', '#857a64'], ['#c2a478', '#a68a60', '#dcc094', '#74603e', '#9c8460']);
+S1B_WARE.push(['#b89a6a', '#9a7e52', '#d6ba88'], ['#8e8a6e', '#747056', '#aeaa8c'], ['#a8765a', '#8a5e44', '#c89474'], ['#a0a48a', '#84886e', '#c0c4a8']);
+S1B_SILO.push(['#e2d4b4', '#cabc9a', '#aa9a7a', '#72644a'], ['#d8b890', '#bc9a70', '#9a7a52', '#6a5034'], ['#c8c4b0', '#aeaa94', '#8e8a76', '#5e5a4a'], ['#e8dcc4', '#d0c2a6', '#b0a286', '#786a50']);
 function s1bMake(kind, ci, vs) {
   const TU = s1tTU, u = (L) => Math.max(1, Math.round(L * RES / TU));
   let w = 28, h = 22, sh = 4;
@@ -1528,6 +1532,7 @@ function drawTerrainS1(scroll, time) {
 function drawTerrain(scroll, time) {
   if (CUR_STAGE >= 6) { drawTerrainX(scroll, time); return; }
   if (CUR_STAGE === 1 && scroll >= 0 && isFinite(scroll)) { drawTerrainS1(scroll, time); return; }
+  if (CUR_STAGE === 2 && scroll >= 0 && isFinite(scroll) && typeof drawTerrainS2 === 'function') { drawTerrainS2(scroll, time); return; }
   const r0 = Math.floor(scroll / TILE) - (CUR_STAGE === 3 ? 3 : 0), r1 = Math.floor((scroll + H) / TILE) + 1;
   const cells = [];
   for (let r = r0; r <= r1; r++) {
@@ -1838,17 +1843,17 @@ function newCloud(y, layer) {
     a: rand(st[3], st[4]) * aMul,
     col: st[0] + ',' + st[1] + ',' + st[2]
   };
-  if (CUR_STAGE === 1 && c.blobs.length) bindS1CloudSpr(c, layer);
+  if ((CUR_STAGE === 1 || CUR_STAGE === 2) && c.blobs.length) bindS1CloudSpr(c, layer);
   return c;
 }
 function initClouds() {
   clouds.length = 0;
   const st = CLOUD_STYLE[CUR_STAGE];
   if (!st) return;
-  const nNear = CUR_STAGE === 1 ? 7 : st[6];
+  const nNear = CUR_STAGE === 1 ? 7 : CUR_STAGE === 2 ? 6 : st[6];
   for (let i = 0; i < st[5]; i++) clouds.push(newCloud(rand(-80, H + 40), 'far'));
   for (let i = 0; i < nNear; i++) clouds.push(newCloud(rand(-80, H + 40), 'near'));
-  if (CUR_STAGE === 1 && !hideClouds()) for (let i = 0; i < 3; i++) clouds.push(newCloud(rand(-80, H + 40), 'above'));
+  if ((CUR_STAGE === 1 || CUR_STAGE === 2) && !hideClouds()) for (let i = 0; i < (CUR_STAGE === 1 ? 3 : 2); i++) clouds.push(newCloud(rand(-80, H + 40), 'above'));
   initMotes();
 }
 function updateClouds(dt, scrollSpeed) {
@@ -1905,7 +1910,9 @@ const S1_CLOUD_SPECS = [
 const S1_CLOUD_FAR_IDS = [0, 1, 2, 3, 4, 5];
 const S1_CLOUD_MID_IDS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 6, 9];
 const S1_CLOUD_ABOVE_IDS = [15, 16, 17, 18, 19];
-let S1_CLOUD_SPR = null;
+let S1_CLOUD_SPR = null, S2_CLOUD_SPR = null;
+/* 第 2 關：同一組雲形，色盤往沙色偏（CLOUD_STYLE[2]），影子改暖褐色 */
+const S2_CLOUD_PAL = S1_CLOUD_PAL.map(c => { const t = CLOUD_STYLE[2]; return [Math.round(c[0] * 0.5 + (t[0] + 20) * 0.5), Math.round(c[1] * 0.5 + (t[1] + 22) * 0.5), Math.round(c[2] * 0.5 + (t[2] + 26) * 0.5)]; });
 /* 截圖／除錯用：可單獨關閉某一層或影子（正式遊戲全部 true） */
 const S1_CLOUD_DBG = { far: true, mid: true, above: true, shadow: true };
 
@@ -2005,14 +2012,14 @@ function s1VeilField(u, v, kind, seed, L, T) {
   }
   return d;
 }
-function s1ShadeRGB(shade) {
-  const pal = S1_CLOUD_PAL, n = pal.length;
+function s1ShadeRGB(shade, palIn) {
+  const pal = palIn || S1_CLOUD_PAL, n = pal.length;
   const f = shade * (n - 1.001);
   const i = f | 0, t = f - i;
   const a = pal[i], b = pal[i + 1 < n ? i + 1 : n - 1];
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
-function rasterS1Cloud(spec) {
+function rasterS1Cloud(spec, pal) {
   const ca = Math.cos(spec.ang), sa = Math.sin(spec.ang), L = spec.len, T = spec.thick;
   const pad = 6;
   const w = Math.ceil(Math.abs(L * ca) + Math.abs(T * sa)) + pad * 2;
@@ -2046,14 +2053,14 @@ function rasterS1Cloud(spec) {
       let shade = 0.16 + 0.52 * relY + 0.28 * Math.max(-1, Math.min(1, (below - above) / (maxV * 0.22)));
       shade -= 0.12 * t;
       shade = Math.max(0, Math.min(1, shade));
-      const col = s1ShadeRGB(shade), o = i * 4;
+      const col = s1ShadeRGB(shade, pal), o = i * 4;
       d[o] = Math.round(col[0]); d[o + 1] = Math.round(col[1]); d[o + 2] = Math.round(col[2]); d[o + 3] = a;
     }
   }
   g.putImageData(img, 0, 0);
   return { cv: cv, w: w, h: h };
 }
-function makeS1CloudShadow(src, blur) {
+function makeS1CloudShadow(src, blur, shCol) {
   const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
   const g = cv.getContext('2d');
   if (blur > 1) {
@@ -2066,11 +2073,18 @@ function makeS1CloudShadow(src, blur) {
     g.drawImage(small, 0, 0, cv.width, cv.height);
   } else g.drawImage(src, 0, 0);
   g.globalCompositeOperation = 'source-in';
-  g.fillStyle = 'rgba(10, 26, 52, 1)';
+  g.fillStyle = shCol || 'rgba(10, 26, 52, 1)';
   g.fillRect(0, 0, cv.width, cv.height);
   return cv;
 }
 function ensureS1CloudSpr() {
+  if (CUR_STAGE === 2) {
+    if (!S2_CLOUD_SPR) S2_CLOUD_SPR = S1_CLOUD_SPECS.map(spec => {
+      const r = rasterS1Cloud(spec, S2_CLOUD_PAL), shc = 'rgba(46, 28, 10, 1)';
+      return { img: r.cv, sh: makeS1CloudShadow(r.cv, 1, shc), shSoft: makeS1CloudShadow(r.cv, 3, shc), w: r.w, h: r.h, aK: spec.aK, kind: spec.kind };
+    });
+    return S2_CLOUD_SPR;
+  }
   if (S1_CLOUD_SPR) return S1_CLOUD_SPR;
   S1_CLOUD_SPR = S1_CLOUD_SPECS.map(spec => {
     const r = rasterS1Cloud(spec);
@@ -2091,6 +2105,7 @@ function bindS1CloudSpr(c, layer) {
   else if (layer === 'above') { c.depth = rand(0.80, 1.00); c.scl = rand(0.90, 1.45); c.a = rand(0.12, 0.22); c.spd = rand(2.0, 2.7); c.vx = rand(12, 22); }
   else { c.depth = rand(0.40, 0.70); c.scl = rand(0.62, 1.20); c.a = rand(0.16, 0.30); c.spd = rand(1.1, 1.9); c.vx = rand(6, 12); }
   c.a = Math.min(0.35, c.a * S.aK + 0.02);
+  if (CUR_STAGE === 2) c.a *= 0.8; // 沙漠：雲較稀薄
   if (Math.random() < 0.5) c.vx = -c.vx;
   c.flip = Math.random() < 0.5 ? -1 : 1;
   c.dw = S.w * c.scl; c.dh = S.h * c.scl;
@@ -2101,13 +2116,13 @@ function s1CloudRect(c) {
 }
 function drawS1CloudShadows() {
   if (!S1_CLOUD_DBG.shadow) return;
-  ensureS1CloudSpr();
+  const SPR = ensureS1CloudSpr();
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const c of clouds) {
     if (!c.blobs.length || c.sid == null) continue;
     if (!S1_CLOUD_DBG[c.layer === 'near' ? 'mid' : c.layer]) continue;
-    const spr = S1_CLOUD_SPR[c.sid];
+    const spr = SPR[c.sid];
     if (!spr) continue;
     const k = c.depth;                             // 越近（高）→ 偏移越大、越大、越柔、越淡
     const ox = 8 + k * 34, oy = 12 + k * 52, sc = 1 + k * 0.16;
@@ -2121,12 +2136,12 @@ function drawS1CloudShadows() {
 function drawS1CloudLayer(layer) {
   const key = layer === 'near' ? 'mid' : layer;
   if (!S1_CLOUD_DBG[key]) return;
-  ensureS1CloudSpr();
+  const SPR = ensureS1CloudSpr();
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const c of clouds) {
     if (c.layer !== layer || !c.blobs.length) continue;
-    const spr = S1_CLOUD_SPR[c.sid];
+    const spr = SPR[c.sid];
     if (!spr) continue;
     ctx.globalAlpha = c.a;
     if (c.flip < 0) ctx.drawImage(spr.img, c.x + c.dw / 2, c.y - c.dh / 2, -c.dw, c.dh);
@@ -2135,12 +2150,12 @@ function drawS1CloudLayer(layer) {
   ctx.restore();
 }
 function drawS1AboveClouds() {
-  if (CUR_STAGE !== 1) return;
+  if (CUR_STAGE !== 1 && CUR_STAGE !== 2) return;
   drawS1CloudLayer('above');
 }
 
 function drawCloudLayer(layer) {
-  if (CUR_STAGE === 1) {
+  if (CUR_STAGE === 1 || CUR_STAGE === 2) {
     if (layer === 'far') drawS1CloudShadows();
     drawS1CloudLayer(layer);
     return;
@@ -2239,7 +2254,7 @@ function buildFsMist(def) {
       if (lvl - q > thr) q++;
       if (q <= 0) continue;
       const a = Math.min(1, q / 4) * 0.40;
-      fsPaint(g, x, y, '#d6e8ff', a);
+      fsPaint(g, x, y, def.col || '#d6e8ff', a);
     }
   }
   g.globalAlpha = 1;
@@ -2284,26 +2299,7 @@ function drawFarSilhouettes(scroll, time) {
   if (CUR_STAGE === 1) {
     drawFarSilStage1(scroll);
   } else if (CUR_STAGE === 2) {
-    eachBand(scroll, 0.3, 210, (i, y) => {
-      const h1 = hash(i, 3, 21), h2 = hash(i, 4, 22);
-      const left = h1 < 0.55;
-      const x = left ? -30 + h2 * 90 : W - 160 - h2 * 90;
-      const w = 90 + h1 * 150, hh = 36 + h2 * 80;
-      ctx.fillStyle = 'rgba(92, 48, 24,' + (0.22 + h1 * 0.12) + ')';
-      ctx.beginPath();
-      ctx.moveTo(x, y + 10);
-      ctx.lineTo(x + w * 0.12, y - hh);
-      ctx.lineTo(x + w * 0.88, y - hh);
-      ctx.lineTo(x + w, y + 10);
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(160, 100, 50, 0.1)';
-      ctx.fillRect(x + w * 0.12, y - hh, w * 0.76, 5);
-    });
-    eachBand(scroll, 0.18, 260, (i, y) => {
-      const h1 = hash(i, 8, 5);
-      ctx.fillStyle = 'rgba(200, 140, 70,' + (0.05 + h1 * 0.05) + ')';
-      ctx.beginPath(); ctx.ellipse((0.2 + h1 * 0.6) * W, y, 120, 16, 0, 0, TAU); ctx.fill();
-    });
+    drawFarSilStage2(scroll);
   } else if (CUR_STAGE === 3) {
     eachBand(scroll, 0.28, 160, (i, y) => {
       const h1 = hash(i, 5, 31), h2 = hash(i, 6, 32);
@@ -9408,6 +9404,512 @@ function sprHas(name) { return !!(typeof S1GFX !== 'undefined' && S1GFX[name]); 
   /* twins reuse hooked boss hulls at 0.58 scale (drawTwinBody already calls d.hull) */
 })();
 
+
+</script>
+<script>
+/* ===== 第 2 關（沙漠峽谷強襲）點陣圖化 =====
+   與第 1 關相同架構：地形烘焙成分塊離屏畫布（每塊 W x 256 邏輯像素，裝置解析度），
+   沙地 / 峽谷台地 / 崖壁 / 谷底 / 要塞地面 / 跑道以約 2 邏輯像素小格取樣並以 Bayer 抖動柔化邊界；
+   綠洲以連續場決定水池形狀（相鄰格自然融合），仙人掌 / 碎石 / 胎痕 / 椰子樹 / 要塞建築皆為預烘像素精靈。
+   每幀只做整數裝置像素偏移的 drawImage，水面閃光以 fillRect 疊畫。只影響 CUR_STAGE === 2。 */
+'use strict';
+const S2T_CH = 256;
+const S2_OASIS_SIG = 22;
+const s2tChunks = new Map(), s2tSprites = new Map();
+let s2tRes = 0, s2tImg = null, s2tU32 = null;
+const S2H = s1tHex;
+const S2T_COL = {
+  sandA: [S2H('#e2c488'), S2H('#d9b878'), S2H('#cfae6e')], sandB: [S2H('#d4b276'), S2H('#ccaa6a'), S2H('#c0a062')],
+  ripA: S2H('#c6a466'), ripB: S2H('#b8975a'), speckL: S2H('#ecd29a'), speckD: S2H('#b08e56'),
+  wall: [S2H('#82502f'), S2H('#7a4a2e'), S2H('#70432a'), S2H('#663c24')], crack: S2H('#4e2c18'), crackL: S2H('#9a6038'),
+  lip: S2H('#c48650'), lipD: S2H('#a86c40'),
+  faceSh: [S2H('#8a5232'), S2H('#74442a'), S2H('#5e351f')], faceLt: [S2H('#c88650'), S2H('#b07042'), S2H('#965c36')],
+  rubble: S2H('#5a3820'),
+  floor: [S2H('#b0905f'), S2H('#a8865a'), S2H('#9c7c52')], floorSh: S2H('#86683f'), floorSh2: S2H('#927248'),
+  rim: S2H('#c9a868'), rimD: S2H('#bc9a5c'), wet: S2H('#a89058'), grass: S2H('#8a9a48'), grassD: S2H('#6e8238'),
+  shallow: S2H('#5aa6b0'), water: S2H('#3a8aa0'), deep: S2H('#2f7590'), wfoam: S2H('#9fd2cc'),
+  fort: [S2H('#b8a27a'), S2H('#b29c74')], fortL: S2H('#c6b28a'), seam: S2H('#9c8a66'), seamD: S2H('#8c7a58'), stain: S2H('#a8946e'), rivet: S2H('#8a7854'),
+  asph: [S2H('#474b49'), S2H('#4c504e'), S2H('#424644')], asphS: S2H('#5a5e5b')
+};
+function s2tEnsureRes() {
+  s1tEnsureRes();
+  if (s2tRes === RES) return;
+  s2tRes = RES; s2tChunks.clear(); s2tSprites.clear(); s2tImg = null; s2tU32 = null; S2_FAR.mesa.clear(); S2_FAR.dust = null;
+  for (const k of Object.keys(S2_GFX)) delete S2_GFX[k];
+}
+function s2Bay(x, y) { return (S1T_BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 - 0.5; }
+/* 連續地形場（與 terrain2 相同公式；d 減 16 以對齊舊版以格子底邊取樣） */
+function s2Fort(x) { return 6000 + 30 * Math.sin(x * 0.03) + 16; }
+function s2CanyonK(d) { return smooth01(2100, 2500, d) * (1 - smooth01(4500, 4900, d)); }
+function s2WL(d, k) { return (100 + 45 * Math.sin(d * 0.004) + 18 * Math.sin(d * 0.013)) * k; }
+function s2WR(d, k) { return W - (100 + 45 * Math.sin(d * 0.0037 + 2) + 18 * Math.sin(d * 0.017)) * k; }
+function s2OasisN(x, d) { return Math.sin(x * 0.03 + d * 0.002) * Math.sin(d * 0.011 - x * 0.01); }
+function s2SandV(x, d) { return Math.sin(x * 0.02 + d * 0.008) + 0.5 * Math.sin(d * 0.02 + x * 0.004); }
+function s2VN(x, y, s) { // 值雜訊
+  const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash(x0, y0, s), b = hash(x0 + 1, y0, s), c = hash(x0, y0 + 1, s), e = hash(x0 + 1, y0 + 1, s);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + e) * sx * sy;
+}
+/* 水池等級：0 無，1 沙緣，2 濕岸，3 淺水，4 水，5 深水 */
+function s2PoolLv(n) { return n > 0.78 ? 5 : n > 0.42 ? 4 : n > 0.33 ? 3 : n > 0.26 ? 2 : n > 0.18 ? 1 : 0; }
+/* 綠洲場：所有第 14 類格中心的高斯和（相鄰格自然融合成水池），再加低頻雜訊擾動岸線 */
+function s2OasisList(rLo, rHi) {
+  const L = [];
+  for (let r = rLo; r <= rHi; r++) for (let c = 0; c < COLS; c++) if (terrain2(r, c) === 14) L.push(c * TILE + 16, r * TILE + 16);
+  return L;
+}
+function s2PoolF(L, x, dw) {
+  let f = 0; const s2 = 1 / (S2_OASIS_SIG * S2_OASIS_SIG);
+  for (let i = 0; i < L.length; i += 2) { const dx = x - L[i], dy = dw - L[i + 1]; if (dx > 70 || dx < -70 || dy > 70 || dy < -70) continue; f += Math.exp(-(dx * dx + dy * dy) * s2); }
+  if (f < 0.08) return f;
+  return f + (s2VN(x / 14, dw / 14, 131) - 0.5) * 0.16;
+}
+
+/* ---------- 小精靈（以 s1tTU 為美術像素） ---------- */
+function s2Canvas(px, Nw, Nh) {
+  const TU = s1tTU, sm = document.createElement('canvas'); sm.width = Nw; sm.height = Nh;
+  const sg = sm.getContext('2d'), im = sg.createImageData(Nw, Nh); new Uint32Array(im.data.buffer).set(px); sg.putImageData(im, 0, 0);
+  const cv = document.createElement('canvas'); cv.width = Nw * TU; cv.height = Nh * TU;
+  const cg = cv.getContext('2d'); cg.imageSmoothingEnabled = false; cg.drawImage(sm, 0, 0, Nw * TU, Nh * TU);
+  return cv;
+}
+function s2Shadow(px, Nw, Nh, mask, sx, sy, a) {
+  const SH = ((a << 24) >>> 0) | 0x1a0c04;
+  for (let y = 0; y < Nh; y++) for (let x = 0; x < Nw; x++) if (mask[y * Nw + x]) { const X = x + sx, Y = y + sy; if (X < Nw && Y < Nh && !mask[Y * Nw + X]) px[Y * Nw + X] = SH >>> 0; }
+}
+/* 仙人掌：手繪像素圖（o 描邊、L 亮、B 中、D 暗、S 刺點），影子往右下 */
+const S2_CACTUS = [
+  ['......ooo......', '.....oLBDo.....', '.oo..oSBDo.....', 'oLBo.oLBDo..oo.', 'oSBo.oLBDo.oLBo', 'oLBo.oLBDo.oSBo', 'oLBBooLBDo.oLBo',
+   '.oLBBBSBDooLBDo', '..ooooLBDBBBDo.', '.....oLBDoooo..', '.....oSBDo.....', '.....oLBDo.....', '.....oLBDo.....', '.....oLBDo.....',
+   '.....oSBDo.....', '.....oLBDo.....', '.....oLBDo.....', '......ooo......'],
+  ['......ooo......', '.....oLBDo..oo.', '.....oSBDo.oLBo', '.....oLBDo.oSBo', '.oo..oLBDo.oLBo', 'oLBo.oLBDoooLBo', 'oSBo.oSBDBBBBDo',
+   'oLBo.oLBDooooo.', 'oLBBooLBDo.....', '.oLBBBLBDo.....', '..ooooSBDo.....', '.....oLBDo.....', '.....oLBDo.....', '.....oLBDo.....',
+   '.....oSBDo.....', '.....oLBDo.....', '......ooo......'],
+  ['...........', '....ooo....', '...oFRFo...', '..oLSBDDo..', '.oLLBSBDDo.', '.oSLBBBSDo.', '.oLLBSBDDo.', '.oLSBBBDDo.', '..oLBSBDo..', '...ooooo...']
+];
+function s2MakeCactus(v) {
+  const art = S2_CACTUS[v % S2_CACTUS.length], Nh0 = art.length, Nw0 = art[0].length, sx = 2, sy = 3;
+  const Nw = Nw0 + sx, Nh = Nh0 + sy, px = new Uint32Array(Nw * Nh), mask = new Uint8Array(Nw * Nh);
+  const P = { o: S2H('#24391a'), L: S2H('#7aa84e'), B: S2H('#4e7a32'), D: S2H('#365a24'), S: S2H('#c8dc98'), F: S2H('#e8506a'), R: S2H('#f4c040') };
+  for (let y = 0; y < Nh0; y++) for (let x = 0; x < Nw0; x++) if (art[y][x] !== '.') mask[y * Nw + x] = 1;
+  s2Shadow(px, Nw, Nh, mask, sx, sy, 70);
+  for (let y = 0; y < Nh0; y++) for (let x = 0; x < Nw0; x++) { const ch = art[y][x]; if (ch !== '.') px[y * Nw + x] = P[ch]; }
+  const sc = (RES * 1.0) / s1tTU; // 讓一格 ≈ 1 邏輯像素
+  return { cv: s2Canvas(px, Nw, Nh), ox: 0, oy: 0, w: Nw0, sc };
+}
+/* 碎石群：3〜5 顆小石，左上亮、右下暗 + 影子 */
+function s2MakePebbles(pal, v) {
+  const Nw = 14, Nh = 10, px = new Uint32Array(Nw * Nh), mask = new Uint8Array(Nw * Nh), cols = new Uint32Array(Nw * Nh);
+  const rnd = s1tRng(6200 + v * 17 + pal * 3);
+  const P = pal === 0 ? ['#c4a874', '#a88a5a', '#8a6e46', '#6e5636'] : ['#bc9c6c', '#a08058', '#8a6c48', '#7a5e3e'];
+  const n = 3 + Math.floor(rnd() * 3);
+  const stones = [];
+  for (let i = 0; i < n; i++) { const rx = 1.5 + rnd() * 1.9, ry = 1.2 + rnd() * 1.1; stones.push([rx + 1 + rnd() * (Nw - 2 * rx - 3), ry + 1 + rnd() * (Nh - 2 * ry - 3), rx, ry]); }
+  for (const s of stones) for (let y = 0; y < Nh; y++) for (let x = 0; x < Nw; x++) {
+    const dx = (x + 0.5 - s[0]) / s[2], dy = (y + 0.5 - s[1]) / s[3], d = dx * dx + dy * dy;
+    if (d > 1) continue;
+    mask[y * Nw + x] = 1;
+    const l = -dx - dy + s2Bay(x, y) * 0.8;
+    cols[y * Nw + x] = S2H(l > 0.7 ? P[0] : l > -0.3 ? P[1] : P[2]);
+  }
+  s2Shadow(px, Nw, Nh, mask, 1, 1, pal ? 40 : 60);
+  for (let i = 0; i < Nw * Nh; i++) if (mask[i]) px[i] = cols[i];
+  for (let y = 0; y < Nh; y++) for (let x = 0; x < Nw; x++) if (mask[y * Nw + x] && (y + 1 >= Nh || !mask[(y + 1) * Nw + x])) px[y * Nw + x] = S2H(P[3]);
+  return { cv: s2Canvas(px, Nw, Nh) };
+}
+/* 椰子樹（俯視）：放射狀羽葉 + 樹幹頂 + 影子 */
+function s2MakePalm(v) {
+  const u = (L) => Math.max(1, Math.round(L * RES / s1tTU));
+  const R = u(14), N = R * 2 + u(8), cx = N / 2 - u(2), cy = N / 2 - u(2), px = new Uint32Array(N * N), mask = new Uint8Array(N * N), cols = new Uint32Array(N * N);
+  const rnd = s1tRng(7300 + v * 29), nf = 6 + (v & 1), a0 = rnd() * TAU;
+  const DK = S2H('#1f4a1c'), BS = S2H('#2e6a28'), MD = S2H('#3f8a35'), LT = S2H('#6cb454'), TR = S2H('#6a4a2a'), TRL = S2H('#8e6a3e');
+  for (let f = 0; f < nf; f++) {
+    const a = a0 + f * TAU / nf + (rnd() - 0.5) * 0.4, len = R * (0.82 + rnd() * 0.2), bend = (rnd() - 0.5) * 0.6;
+    for (let s = 0; s <= 1.0001; s += 0.5 / len) {
+      const aa = a + bend * s * s, rr = s * len, x = cx + Math.cos(aa) * rr, y = cy + Math.sin(aa) * rr;
+      const wd = Math.max(0.6, u(2.6) * Math.sin(Math.min(1, s * 1.25) * Math.PI) * (1 - 0.3 * s));
+      const nx = -Math.sin(aa), ny = Math.cos(aa);
+      for (let q = -wd; q <= wd; q += 0.5) {
+        const X = Math.floor(x + nx * q), Y = Math.floor(y + ny * q);
+        if (X < 0 || Y < 0 || X >= N || Y >= N) continue;
+        if (Math.abs(q) > wd * 0.55 && ((X + Y + f) & 1)) continue; // 羽葉鋸齒
+        mask[Y * N + X] = 1;
+        const lit = (Math.cos(aa) + Math.sin(aa)) < 0 ? 1 : 0;
+        cols[Y * N + X] = q < 0 ? (lit ? LT : MD) : (lit ? MD : BS);
+      }
+    }
+  }
+  s2Shadow(px, N, N, mask, u(4), u(5), 72);
+  for (let i = 0; i < N * N; i++) if (mask[i]) px[i] = cols[i];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x; if (!mask[i]) continue;
+    const e = (x + 1 < N && !mask[i + 1]) || (y + 1 < N && !mask[i + N]);
+    if (e) px[i] = DK;
+  }
+  const tr = u(2.2);
+  for (let y = -tr; y <= tr; y++) for (let x = -tr; x <= tr; x++) if (x * x + y * y <= tr * tr) { const X = Math.floor(cx + x), Y = Math.floor(cy + y); if (X >= 0 && Y >= 0 && X < N && Y < N) px[Y * N + X] = (x + y < 0) ? TRL : TR; }
+  return { cv: s2Canvas(px, N, N), cx: cx * s1tTU, cy: cy * s1tTU };
+}
+function s2Spr(key, fn) { let s = s2tSprites.get(key); if (!s) { s = fn(); s2tSprites.set(key, s); } return s; }
+
+/* ---------- 地形分塊烘焙 ---------- */
+function s2tBake(k) {
+  const Wd = Math.round(W * RES), CHd = Math.round(S2T_CH * RES), PX = s1tPX, topD = (k + 1) * S2T_CH, CO = S2T_COL;
+  const cv = document.createElement('canvas'); cv.width = Wd; cv.height = CHd;
+  const g = cv.getContext('2d');
+  const rLo = Math.floor(k * S2T_CH / TILE) - 1, rHi = Math.ceil(topD / TILE) + 1;
+  const tc = [];
+  for (let r = rLo; r <= rHi; r++) for (let c = 0; c < COLS; c++) tc.push(terrain2(r, c));
+  const tAt = (r, c) => (r < rLo || r > rHi || c < 0 || c >= COLS) ? -1 : tc[(r - rLo) * COLS + c];
+  if (!s2tImg || s2tImg.width !== Wd || s2tImg.height !== CHd) { s2tImg = g.createImageData(Wd, CHd); s2tU32 = new Uint32Array(s2tImg.data.buffer); }
+  const u32 = s2tU32, nbx = Math.ceil(Wd / PX), xs = new Float32Array(nbx), fortD = new Float32Array(nbx);
+  for (let b = 0; b < nbx; b++) { xs[b] = (b * PX + PX / 2) / RES; fortD[b] = s2Fort(xs[b]); }
+  const u0 = k * CHd, u1 = (k + 1) * CHd - 1;
+  const byLo = Math.floor(u0 / PX), byHi = Math.floor(u1 / PX), nby = byHi - byLo + 1;
+  const cls = new Uint8Array(nbx * nby); // 每格類別（供裂縫 / 閃光使用）
+  const OL = s2OasisList(rLo - 3, rHi + 3);
+  for (let by = byLo; by <= byHi; by++) {
+    const dw = (by * PX + PX / 2) / RES, d = dw - 16, ulo = Math.max(by * PX, u0), uhi = Math.min(by * PX + PX - 1, u1);
+    const tr = Math.floor(dw / TILE), ly = dw - tr * TILE; // 所在格列與格內位置（世界座標，向上）
+    const kk = s2CanyonK(d), wl = kk > 0 ? s2WL(d, kk) : 0, wr = kk > 0 ? s2WR(d, kk) : W;
+    const rowN = hash(by >> 1, 3, 91);
+    for (let b = 0; b < nbx; b++) {
+      const x = xs[b], bay = s2Bay(b, by), jt = bay * 3.4 + (hash(b, by, 77) - 0.5) * 1.4;
+      let col, cl;
+      if (dw + jt > fortD[b]) {
+        const tcx = Math.floor(x / TILE), xc = tcx * TILE + 16, lx = x - tcx * TILE, lyy = TILE - ly; // lyy：格內由上往下
+        if (Math.abs(xc - W / 2) < 72) { // 跑道
+          cl = 8; const n = hash(b >> 1, by >> 1, 81);
+          col = n > 0.93 ? CO.asph[1] : n < 0.06 ? CO.asph[2] : hash(b, by, 82) > 0.985 ? CO.asphS : CO.asph[0];
+        } else { // 要塞地面：鋼板、接縫、斜角高光、鉚釘、污漬
+          cl = 15; const h = hash(tr, tcx);
+          const pxl = 2 / 1.0; // 約一個美術像素
+          if (lx < pxl || lyy < pxl) col = CO.seam;
+          else if ((lx < pxl * 2 || lyy < pxl * 2) && bay > -0.25) col = CO.fortL;
+          else {
+            col = CO.fort[h < 0.5 ? 0 : 1];
+            const st = s2VN(x / 22, dw / 22, 83) + bay * 0.25;
+            if (st > 0.72) col = CO.stain;
+            if (h > 0.55 && (Math.abs(lx - 4.5) < 1.1 || Math.abs(lx - 27.5) < 1.1) && (Math.abs(lyy - 4.5) < 1.1 || Math.abs(lyy - 27.5) < 1.1)) col = CO.rivet;
+          }
+        }
+      } else if (kk > 0 && (s2CanyonK(d + jt * 3) > 0)) {
+        const wlj = wl + jt * 0.9, wrj = wr + jt * 0.9;
+        if (x < wlj || x > wrj) {
+          const e = x < wlj ? wlj - x : x - wrj, left = x < wlj; // e：距谷底邊緣距離
+          if (e < 22) { // 崖壁：分階抖動，左崖背光、右崖受光
+            cl = 12;
+            const step = 22 - e + (rowN - 0.5) * 4; // 由台地邊緣往下
+            const P = left ? CO.faceSh : CO.faceLt;
+            if (step < 2.2) col = left ? CO.lipD : CO.lip;
+            else if (step < 9 + bay * 3) col = P[0];
+            else if (step < 16 + bay * 3) col = P[1];
+            else col = P[2];
+            if (step > 18 && hash(b, by, 84) > 0.86) col = CO.rubble;
+            if (step > 4 && step < 17 && hash(b >> 1, by, 85) > 0.93) col = left ? CO.faceSh[2] : CO.faceLt[2]; // 侵蝕溝
+          } else { // 台地：沿崖邊的層理等高線
+            cl = 11;
+            const ns = s2VN(x / 18, dw / 18, 86) * 9, band = Math.floor((e - 22 + ns) / 7);
+            col = CO.wall[(band & 3) === 3 ? 3 : (band & 1) ? 2 : 1];
+            const fr = ((e - 22 + ns) / 7) % 1;
+            if (fr < 0.16 + bay * 0.12) col = CO.wall[0];
+            if (hash(b, by, 87) > 0.975) col = CO.wall[3];
+          }
+        } else { // 谷底：雜訊明暗 + 左崖投影
+          cl = 13;
+          const n = s2VN(x / 26, dw / 26, 88) + bay * 0.18;
+          col = CO.floor[n > 0.66 ? 0 : n > 0.36 ? 1 : 2];
+          const sd = x - wl;
+          if (sd < 9 + rowN * 4 + bay * 3) col = CO.floorSh; else if (sd < 13 + rowN * 4 + bay * 3) col = CO.floorSh2;
+          if (hash(b, by, 89) > 0.982) col = CO.speckD;
+        }
+      } else {
+        const lv = OL.length ? s2PoolLv(s2PoolF(OL, x, dw) + bay * 0.03) : 0;
+        if (lv > 0) {
+          cl = 20 + lv;
+          if (lv === 1) col = hash(b, by, 90) > 0.86 ? (hash(b, by, 92) > 0.5 ? CO.grass : CO.grassD) : (bay > 0.2 ? CO.rimD : CO.rim);
+          else if (lv === 2) col = CO.wet;
+          else if (lv === 3) col = CO.shallow;
+          else if (lv === 4) col = CO.water;
+          else col = CO.deep;
+        } else {
+          const v = s2SandV(x, d) + bay * 0.12, A = v > 0.3, P = A ? CO.sandA : CO.sandB;
+          cl = A ? 10 : 16;
+          const n = s2VN(x / 34, dw / 34, 93) * 0.7 + s2VN(x / 11, dw / 11, 94) * 0.3 + bay * 0.3;
+          col = P[n > 0.64 ? 0 : n > 0.36 ? 1 : 2];
+          const rip = Math.sin((x * 0.42 + dw * 0.9) * 0.3 + s2VN(x / 40, dw / 40, 95) * 7);
+          if (rip > 0.93) col = A ? CO.ripA : CO.ripB;
+          const sp = hash(b, by, 96); if (sp > 0.988) col = CO.speckD; else if (sp < 0.008) col = CO.speckL;
+          // 胎痕（第 4、10 行沙地格）：抖動邊緣 + 胎紋
+          const tcx = Math.floor(x / TILE), lx = x - tcx * TILE, tt = tAt(tr, tcx);
+          if ((tcx === 4 || tcx === 10) && (tt === 10 || tt === 16)) {
+            const inT = (lx >= 6 && lx < 10) || (lx >= 20 && lx < 24), edgeT = (lx >= 4.5 && lx < 6) || (lx >= 10 && lx < 11.5) || (lx >= 18.5 && lx < 20) || (lx >= 24 && lx < 25.5);
+            if (inT) col = (by & 1) ? (A ? CO.ripA : CO.ripB) : (A ? CO.sandA[2] : CO.sandB[2]);
+            else if (edgeT && bay > 0) col = A ? CO.sandA[2] : CO.sandB[2];
+          }
+        }
+      }
+      cls[(by - byLo) * nbx + b] = cl;
+      const i0 = b * PX, i1 = Math.min(i0 + PX, Wd);
+      for (let uu = ulo; uu <= uhi; uu++) { const row = (CHd - 1 - (uu - u0)) * Wd; for (let i = i0; i < i1; i++) u32[row + i] = col; }
+    }
+  }
+  // 台地裂縫：隨機漫步的深色像素線（只畫在第 11 類）
+  const blk = (b, by, col) => {
+    if (b < 0 || b >= nbx || by < byLo || by > byHi) return;
+    const i0 = b * PX, i1 = Math.min(i0 + PX, Wd), ulo = Math.max(by * PX, u0), uhi = Math.min(by * PX + PX - 1, u1);
+    for (let uu = ulo; uu <= uhi; uu++) { const row = (CHd - 1 - (uu - u0)) * Wd; for (let i = i0; i < i1; i++) u32[row + i] = col; }
+  };
+  const clsAt = (b, by) => (b < 0 || b >= nbx || by < byLo || by > byHi) ? 0 : cls[(by - byLo) * nbx + b];
+  for (let gy = Math.floor(byLo / 9); gy <= Math.floor(byHi / 9); gy++) for (let gx = 0; gx < Math.ceil(nbx / 9); gx++) {
+    if (hash(gx, gy, 97) > 0.42) continue;
+    let b = gx * 9 + Math.floor(hash(gx, gy, 98) * 9), by = gy * 9 + Math.floor(hash(gx, gy, 99) * 9);
+    if (clsAt(b, by) !== 11) continue;
+    const len = 5 + Math.floor(hash(gx, gy, 100) * 10), rnd = s1tRng(gx * 7919 + gy * 104729 + 3);
+    let dir = rnd() < 0.5 ? 0 : 1;
+    for (let s = 0; s < len; s++) {
+      if (clsAt(b, by) !== 11) break;
+      blk(b, by, CO.crack); if (clsAt(b + 1, by - 1) === 11 && rnd() < 0.35) blk(b + 1, by - 1, CO.crackL);
+      const q = rnd(); if (q < 0.45) by += dir ? 1 : -1; else if (q < 0.8) b += 1; else b -= 1;
+      if (rnd() < 0.15) dir ^= 1;
+    }
+  }
+  g.putImageData(s2tImg, 0, 0);
+  // 跑道標線（與舊版位置相同）
+  g.setTransform(RES, 0, 0, RES, 0, 0);
+  const tileY = (r) => topD - (r + 1) * TILE;
+  for (let r = rLo; r <= rHi; r++) for (let c = 0; c < COLS; c++) {
+    if (tAt(r, c) !== 8) continue;
+    const x = c * TILE, y = tileY(r), cx = W / 2;
+    if (x <= cx && x + TILE > cx && r % 3 === 0) { g.fillStyle = '#e8e8e8'; g.fillRect(cx - 2, y + 4, 4, 20); g.fillStyle = '#c4c6c2'; g.fillRect(cx - 2, y + 22, 4, 2); }
+    if (Math.abs(x + 16 - (cx - 56)) < 17) { g.fillStyle = '#d8d8d8'; g.fillRect(cx - 62, y, 3, TILE + 1); }
+    if (Math.abs(x + 16 - (cx + 56)) < 17) { g.fillStyle = '#d8d8d8'; g.fillRect(cx + 59, y, 3, TILE + 1); }
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+  // 道具與建築（依舊版的格子位置與雜湊）
+  const props = [];
+  for (let r = rLo; r <= rHi; r++) for (let c = 0; c < COLS; c++) {
+    const t = tAt(r, c), x = c * TILE, y = tileY(r), h = hash(r, c);
+    if (t === 10 || t === 16 || t === 13) {
+      const hv = hash(r, c, 9);
+      if (hv > 0.93 && t !== 13) props.push(0, x + 5, y + 6, Math.floor(hash(r, c, 15) * 3), 0);
+      else if (hv > 0.78) props.push(1, x + h * 28 - 8, y + hv * 28 - 6, Math.floor(hash(r, c, 16) * 4), t === 13 ? 1 : 0);
+    } else if (t === 14 && hash(r, c, 4) > 0.7) props.push(2, x + 4, y + 4, Math.floor(hash(r, c, 17) * 3), 0);
+    else if (t === 15) {
+      const hv = hash(r, c, 9), ci = 4 + Math.floor(hash(r, c, 13) * 4), vs = hash(r, c, 14) < 0.5 ? 0 : 1;
+      if (hv > 0.9) { const kq = hash(r, c, 12), kd = kq < 0.5 ? 'block' : kq < 0.8 ? 'ware' : 'tall'; props.push(3, x + 2, y + 2, kd, ci * 2 + vs); }
+      else if (hv > 0.82) props.push(3, x + 6, y + 6, 'silo', ci * 2);
+      else if (hv < 0.05) props.push(3, x + 7, y + 7, 'vent', 0);
+    }
+  }
+  for (let i = 0; i < props.length; i += 5) {
+    const kind = props[i], X = props[i + 1], Y = props[i + 2], v = props[i + 3], p = props[i + 4];
+    if (kind === 0) { const s = s2Spr('c' + v, () => s2MakeCactus(v)); g.drawImage(s.cv, Math.round(X * RES), Math.round(Y * RES)); }
+    else if (kind === 1) { const s = s2Spr('p' + p + v, () => s2MakePebbles(p, v)); g.drawImage(s.cv, Math.round(X * RES), Math.round(Y * RES)); }
+    else if (kind === 2) { const s = s2Spr('m' + v, () => s2MakePalm(v)); g.drawImage(s.cv, Math.round(X * RES - s.cx), Math.round(Y * RES - s.cy)); }
+    else { const s = s1bSprite(v, p >> 1, p & 1); g.drawImage(s.cv, Math.round(X * RES), Math.round(Y * RES)); }
+  }
+  // 綠洲水面閃光點（每幀疊畫）
+  const spark = [], GR = 12, dLo = k * S2T_CH, dHi = topD;
+  for (let gy = Math.floor(dLo / GR); gy <= Math.floor((dHi - 0.001) / GR); gy++) for (let gx = 0; gx < Math.ceil(W / GR); gx++) {
+    const fx = gx * GR + 2 + hash(gx, gy, 401) * (GR - 4), fd = gy * GR + 2 + hash(gx, gy, 402) * (GR - 4);
+    if (fd < dLo || fd >= dHi || fd < 416) continue;
+    if (!OL.length || fd > s2Fort(fx) - 4 || s2CanyonK(fd - 16) > 0) continue;
+    const lv = s2PoolLv(s2PoolF(OL, fx, fd)); if (lv < 4) continue;
+    if (hash(gx, gy, 403) < 0.5) continue;
+    spark.push(fx, fd, hash(gx, gy, 404) * 4, hash(gx, gy, 405), hash(gx, gy, 406) < 0.5 ? 0 : 1, lv);
+  }
+  return { k, cv, spark: new Float32Array(spark), bytes: Wd * CHd * 4 };
+}
+function s2tGet(k) { let c = s2tChunks.get(k); if (!c) { c = s2tBake(k); s2tChunks.set(k, c); } return c; }
+function s2TerrainStats() { let b = 0; for (const c of s2tChunks.values()) b += c.bytes; return { chunks: s2tChunks.size, bytes: b, sprites: s2tSprites.size, PX: s1tPX, TU: s1tTU, RES }; }
+function drawTerrainS2(scroll, time) {
+  s2tEnsureRes();
+  const kLo = Math.floor(scroll / S2T_CH), kHi = Math.floor((scroll + H) / S2T_CH);
+  const vis = [];
+  for (let k = kLo; k <= kHi; k++) vis.push(s2tGet(k));
+  if (!s2tChunks.has(kHi + 1)) s2tGet(kHi + 1); // 每幀最多預烘一塊
+  for (const k of Array.from(s2tChunks.keys())) if (k < kLo - 1 || k > kHi + 2) s2tChunks.delete(k);
+  const m = ctx.getTransform(), sm = ctx.imageSmoothingEnabled;
+  ctx.setTransform(1, 0, 0, 1, m.e, m.f); ctx.imageSmoothingEnabled = false;
+  for (const ch of vis) ctx.drawImage(ch.cv, 0, Math.round((H - ((ch.k + 1) * S2T_CH - scroll)) * RES));
+  // 綠洲閃光：只用 fillRect（裝置像素整數對齊）
+  const U = Math.max(1, Math.round(RES)), snap = (v) => Math.round(v * RES);
+  for (const ch of vis) {
+    const sp = ch.spark;
+    for (let i = 0; i < sp.length; i += 6) {
+      const y = H - (sp[i + 1] - scroll); if (y < -4 || y > H + 4) continue;
+      const period = 1.4 + sp[i + 3] * 1.6, phs = ((time / period) + sp[i + 2]) % 1;
+      if (phs > 0.3) continue;
+      const k2 = Math.sin(phs / 0.3 * Math.PI), a = 0.35 + 0.55 * k2;
+      const X = snap(sp[i]), Y = snap(y), pre = sp[i + 4] ? 'rgba(255,255,240,' : 'rgba(200,245,240,';
+      ctx.fillStyle = pre + a.toFixed(3) + ')';
+      ctx.fillRect(X, Y, U, U);
+      if (k2 > 0.75) {
+        ctx.fillStyle = pre + (a * 0.45).toFixed(3) + ')';
+        ctx.fillRect(X - U, Y, U, U); ctx.fillRect(X + U, Y, U, U); ctx.fillRect(X, Y - U, U, U); ctx.fillRect(X, Y + U, U, U);
+      }
+    }
+  }
+  ctx.setTransform(m); ctx.imageSmoothingEnabled = sm;
+}
+
+/* ---------- 遠景：像素台地剪影 + 沙塵帶 ---------- */
+const S2_FAR = { mesa: new Map(), dust: null };
+const S2_DUST_DEFS = [
+  { len: 120, thick: 16, kind: 0, s: 51, col: '#c88c46' }, { len: 130, thick: 14, kind: 1, s: 52, col: '#c88c46' },
+  { len: 110, thick: 16, kind: 4, s: 53, col: '#d29a52' }, { len: 125, thick: 12, kind: 3, s: 54, col: '#c88c46' }
+];
+function s2BuildMesa(i) {
+  const h1 = hash(i, 3, 21), h2 = hash(i, 4, 22);
+  const w = 90 + h1 * 150, hh = 36 + h2 * 80, U = FS_U;
+  const cols = Math.ceil(w / U), rows = Math.ceil((hh + 10) / U);
+  const cv = document.createElement('canvas'); cv.width = cols * U; cv.height = rows * U;
+  const g = cv.getContext('2d');
+  const BODY = '#5c3018', LIT = '#73401f', SH = '#45230f', STR = '#4f2812', CAP = '#9a6434', CAPD = '#7e4c26';
+  const topRows = Math.max(1, Math.round(5 / U));
+  const inset0 = Math.round(cols * 0.12);
+  for (let y = 0; y < rows; y++) {
+    const t = y / Math.max(1, rows - 1);
+    // 階梯狀側緣：每 3 列一階，加少量雜訊
+    const stepT = Math.floor(t * (rows / 3)) / (rows / 3);
+    const nl = Math.floor(hash(i, Math.floor(y / 3), 61) * 2), nr = Math.floor(hash(i, Math.floor(y / 3), 62) * 2);
+    const xl = Math.max(0, Math.round(inset0 * (1 - stepT)) - nl), xr = Math.min(cols, cols - Math.round(inset0 * (1 - stepT)) + nr);
+    for (let x = xl; x < xr; x++) {
+      const b = (FS_B4[((y & 3) << 2) | (x & 3)] + 0.5) / 16;
+      const fx = (x - xl) / Math.max(1, xr - xl);
+      let c = BODY;
+      if (y < topRows) c = (y === 0 || b > 0.5) ? CAP : CAPD;
+      else {
+        if (fx < 0.25 + (b - 0.5) * 0.2) c = LIT; else if (fx > 0.68 + (b - 0.5) * 0.25) c = SH;
+        const sy = (y - topRows) % 5; if (sy === 0 && hash(i, x >> 2, 63 + y) > 0.25) c = STR;
+        if (x === xl) c = LIT; if (x === xr - 1) c = SH;
+      }
+      g.fillStyle = c; g.fillRect(x * U, y * U, U, U);
+    }
+  }
+  return { cv, x0: hash(i, 3, 21) < 0.55 ? -30 + h2 * 90 : W - 160 - h2 * 90, hh, a: 0.22 + h1 * 0.12 };
+}
+function drawFarSilStage2(scroll) {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  eachBand(scroll, 0.3, 210, (i, y) => {
+    let s = S2_FAR.mesa.get(i);
+    if (!s) { s = s2BuildMesa(i); S2_FAR.mesa.set(i, s); if (S2_FAR.mesa.size > 64) S2_FAR.mesa.delete(S2_FAR.mesa.keys().next().value); }
+    ctx.globalAlpha = s.a;
+    ctx.drawImage(s.cv, Math.round(s.x0 / FS_U) * FS_U, Math.round((y - s.hh) / FS_U) * FS_U);
+  });
+  if (!S2_FAR.dust) S2_FAR.dust = S2_DUST_DEFS.map(d => buildFsMist(d));
+  eachBand(scroll, 0.18, 260, (i, y) => {
+    const h1 = hash(i, 8, 5), s = S2_FAR.dust[Math.floor(hash(i, 9, 6) * S2_FAR.dust.length)];
+    const cx = (0.2 + h1 * 0.6) * W;
+    drawFsSprite(s, cx - s.cv.width / 2, y - s.cv.height / 2, hash(i, 10, 7) < 0.5, 1, (0.05 + h1 * 0.05) / 0.22);
+  });
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+/* ---------- 第 2 關敵機像素精靈：雷射無人機、直升機旋翼殘影 ---------- */
+const S2_GFX = {};
+function s2MkGfx(w, h, cx, cy, paint) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'), id = g.createImageData(w, h), u = new Uint32Array(id.data.buffer);
+  paint(u, w, h); g.putImageData(id, 0, 0);
+  const tint = (col) => { const t = document.createElement('canvas'); t.width = w; t.height = h; const tg = t.getContext('2d'); tg.drawImage(c, 0, 0); tg.globalCompositeOperation = 'source-in'; tg.fillStyle = col; tg.fillRect(0, 0, w, h); return t; };
+  return { w, h, cx, cy, s: 1, normal: c, shadow: tint('rgba(0,0,0,0.28)'), flash: tint('#ffffff') };
+}
+function s2Blit(G) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(SHADOW ? G.shadow : FLASH ? G.flash : G.normal, -G.cx, -G.cy); ctx.restore(); }
+function s2InPoly(px, py, p) { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { if (((p[i + 1] > py) !== (p[j + 1] > py)) && (px < (p[j] - p[i]) * (py - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i])) c = !c; } return c; }
+function s2LaserDroneGfx() {
+  if (S2_GFX.ld) return S2_GFX.ld;
+  const body = [-16, -6, -6, -12, 6, -12, 16, -6, 10, 8, -10, 8];
+  S2_GFX.ld = s2MkGfx(38, 26, 19, 13, (u, w, h) => {
+    const m = new Uint8Array(w * h);
+    const OUT = S2H('#1c2028'), B = S2H('#3a4250'), BL = S2H('#56607a'), BD = S2H('#2c323e'), PANEL = S2H('#30374a'), POD = S2H('#5a6474'), PODL = S2H('#8090a4'), PODD = S2H('#3e4656'), SOCK = S2H('#20242c'), SOCKR = S2H('#141820'), LITE = S2H('#9aa8bc');
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const lx = x - 19 + 0.5, ly = y - 13 + 0.5;
+      if (s2InPoly(lx, ly, body)) { m[y * w + x] = 1; u[y * w + x] = ly < -8 ? BL : lx > 6 ? BD : B; if (Math.abs(lx) < 0.6 && ly > -11 && ly < -1) u[y * w + x] = PANEL; if ((Math.abs(lx + 8) < 0.6 || Math.abs(lx - 8) < 0.6) && ly > -6 && ly < 4) u[y * w + x] = PANEL; }
+      if (lx > -18 && lx < -12 && ly > -4 && ly < 6) { m[y * w + x] = 2; u[y * w + x] = lx < -16.5 ? PODL : lx > -13.5 ? PODD : POD; }
+      if (lx > 12 && lx < 18 && ly > -4 && ly < 6) { m[y * w + x] = 2; u[y * w + x] = lx < 13.5 ? PODL : lx > 16.5 ? PODD : POD; }
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { // 描邊
+      if (!m[y * w + x]) continue;
+      const e = x === 0 || y === 0 || x === w - 1 || y === h - 1 || !m[y * w + x - 1] || !m[y * w + x + 1] || !m[(y - 1) * w + x] || !m[(y + 1) * w + x];
+      if (e) u[y * w + x] = OUT;
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { // 核心座
+      const dx = x - 19 + 0.5, dy = y - 13 - 6 + 0.5, d = Math.sqrt(dx * dx + dy * dy);
+      if (d <= 6.2) u[y * w + x] = d > 5.2 ? SOCKR : SOCK;
+    }
+    u[(13 - 11) * w + 19 - 5] = LITE; u[(13 - 11) * w + 19 - 4] = LITE; u[(13 - 3) * w + 19 - 17] = S2H('#c0d0e0'); u[(13 - 3) * w + 19 + 13] = S2H('#c0d0e0');
+  });
+  for (const on of [0, 1]) for (let r = 3; r <= 6; r++) {
+    const C0 = S2H(on ? '#ff5080' : '#803040'), CL = S2H(on ? '#ffb8cc' : '#a85068'), CD = S2H(on ? '#c02858' : '#5a2030');
+    const N = 2 * r + 1;
+    S2_GFX['core' + on + r] = s2MkGfx(N, N, r + 0.5, r + 0.5, (u, w) => {
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const dx = x - r, dy = y - r, d = dx * dx + dy * dy;
+        if (d > r * r + 0.5) continue;
+        u[y * w + x] = (dx + dy < -r * 0.6) ? CL : (dx + dy > r * 0.7) ? CD : C0;
+      }
+    });
+  }
+  return S2_GFX.ld;
+}
+const S2_ROTOR_N = 12;
+function s2RotorGfx(f) {
+  const key = 'rot' + f; if (S2_GFX[key]) return S2_GFX[key];
+  const N = 64, c0 = 32, base = f / S2_ROTOR_N * TAU / 3;
+  S2_GFX[key] = s2MkGfx(N, N, c0, c0, (u, w) => {
+    const BL = ((140 << 24) | 0x141414) >>> 0, BLUR = ((34 << 24) | 0x141414) >>> 0, TIP = ((170 << 24) | 0x3a3a3a) >>> 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { // 旋轉模糊圈（抖動）
+      const dx = x - c0 + 0.5, dy = y - c0 + 0.5, d = Math.sqrt(dx * dx + dy * dy);
+      if (d > 8 && d < 30.5 && ((x + y) & 1) === 0 && (x & 1) === 0) u[y * w + x] = BLUR;
+    }
+    for (let k = 0; k < 3; k++) { // 三片槳葉（2 像素寬、尾端殘影）
+      for (const lag of [0, -0.16, -0.3]) {
+        const a = base + k * TAU / 3 + lag, ca = Math.cos(a), sa = Math.sin(a);
+        for (let s = 0; s <= 30; s += 0.5) {
+          const x = Math.floor(c0 + ca * s), y = Math.floor(c0 + sa * s);
+          const col = lag === 0 ? (s > 26 ? TIP : BL) : lag > -0.2 ? (((70 << 24) | 0x141414) >>> 0) : BLUR;
+          if (lag !== 0 && s < 12) continue;
+          for (const o of lag === 0 ? [0, 1] : [0]) { const X = Math.floor(x - sa * o), Y = Math.floor(y + ca * o); if (X >= 0 && Y >= 0 && X < N && Y < N && (lag === 0 || !u[Y * w + X])) u[Y * w + X] = col; }
+        }
+      }
+    }
+    for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (x * x + y * y <= 4) u[(c0 + y) * w + c0 + x] = S2H(x + y < 0 ? '#6a6a6a' : '#2a2a2a');
+  });
+  return S2_GFX[key];
+}
+(function hookS2Sprites() {
+  if (typeof DRW === 'undefined') return;
+  const oLD = DRW.laserdrone;
+  DRW.laserdrone = function (e) {
+    if (CUR_STAGE !== 2) return oLD(e);
+    const G = s2LaserDroneGfx();
+    drawAir(e, () => {
+      ctx.translate(Math.round(e.x), Math.round(e.y));
+      s2Blit(G);
+      if (!SHADOW) {
+        const ch = e.st === 1 && e.t < 1.35 ? Math.min(1, e.t / 1.35) : 0;
+        const r = Math.round(3 + ch * 3), cg = S2_GFX['core' + (e.st === 1 ? 1 : 0) + r];
+        ctx.translate(0, 6); s2Blit(cg);
+      }
+    }, [12, 24]);
+  };
+  const oHeli = DRW.heli;
+  DRW.heli = function (e) {
+    if (CUR_STAGE !== 2 || typeof sprHas !== 'function' || !sprHas('heli')) return oHeli(e);
+    const shape = () => {
+      ctx.translate(e.x, e.y); s1Blit('heli', 0, 0, 0);
+      if (SHADOW) return;
+      const per = TAU / 3, a = ((e.t * 28) % per + per) % per, f = Math.floor(a / per * S2_ROTOR_N) % S2_ROTOR_N;
+      ctx.translate(0, -32); s2Blit(s2RotorGfx(f));
+    };
+    withShadow(shape, 16, 30, 0.7);
+    ctx.save(); FLASH = e.flash > 0; shape(); FLASH = false; ctx.restore();
+  };
+})();
 
 </script>
 <script>
