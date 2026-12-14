@@ -9552,6 +9552,208 @@ function s2MakePalm(v) {
 }
 function s2Spr(key, fn) { let s = s2tSprites.get(key); if (!s) { s = fn(); s2tSprites.set(key, s); } return s; }
 
+/* ---------- 地面台地（俯視偏斜）與金字塔：烘進地形塊，與地面一起 1:1 捲動 ----------
+   以美術像素逐點繪製，光源來自左上：台地頂面平坦、左上緣受光，右下側露出分層岩壁，影子落向右下；
+   金字塔四個三角面明暗分明，長影落向右下。只放在開闊沙地（第 10 / 16 類），避開綠洲、車轍、峽谷與要塞。 */
+const S2_LM_CELL = 128; // 候選格（邏輯像素）
+function s2LmSand(x, dw) { // dw：世界 y（向上）；須為開闊沙地
+  if (dw < 40 || dw > s2Fort(x) - 10) return false;
+  const d = dw - 16;
+  if (s2CanyonK(d) > 0) return false;
+  const t = terrain2(Math.floor(dw / TILE), Math.floor(x / TILE));
+  if (t !== 10 && t !== 16) return false;
+  const tc = Math.floor(x / TILE);
+  if ((tc === 4 || tc === 10) && dw < 2100) return false; // 車轍
+  for (let a = 0; a < 8; a++) { // 附近不可有綠洲
+    const ax = x + Math.cos(a * TAU / 8) * 24, ay = dw + Math.sin(a * TAU / 8) * 24;
+    if (ay < 416) continue;
+    const tt = terrain2(Math.floor(ay / TILE), Math.floor(ax / TILE));
+    if (tt === 14) return false;
+  }
+  return true;
+}
+function s2LmAt(bi, bj) { // 候選：kind 0 台地 / 1 金字塔，含大小與變形
+  const h = hash(bi, bj, 211);
+  if (h > 0.62) return null;
+  const cx = bi * S2_LM_CELL + 20 + hash(bi, bj, 212) * (S2_LM_CELL - 40);
+  const dw = bj * S2_LM_CELL + 20 + hash(bi, bj, 213) * (S2_LM_CELL - 40);
+  const kind = hash(bi, bj, 214) < 0.58 ? 0 : 1;
+  const sz = hash(bi, bj, 215);
+  const R = kind === 0 ? 20 + sz * 22 : 13 + sz * 17;
+  const ext = kind === 0 ? R * 1.9 : R * 2.6;
+  for (let a = 0; a < 12; a++) {
+    const rr = a < 8 ? R * 1.35 : ext;
+    if (!s2LmSand(cx + Math.cos(a * TAU / 8) * rr, dw + Math.sin(a * TAU / 8) * rr)) return null;
+  }
+  if (!s2LmSand(cx, dw)) return null;
+  // 與鄰近候選避免重疊：只保留雜湊較小者
+  for (let j = bj - 1; j <= bj + 1; j++) for (let i = bi - 1; i <= bi + 1; i++) {
+    if (i === bi && j === bj) continue;
+    const h2 = hash(i, j, 211); if (h2 > 0.62) continue;
+    const ox = i * S2_LM_CELL + 20 + hash(i, j, 212) * (S2_LM_CELL - 40), oy = j * S2_LM_CELL + 20 + hash(i, j, 213) * (S2_LM_CELL - 40);
+    if (Math.hypot(ox - cx, oy - dw) < 95 && (h2 < h || (h2 === h && j * 100 + i < bj * 100 + bi))) return null;
+  }
+  return { kind, cx, dw, R, seed: (bi * 7919 + bj * 104729) | 0, group: kind === 1 && hash(bi, bj, 216) < 0.4 };
+}
+function s2LmSprite(key, fn) { return s2Spr(key, fn); }
+/* 通用：在小畫布上以美術像素繪製；回傳 {cv, ax, ay} 錨點（美術像素） */
+function s2LmCanvas(Nw, Nh, ax, ay, paint) {
+  const px = new Uint32Array(Nw * Nh);
+  paint({ px, Nw, Nh, set(x, y, c) { if (x >= 0 && y >= 0 && x < Nw && y < Nh) px[y * Nw + x] = c; }, get(x, y) { return (x >= 0 && y >= 0 && x < Nw && y < Nh) ? px[y * Nw + x] : 0; } });
+  return { cv: s2Canvas(px, Nw, Nh), ax, ay };
+}
+const S2A = (a, rgb) => (((a & 255) << 24) | rgb) >>> 0;
+function s2MakeMesa(seed, R0) {
+  const rnd = s1tRng(seed * 31 + 7);
+  const R = Math.round(R0), H = Math.round(4 + R * 0.22 + rnd() * 3); // 岩壁高度
+  const ph = [rnd() * TAU, rnd() * TAU, rnd() * TAU], amp = [0.10 + rnd() * 0.08, 0.05 + rnd() * 0.05, 0.03 + rnd() * 0.03];
+  const sq = 0.78 + rnd() * 0.14, rot = (rnd() - 0.5) * 1.2;
+  const rad = (a) => R * (1 + amp[0] * Math.sin(2 * a + ph[0]) + amp[1] * Math.sin(3 * a + ph[1]) + amp[2] * Math.sin(5 * a + ph[2]));
+  const inside = (x, y) => { // 頂面（y 向下），稍微壓扁
+    const dx = x * Math.cos(rot) + y / sq * Math.sin(rot), dy = -x * Math.sin(rot) + y / sq * Math.cos(rot);
+    const a = Math.atan2(dy, dx); return Math.hypot(dx, dy) <= rad(a);
+  };
+  const sx = Math.round(H * 0.9), sy = Math.round(H * 1.0);
+  const pad = 3, Nw = Math.ceil(R * 2.5) + sx + pad * 2, Nh = Math.ceil(R * 2.2) + H + sy + pad * 2;
+  const ox = pad + Math.ceil(R * 1.25), oy = pad + Math.ceil(R * 1.1);
+  const top = new Uint8Array(Nw * Nh), face = new Uint8Array(Nw * Nh), shd = new Uint8Array(Nw * Nh);
+  for (let y = 0; y < Nh; y++) for (let x = 0; x < Nw; x++) {
+    const lx = x - ox + 0.5, ly = y - oy + 0.5;
+    if (inside(lx, ly)) { top[y * Nw + x] = 1; continue; }
+    for (let k = 1; k <= H; k++) if (inside(lx, ly - k)) { face[y * Nw + x] = H - k + 1; break; } // 值＝離頂面下緣的距離（越小越靠底）
+  }
+  for (let y = 0; y < Nh; y++) for (let x = 0; x < Nw; x++) { // 影子：整個輪廓往右下偏移
+    const i = y * Nw + x; if (top[i] || face[i]) continue;
+    const bx = x - sx, by = y - sy;
+    if (bx >= 0 && by >= 0 && (top[by * Nw + bx] || face[by * Nw + bx])) shd[i] = 1;
+    else { const bx2 = x - Math.round(sx * 0.6), by2 = y - Math.round(sy * 0.6); if (bx2 >= 0 && by2 >= 0 && (top[by2 * Nw + bx2] || face[by2 * Nw + bx2]) && s2Bay(x, y) > 0.05) shd[i] = 2; }
+  }
+  const TOP = [S2H('#c08a50'), S2H('#b57e46'), S2H('#aa743e')], TOPL = S2H('#d8a468'), TOPE = S2H('#8e5a30'), TOPD = S2H('#9c6838');
+  const F = [S2H('#8a5430'), S2H('#74442a'), S2H('#62381f'), S2H('#54301a')], FL = S2H('#a06640'), FD = S2H('#432614');
+  const SH1 = S2A(88, 0x3a220c), SH2 = S2A(40, 0x3a220c);
+  return s2LmCanvas(Nw, Nh, ox, oy, (c) => {
+    for (let y = 0; y < Nh; y++) for (let x = 0; x < Nw; x++) {
+      const i = y * Nw + x;
+      if (shd[i]) { c.px[i] = shd[i] === 1 ? SH1 : SH2; continue; }
+      if (top[i]) {
+        const b = s2Bay(x, y), n = s2VN(x / 5, y / 5, seed + 3) + b * 0.3;
+        let col = TOP[n > 0.62 ? 0 : n > 0.38 ? 1 : 2];
+        if (hash(x, y, seed) > 0.96) col = TOPD;
+        const up = y === 0 || !top[i - Nw], lf = x === 0 || !top[i - 1], dn = y === Nh - 1 || !top[i + Nw], rt = x === Nw - 1 || !top[i + 1];
+        if (up || lf) col = TOPL;
+        else if (dn || rt) col = TOPE;
+        c.px[i] = col; continue;
+      }
+      if (face[i]) {
+        const k = face[i], layer = Math.floor((H - k) / 2) & 1;
+        let col = F[Math.min(3, Math.floor((H - k) / Math.max(1, H / 3)) + layer)];
+        if (k === 1) col = FD; // 底部接地暗線
+        if ((H - k) % 2 === 0 && k !== 1) col = layer ? F[1] : FL; // 岩層亮線
+        if (hash(x >> 1, y, seed + 9) > 0.94) col = FD;
+        // 左側面稍亮、右側面稍暗
+        const lx = x - ox; if (lx < -R * 0.45 && k > 1) col = layer ? FL : F[0]; else if (lx > R * 0.5 && k > 1 && layer) col = F[2];
+        c.px[i] = col;
+      }
+    }
+  });
+}
+function s2MakePyramid(seed, S0) {
+  const rnd = s1tRng(seed * 17 + 5);
+  const S = Math.round(S0), hs = Math.max(1, Math.round(S * 0.28)); // 底邊半寬、斜視時底邊下移量
+  const shLen = Math.round(S * 1.25), shW = Math.max(3, Math.round(S * 0.34));
+  const pad = 2, ox = pad + S, oy = pad + S;
+  const Nw = ox + S + Math.round(shLen * 0.9) + pad + 2, Nh = oy + hs + S + Math.round(shLen * 0.7) + pad + 2;
+  // 頂點在 (0,0)；上底角 (-S,-hs)、左 (-S,hs)? 以菱形：左(-S,0) 右(S,0) 上(0,-S) 下(0, S*0.75+?)  → 用正方形旋轉 45° 再壓扁
+  const vy = 0.82;
+  const V = [[0, -S * vy], [S, 0], [0, S * vy], [-S, 0]]; // 上、右、下、左
+  const faceOf = (x, y) => { // 0 上(受光) 1 左 2 右 3 下
+    const best = -1; let f = -1;
+    for (let k = 0; k < 4; k++) {
+      const a = V[k], b = V[(k + 1) % 4];
+      if (s2InPoly(x, y, [0, 0, a[0], a[1], b[0], b[1]])) return k;
+    }
+    return best;
+  };
+  const inBase = (x, y) => faceOf(x, y) >= 0;
+  return s2LmCanvas(Nw, Nh, ox, oy, (c) => {
+    const SH = S2A(92, 0x3a220c), SH2 = S2A(48, 0x3a220c);
+    // 影子：由金字塔往右下拉長的楔形
+    for (let y = 0; y < Nh; y++) for (let x = 0; x < Nw; x++) {
+      const lx = x - ox + 0.5, ly = y - oy + 0.5;
+      if (inBase(lx, ly)) continue;
+      const u = (lx + ly * 0.0) * 0.78 + ly * 0.62, v = -lx * 0.62 + ly * 0.78; // 沿影子方向 (0.78,0.62)
+      if (u < S * 0.3 || u > S * 0.55 + shLen) continue;
+      const wHalf = shW * Math.pow(1 - (u - S * 0.3) / (shLen + S * 0.3), 0.6) + 0.8;
+      if (Math.abs(v) > wHalf) continue;
+      const edge = Math.abs(v) > wHalf - 1;
+      if (edge && s2Bay(x, y) < 0) continue;
+      c.px[y * Nw + x] = edge ? SH2 : SH;
+    }
+    const FC = [[S2H('#dcb474'), S2H('#d0a868')], [S2H('#8e6638'), S2H('#835e32')], [S2H('#b88c54'), S2H('#ad824c')], [S2H('#f0cf8e'), S2H('#e6c27e')]];
+    const EDGE = S2H('#6a4824'), RIDGE = S2H('#f8e0a4'), DARKR = S2H('#5a3c1e');
+    for (let y = 0; y < Nh; y++) for (let x = 0; x < Nw; x++) {
+      const lx = x - ox + 0.5, ly = y - oy + 0.5;
+      const f = faceOf(lx, ly); if (f < 0) continue;
+      // 石塊層：與該面對應底邊平行 → 以到頂點的「切比雪夫式」距離分層
+      const a = V[f], b = V[(f + 1) % 4];
+      const nx = b[1] - a[1], ny = a[0] - b[0], nl = Math.hypot(nx, ny);
+      const distEdge = Math.abs((lx - a[0]) * nx + (ly - a[1]) * ny) / nl; // 到頂點距離沿法線
+      const row = Math.floor(distEdge / 2.2);
+      let col = FC[f][row & 1];
+      if (Math.abs(distEdge / 2.2 - Math.round(distEdge / 2.2)) < 0.14 && row > 0) col = FC[f][1];
+      // 石塊豎縫
+      const along = (lx * (b[0] - a[0]) + ly * (b[1] - a[1])) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (((Math.floor(along / 3) + row) % 3 === 0) && Math.abs(along / 3 - Math.round(along / 3)) < 0.12 && hash(x, y, seed) > 0.35) col = FC[f][1];
+      // 鄰近稜線
+      let nearRidge = false;
+      for (let k = 0; k < 4; k++) {
+        const p = V[k], cr = p[0] * ly - p[1] * lx, L = Math.hypot(p[0], p[1]);
+        if (Math.abs(cr) / L < 0.75 && lx * p[0] + ly * p[1] >= 0) nearRidge = true;
+      }
+      if (nearRidge) col = (f === 3 || f === 0) ? RIDGE : DARKR;
+      // 外緣
+      const e = !inBase(lx - 1, ly) || !inBase(lx + 1, ly) || !inBase(lx, ly - 1) || !inBase(lx, ly + 1);
+      if (e) col = f === 0 && ly < 0 ? S2H('#a87c44') : EDGE;
+      if (Math.hypot(lx, ly) < 1.1) col = RIDGE; // 頂點
+      c.px[y * Nw + x] = col;
+    }
+    void rnd;
+  });
+}
+function s2DrawLandmarks(g, k, topD) {
+  const u = s1tTU; // 精靈以美術像素建，畫布尺寸＝美術像素 × TU
+  const dLo = k * S2T_CH - 220, dHi = topD + 220;
+  const list = [];
+  for (let bj = Math.floor(dLo / S2_LM_CELL); bj <= Math.floor(dHi / S2_LM_CELL); bj++) for (let bi = -1; bi <= Math.ceil(W / S2_LM_CELL); bi++) {
+    const L = s2LmAt(bi, bj); if (L) list.push(L);
+  }
+  list.sort((a, b) => b.dw - a.dw); // 上方（遠）先畫
+  g.imageSmoothingEnabled = false;
+  const put = (s, X, Y) => g.drawImage(s.cv, Math.round(X * RES - s.ax * u), Math.round(Y * RES - s.ay * u));
+  for (const L of list) {
+    const Y = topD - L.dw;
+    if (L.kind === 0) {
+      const key = 'M' + L.seed;
+      put(s2LmSprite(key, () => s2MakeMesa(L.seed, L.R)), L.cx, Y);
+    } else {
+      const items = [{ x: L.cx, y: Y, S: L.R, sd: L.seed }];
+      if (L.group) {
+        const n = hash(L.seed, 1, 217) < 0.5 ? 1 : 2;
+        for (let q = 0; q < n; q++) {
+          const s2 = L.R * (0.45 + hash(L.seed, q, 218) * 0.2), side = hash(L.seed, q, 219) < 0.5 ? -1 : 1;
+          const X = L.cx + side * (L.R + s2 + 5 + q * 3) * (q ? -1 : 1), Y2 = Y + (hash(L.seed, q, 220) - 0.3) * L.R * 1.2 + q * 6;
+          const dwq = topD - Y2;
+          let ok = true;
+          for (let a = 0; a < 8 && ok; a++) if (!s2LmSand(X + Math.cos(a * TAU / 8) * s2 * 1.6, dwq + Math.sin(a * TAU / 8) * s2 * 1.6)) ok = false;
+          if (ok && X > s2 + 4 && X < W - s2 * 2.5) items.push({ x: X, y: Y2, S: s2, sd: L.seed + 101 * (q + 1) });
+        }
+      }
+      items.sort((a, b) => a.y - b.y);
+      for (const it of items) put(s2LmSprite('P' + it.sd + '_' + Math.round(it.S), () => s2MakePyramid(it.sd, it.S)), it.x, it.y);
+    }
+  }
+}
+
 /* ---------- 地形分塊烘焙 ---------- */
 function s2tBake(k) {
   const Wd = Math.round(W * RES), CHd = Math.round(S2T_CH * RES), PX = s1tPX, topD = (k + 1) * S2T_CH, CO = S2T_COL;
@@ -9709,6 +9911,7 @@ function s2tBake(k) {
     else if (kind === 2) { const s = s2Spr('m' + v, () => s2MakePalm(v)); g.drawImage(s.cv, Math.round(X * RES - s.cx), Math.round(Y * RES - s.cy)); }
     else { const s = s1bSprite(v, p >> 1, p & 1); g.drawImage(s.cv, Math.round(X * RES), Math.round(Y * RES)); }
   }
+  s2DrawLandmarks(g, k, topD);
   // 綠洲水面閃光點（每幀疊畫）
   const spark = [], GR = 12, dLo = k * S2T_CH, dHi = topD;
   for (let gy = Math.floor(dLo / GR); gy <= Math.floor((dHi - 0.001) / GR); gy++) for (let gx = 0; gx < Math.ceil(W / GR); gx++) {
@@ -9793,12 +9996,7 @@ function s2BuildMesa(i) {
 function drawFarSilStage2(scroll) {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  eachBand(scroll, 0.3, 210, (i, y) => {
-    let s = S2_FAR.mesa.get(i);
-    if (!s) { s = s2BuildMesa(i); S2_FAR.mesa.set(i, s); if (S2_FAR.mesa.size > 64) S2_FAR.mesa.delete(S2_FAR.mesa.keys().next().value); }
-    ctx.globalAlpha = s.a;
-    ctx.drawImage(s.cv, Math.round(s.x0 / FS_U) * FS_U, Math.round((y - s.hh) / FS_U) * FS_U);
-  });
+  // 遠方半透明台地剪影已移除，改為烘進地形的地面台地與金字塔（s2DrawLandmarks）
   if (!S2_FAR.dust) S2_FAR.dust = S2_DUST_DEFS.map(d => buildFsMist(d));
   eachBand(scroll, 0.18, 260, (i, y) => {
     const h1 = hash(i, 8, 5), s = S2_FAR.dust[Math.floor(hash(i, 9, 6) * S2_FAR.dust.length)];
