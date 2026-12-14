@@ -10283,6 +10283,394 @@ function s2RotorGfx(f) {
 
 </script>
 <script>
+/* spider2.js — 第二關頭目 DESERT WALKER：裝甲狼蛛（設計 A）點陣圖機體 + 世界座標鎖定的八腳步行
+ * 1 bp（boss pixel）= 2 邏輯像素。機體幾何放大 K 倍（保持 2x 像素格，不做非整數縮放）。
+ * 機體圖註冊為 S1GFX.boss2f1 / boss2bare / boss2f2 / boss2f3，因此碎片系統（debChunks）自動使用新圖。
+ * 腳只是外觀（沒有判定），每幀在 bp 緩衝區光柵化，只上傳髒矩形。 */
+(function () {
+  'use strict';
+  if (typeof BOSS2 === 'undefined' || typeof S1GFX === 'undefined' || typeof document === 'undefined') return;
+  const K = 1.3, KR = 1.2;                     // 機體幾何倍率 / 部位半徑倍率
+  const LX = -0.55, LY = -0.83;                // 光源：左上
+  const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return ((255 << 24) | ((n & 255) << 16) | (((n >> 8) & 255) << 8) | ((n >> 16) & 255)) >>> 0; };
+  const cl = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+  /* ---------------- 光柵化工具 ---------------- */
+  function makeBuf(w, h) { return { w, h, d: new Uint32Array(w * h) }; }
+  function capsule(buf, ax, ay, bx, by, w0, w1, sh) {
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1e-6, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+    const wm = Math.max(w0, w1) + 1;
+    const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - wm)), x1 = Math.min(buf.w - 1, Math.ceil(Math.max(ax, bx) + wm));
+    const y0 = Math.max(0, Math.floor(Math.min(ay, by) - wm)), y1 = Math.min(buf.h - 1, Math.ceil(Math.max(ay, by) + wm));
+    const lc = nx * LX + ny * LY, d = buf.d, W = buf.w;
+    // 每列只掃描膠囊實際覆蓋的 x 區間（凸形：兩端圓 + 兩條側邊與掃描線的交點）
+    const ex0 = ax + nx * wm, ey0 = ay + ny * wm, ex1 = bx + nx * wm, ey1 = by + ny * wm;
+    const fx0 = ax - nx * wm, fy0 = ay - ny * wm, fx1 = bx - nx * wm, fy1 = by - ny * wm;
+    for (let y = y0; y <= y1; y++) {
+      const yc = y + 0.5;
+      let lo = 1e9, hi = -1e9, q;
+      q = yc - ay; if (q * q <= wm * wm) { const r = Math.sqrt(wm * wm - q * q); if (ax - r < lo) lo = ax - r; if (ax + r > hi) hi = ax + r; }
+      q = yc - by; if (q * q <= wm * wm) { const r = Math.sqrt(wm * wm - q * q); if (bx - r < lo) lo = bx - r; if (bx + r > hi) hi = bx + r; }
+      if ((yc - ey0) * (yc - ey1) <= 0 && ey1 !== ey0) { const xx = ex0 + (ex1 - ex0) * (yc - ey0) / (ey1 - ey0); if (xx < lo) lo = xx; if (xx > hi) hi = xx; }
+      if ((yc - fy0) * (yc - fy1) <= 0 && fy1 !== fy0) { const xx = fx0 + (fx1 - fx0) * (yc - fy0) / (fy1 - fy0); if (xx < lo) lo = xx; if (xx > hi) hi = xx; }
+      if (hi < lo) continue;
+      const xa = Math.max(x0, Math.floor(lo - 0.5)), xb = Math.min(x1, Math.ceil(hi));
+      for (let x = xa; x <= xb; x++) {
+      const qx = x + 0.5 - ax, qy = y + 0.5 - ay;
+      const t = (qx * ux + qy * uy) / len, tc = t < 0 ? 0 : t > 1 ? 1 : t;
+      const ex = qx - tc * dx, ey = qy - tc * dy, w = w0 + (w1 - w0) * tc, dd = ex * ex + ey * ey;
+      if (dd > w * w) continue;
+      const dist = Math.sqrt(dd), vn = cl((qx * nx + qy * ny) / w, -1, 1);
+      const c = sh(t, tc * len, vn, w - dist, len, vn * lc);
+      if (c) d[y * W + x] = c;
+      }
+    }
+  }
+  function disc(buf, cx, cy, r, sh) {
+    const x0 = Math.max(0, Math.floor(cx - r - 1)), x1 = Math.min(buf.w - 1, Math.ceil(cx + r + 1));
+    const y0 = Math.max(0, Math.floor(cy - r - 1)), y1 = Math.min(buf.h - 1, Math.ceil(cy + r + 1));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const qx = x + 0.5 - cx, qy = y + 0.5 - cy, dd = qx * qx + qy * qy;
+      if (dd > r * r) continue;
+      const dl = Math.sqrt(dd), c = sh(qx, qy, r - dl, dl / r);
+      if (c) buf.d[y * buf.w + x] = c;
+    }
+  }
+  /* 有像素外框與倒角明暗的填色形狀（機體用，只在載入時跑） */
+  function shapePainter(buf, ox, oy) {
+    const W = buf.w, H = buf.h;
+    return { shape(inside, pal, opt) {
+      opt = opt || {};
+      const mask = new Uint8Array(W * H), D = new Float32Array(W * H).fill(1e3);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inside(x + 0.5 - ox, y + 0.5 - oy)) mask[y * W + x] = 1;
+      for (let i = 0; i < W * H; i++) if (!mask[i]) D[i] = 0;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!mask[i]) continue; let m = D[i];
+        if (x > 0) m = Math.min(m, D[i - 1] + 1); if (y > 0) m = Math.min(m, D[i - W] + 1); if (x > 0 && y > 0) m = Math.min(m, D[i - W - 1] + 1.41); if (x < W - 1 && y > 0) m = Math.min(m, D[i - W + 1] + 1.41); D[i] = m; }
+      for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; if (!mask[i]) continue; let m = D[i];
+        if (x < W - 1) m = Math.min(m, D[i + 1] + 1); if (y < H - 1) m = Math.min(m, D[i + W] + 1); if (x < W - 1 && y < H - 1) m = Math.min(m, D[i + W + 1] + 1.41); if (x > 0 && y < H - 1) m = Math.min(m, D[i + W - 1] + 1.41); D[i] = m; }
+      let maxD = 1; for (let i = 0; i < W * H; i++) if (mask[i]) maxD = Math.max(maxD, D[i]);
+      const R = opt.bevel || Math.min(maxD, 9), cols = pal.map(rgb);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = y * W + x; if (!mask[i]) continue;
+        const d = D[i];
+        if (d <= 1.01) { buf.d[i] = cols[0]; continue; }
+        const gx = D[i + (x < W - 1 ? 1 : 0)] - D[i - (x > 0 ? 1 : 0)], gy = D[i + (y < H - 1 ? W : 0)] - D[i - (y > 0 ? W : 0)];
+        const gl = Math.hypot(gx, gy) || 1, edge = cl(1 - (d - 1) / R, 0, 1), slope = edge * edge;
+        let lit = -(gx / gl) * slope * LX - (gy / gl) * slope * LY + (1 - slope) * 0.42;
+        let c = lit > 0.86 ? cols[4] : lit > 0.5 ? cols[3] : lit > 0.05 ? cols[2] : cols[1];
+        if (opt.paint) { const p = opt.paint(x + 0.5 - ox, y + 0.5 - oy, d, lit, c); if (p) c = p; }
+        buf.d[i] = c;
+      }
+    } };
+  }
+  const ell = (cx, cy, rx, ry) => (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+  function polyIn(pts) { return (x, y) => { let ins = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins; } return ins; }; }
+  const mirror = (pts) => pts.concat(pts.slice().reverse().map((p) => [-p[0], p[1]]));
+  const sc = (f) => (x, y) => f(x / K, y / K);           // 設計座標 → 放大 K 倍
+  function px(buf, x, y, c, any) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= buf.w || y >= buf.h) return; const i = y * buf.w + x; if (!any && buf.d[i] === 0) return; buf.d[i] = c; }
+  function line(buf, x0, y0, x1, y1, c) { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0; for (let i = 0; i <= n; i++) { const t = n ? i / n : 0; px(buf, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, c); } }
+
+  /* ---------------- 色盤 ---------------- */
+  const OUT = '#140e08';
+  const PAL = { body: [OUT, '#4a2c16', '#7a4a26', '#a8703c', '#d8a464'], abd: [OUT, '#3e2412', '#6a3e20', '#9a6234', '#cc9a5c'],
+    metal: [OUT, '#26282e', '#44484f', '#6c707a', '#a0a4ae'], armor: [OUT, '#2e3036', '#50545c', '#7a7e88', '#b0b4be'], blade: [OUT, '#3a2412', '#5a3a20', '#8a5a30', '#c08050'] };
+  const LC = {}; for (const [k, v] of Object.entries({ o: OUT, s: '#4a2c16', b: '#74462a', m: '#9c6638', l: '#c8905a', h: '#e8bc80', band: '#2a2018', steel: '#8e929c', steelL: '#c4c8d2', glow: '#ffb040', glowHot: '#ffe0a0' })) LC[k] = rgb(v);
+
+  /* ---------------- 機體幾何（bp，原點=機體中心，+y=前方=畫面下方） ---------------- */
+  const HIPS = [[26, 31], [39, 16], [40, -5], [31, -34]];         // = 設計 A 的髖 × K
+  const REST = [[66, 92], [100, 46], [102, -30], [80, -82]];      // 落腳點（側向收斂，留在 480px 內）
+  const L1 = 39, L2 = 47, BODY_H = 12;
+  const FEM = [7.0, 5.7], TIB = [5.1, 2.2];
+  // 裝甲板（bp，x,y,w,h）：形態1整套、形態2剩胸前兩塊；startMorph 依此噴出碎片
+  const PLATES1 = [[-45, -9, 15, 24], [30, -9, 15, 24], [-18, 21, 36, 9], [-20, -66, 40, 11]];
+  const PLATES2 = [[-24, -23, 48, 7], [-14, -78, 28, 7]];
+  const VENTS = [[-13, -44], [13, -44], [0, -60]];
+  const ARM_X = 69, ARM_Y = -7;                                    // 形態2 側臂迫擊砲座（= m1/m2）
+
+  function drawPlate(P, r) {
+    const [x0, y0, w, h] = r;
+    P.shape((x, y) => { const ax = x - x0, ay = y - y0; if (ax < 0 || ay < 0 || ax >= w || ay >= h) return false; const cx = Math.min(ax, w - 1 - ax), cy = Math.min(ay, h - 1 - ay); return cx + cy >= 2; }, PAL.armor, { bevel: 3 });
+  }
+  function rivets(buf, ox, oy, r) { const [x0, y0, w, h] = r; for (const [x, y] of [[x0 + 2, y0 + 2], [x0 + w - 3, y0 + 2], [x0 + 2, y0 + h - 3], [x0 + w - 3, y0 + h - 3]]) px(buf, ox + x, oy + y, rgb('#d8dce4')); }
+
+  function paintHull(buf, ox, oy, form, bare) {
+    const P = shapePainter(buf, ox, oy);
+    const rage = form >= 3;
+    // 形態3：背部刀腳（= wings3 的點陣版）畫在機體下層
+    if (form >= 3) for (const s of [-1, 1]) {
+      const bx = s * 39, by = -43, pts = [[0, -3.9], [22, -22], [28.6, -19.5], [11.7, 3.9], [0, 5.2]].map((p) => [bx + s * p[0], by + p[1]]);
+      P.shape(polyIn(pts), PAL.blade, { bevel: 3, paint: (x, y, d) => (d > 1.01 && d < 2.6 ? rgb('#ff6030') : 0) });
+    }
+    // 形態2+：側臂與加農砲支架
+    if (form >= 2) for (const s of [-1, 1]) {
+      const sh = (t, u, vn, e, l, I) => e < 1 ? rgb(OUT) : (Math.abs(u - l * 0.55) < 0.8 ? rgb('#26282e') : I > 0.35 ? rgb('#a0a4ae') : I > -0.2 ? rgb('#6c707a') : rgb('#44484f'));
+      capsule(buf, ox + s * 44 + 0.5, oy - 6.5, ox + s * ARM_X + 0.5, oy + ARM_Y + 0.5, 5.2, 4.2, sh);
+      capsule(buf, ox + s * 48 + 0.5, oy + 13.5, ox + s * 66 + 0.5, oy + 19.5, 4.2, 3.6, sh);
+      disc(buf, ox + s * ARM_X + 0.5, oy + ARM_Y + 0.5, 9.5, (qx, qy, e, k) => e < 1 ? rgb(OUT) : (e < 2.4 ? ((qx + qy) < 0 ? rgb('#a0a4ae') : rgb('#34373c')) : k < 0.55 ? rgb('#1a1612') : rgb('#5a5e66')));
+    }
+    // 腹部（後方 = -y）
+    P.shape(sc(ell(0, -30, 40, 34)), PAL.abd, { bevel: 14 });
+    // 頭胸部
+    P.shape(sc(polyIn(mirror([[0, 47], [16, 45], [30, 38], [40, 26], [44, 12], [42, -2], [34, -12], [22, -17], [0, -18]]))), PAL.body, { bevel: 13 });
+    // 頭甲
+    P.shape(sc(polyIn(mirror([[0, 46], [14, 43], [20, 34], [18, 26], [0, 23]]))), PAL.metal, { bevel: 6 });
+    // 腹部分節：暗縫 + 亮緣（暴走時縫隙發紅光）
+    const seam = rage ? rgb('#ff5020') : rgb('#2e1a0c'), seamL = rage ? rgb('#ffc070') : rgb('#b8824c');
+    for (const yy of [-20, -34, -48]) for (let x = -52; x <= 52; x++) {
+      const t = x / 52, y = (yy + 7 * t * t) * K;
+      if ((x / (39 * K)) ** 2 + ((y + 30 * K) / (33 * K)) ** 2 >= 0.92) continue;
+      px(buf, ox + x, oy + y, seam); px(buf, ox + x, oy + y + 1, seamL);
+    }
+    // 背中線
+    for (let y = Math.round(-58 * K); y <= Math.round(-12 * K); y++) { const w = y > -30 * K ? 4 : 3; for (let x = -w; x <= w; x++) if (Math.abs(x) < w && (x / (38 * K)) ** 2 + ((y + 30 * K) / (32 * K)) ** 2 < 0.8) px(buf, ox + x, oy + y, Math.abs(x) === w - 1 ? rgb('#4a2c16') : rgb(rage ? '#c04020' : '#8a5228')); }
+    // 腹緣鉚釘
+    for (let k = 0; k < 11; k++) { const an = Math.PI * (1.08 + 0.84 * k / 10); px(buf, ox + Math.cos(an) * 35 * K, oy + (-30 + Math.sin(an) * 29) * K, rgb('#e0b070')); }
+    // 頭胸甲縫線
+    for (const s of [-1, 1]) {
+      line(buf, ox + s * 8, oy + 26, ox + s * 39, oy + 10, rgb('#4a2c16')); line(buf, ox + s * 8, oy + 27, ox + s * 39, oy + 11, rgb('#c8905a'));
+      line(buf, ox + s * 5, oy - 3, ox + s * 47, oy - 5, rgb('#4a2c16')); line(buf, ox + s * 5, oy - 2, ox + s * 47, oy - 4, rgb('#c8905a'));
+    }
+    line(buf, ox, oy - 18, ox, oy + 29, rgb('#4a2c16'));
+    // 吐絲器
+    for (const s of [-1, 1]) disc(buf, ox + s * 6.5 + 0.5, oy - 80.5, 4.2, (qx, qy, e) => e < 1 ? rgb(OUT) : ((qx + qy) < 0 ? rgb('#a8703c') : rgb('#5a3418')));
+    // 眼睛
+    for (const [ex, ey, r] of [[-7, 40, 2.2], [7, 40, 2.2], [-12, 37, 1.6], [12, 37, 1.6], [-3, 43, 1.5], [3, 43, 1.5], [-15, 33, 1.3], [15, 33, 1.3]])
+      disc(buf, ox + ex * K + 0.5, oy + ey * K + 0.5, r * K, (qx, qy, e) => e < 0.9 ? rgb(OUT) : (qx + qy < -0.4 ? rgb(rage ? '#ffd0c0' : '#ffe8b0') : rgb(rage ? '#ff3020' : '#ff9020')));
+    // 螯牙
+    for (const s of [-1, 1]) capsule(buf, ox + s * 8 + 0.5, oy + 60.5, ox + s * 4 + 0.5, oy + 69.5, 3.4, 1.0, (t, u, vn, e, l, I) => e < 0.9 ? rgb(OUT) : (I > 0.3 ? rgb('#5a4a3a') : rgb('#2a2018')));
+    // 頭胸甲邊鉚釘
+    for (const s of [-1, 1]) for (let k = 0; k < 6; k++) px(buf, ox + s * (47 - k * 2.5), oy + 29 - k * 7.5, rgb('#e8bc80'));
+    // 排氣口（形態2+ 的紅光由 drawFormFront 疊上）
+    if (form >= 2) for (const v of VENTS) disc(buf, ox + v[0] + 0.5, oy + v[1] + 0.5, 4.6, (qx, qy, e) => e < 1 ? rgb(OUT) : (Math.abs(qy) < 0.8 || Math.abs(qy - 2.2) < 0.6 || Math.abs(qy + 2.2) < 0.6 ? rgb('#141010') : rgb('#5a5e66')));
+    // 髖關節（固定在機體上）
+    for (const s of [-1, 1]) for (const h of HIPS) disc(buf, ox + s * h[0] + 0.5, oy + h[1] + 0.5, 5.7, (qx, qy, e, k) => e < 1 ? LC.o : (e < 2.2 ? ((qx + qy) < 0 ? LC.l : LC.s) : (k < 0.36 ? (rage ? rgb('#ff6030') : LC.glow) : ((qx + qy) < 0 ? LC.m : LC.b))));
+    // 裝甲板
+    const plates = form === 1 && !bare ? PLATES1 : form === 2 ? PLATES2 : [];
+    for (const r of plates) { drawPlate(P, r); rivets(buf, ox, oy, r); }
+  }
+
+  /* ---------------- 烘焙成 S1GFX ---------------- */
+  const HW = 176, HH = 166, HCX = 88, HCY = 88;
+  function tint(src, col) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); return c; }
+  const MASK = {}, SIL = {};
+  function bake(name, form, bare) {
+    const buf = makeBuf(HW, HH);
+    paintHull(buf, HCX, HCY, form, bare);
+    const c = document.createElement('canvas'); c.width = HW; c.height = HH;
+    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(buf.d.buffer), HW, HH), 0, 0);
+    const m = new Uint8Array(HW * HH); for (let i = 0; i < m.length; i++) m[i] = buf.d[i] ? 1 : 0;
+    MASK[name] = m;
+    S1GFX[name] = { w: HW, h: HH, cx: HCX, cy: HCY, s: 2, normal: c, shadow: tint(c, 'rgba(0,0,0,0.28)'), flash: tint(c, '#ffffff') };
+    SIL[name] = tint(c, '#000000');
+  }
+  bake('boss2f1', 1, false); bake('boss2bare', 1, true); bake('boss2f2', 2, false); bake('boss2f3', 3, false);
+  const hullName = (b) => (b.form >= 2 ? 'boss2f' + Math.min(b.form, 3) : b.morphT >= 0 ? 'boss2bare' : 'boss2f1');
+
+  /* ---------------- BOSS2 定義：部位 / 判定 / 形態裝飾等比放大 ---------------- */
+  const D = BOSS2;
+  for (const p of D.parts) {
+    if (p.name === 'm1' || p.name === 'm2') { p.ox = (p.ox < 0 ? -1 : 1) * ARM_X * 2; p.oy = ARM_Y * 2; }
+    else { p.ox = Math.round(p.ox * K); p.oy = Math.round(p.oy * K); if (p.f && p.f[2]) p.f[2] = [Math.round(p.f[2][0] * K), Math.round(p.f[2][1] * K)]; }
+    p.r = Math.round(p.r * KR);
+  }
+  D.w = Math.round(D.w * K); D.h = Math.round(D.h * K);
+  D.y0 = -340; D.enterY = 190; D.enterSpd = 125;
+  const L2px = (r) => r.map((v) => v * 2);
+  D.plates = { 1: PLATES1.map(L2px), 2: PLATES2.map(L2px) };
+  D.vents = VENTS.map((v) => [v[0] * 2, v[1] * 2]);
+  D.spikes.r0 = Math.round(D.spikes.r0 * K); D.spikes.len = Math.round(D.spikes.len * K);
+  const scl = (a, k) => a.map((v) => Math.round(v * k));
+  D.wings.x0 = 104; D.wings.y0 = -14; D.wings.pts = scl(D.wings.pts, 1.2); D.wings.inner = scl(D.wings.inner, 1.2);
+  D.wings3.x0 = 78; D.wings3.y0 = -86; D.wings3.pts = scl(D.wings3.pts, K); D.wings3.inner = scl(D.wings3.inner, K);
+  // 左右擺動縮小：機體＋部位在第3形態（fscale 1.24）也留在 480px 內
+  D.move = function (b) { b.x = W / 2 + Math.sin(b.t * 0.35) * (b.phase >= 2 ? 50 : 62); b.y = D.enterY + Math.abs(Math.sin(b.t * 1.4)) * 5; };
+  D._bmp = 1;
+  const EYES = [[-9, 104], [9, 104]];
+  D.hull = function (b, sh) {
+    s1Blit(hullName(b), 0, 0, 0);
+    if (sh || SHADOW) return;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = b.form >= 3 ? 'rgba(255,40,40,0.8)' : b.form >= 2 ? 'rgba(255,80,40,0.7)' : 'rgba(255,140,40,0.6)';
+    const r = 4 + (b.form >= 3 ? 2 : 0);
+    ctx.beginPath(); for (const e of EYES) { ctx.moveTo(e[0] + r + 1, e[1]); ctx.arc(e[0], e[1], r + Math.random() * 1.5, 0, TAU); } ctx.fill();
+    ctx.restore();
+  };
+
+  /* ---------------- 步態：每隻腳的落腳點鎖在捲動的地面上，偏離太遠才抬腳 ---------------- */
+  const NEI = (f, feet) => feet.filter((g) => g !== f && ((g.s === f.s && Math.abs(g.i - f.i) === 1) || (g.s !== f.s && g.i === f.i)));
+  function initLegs(b) {
+    const feet = [];
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) feet.push({ s, i, x: b.x + s * REST[i][0] * 2, y: b.y + REST[i][1] * 2, sw: false, t: 0, sx: 0, sy: 0, dx: 0, dy: 0, ld: 0, dur: 0.2, lift: 0, cx: 0, cy: 0 });
+    for (const f of feet) { f.cx = f.x; f.cy = f.y; f.nb = null; }
+    for (const f of feet) f.nb = NEI(f, feet);
+    b.spd = { feet, ls: G.scroll };
+    return b.spd;
+  }
+  const smooth = (w) => w * w * (3 - 2 * w);
+  function stepLegs(b, dt) {
+    const st = b.spd || initLegs(b), feet = st.feet;
+    const ds = G.scroll - st.ls; st.ls = G.scroll;
+    const fs = b.fscale || 1, rf = 1 + (fs - 1) * 0.5;
+    const entering = b.phase === 0, rage = b.phase >= 3 || b.form >= 3, dying = b.dying > 0;
+    const thr = entering ? 30 : rage ? 15 : 20, lead = entering ? 26 : rage ? 13 : 16, dur = entering ? 0.13 : rage ? 0.14 : 0.2;
+    let nsw = 0;
+    for (const f of feet) {
+      const tx = cl(b.x + f.s * REST[f.i][0] * 2 * rf, 8, W - 8), ty = b.y + REST[f.i][1] * 2 * rf;
+      f.tx = tx; f.ty = ty;
+      if (!f.sw) { f.y += ds; f.cx = f.x; f.cy = f.y; f.lift = 0; continue; }
+      f.sy += ds; f.t += dt / f.dur;
+      const lx = cl(tx + f.dx * f.ld, 8, W - 8), ly = ty + f.dy * f.ld;
+      if (f.t >= 1) {
+        f.sw = false; f.x = lx; f.y = ly; f.cx = lx; f.cy = ly; f.lift = 0;
+        if (!entering && typeof addP === 'function' && particles.length < 260) addP({ t: 'smoke', x: lx, y: ly + 2, vx: 0, vy: 0, life: 0.35, max: 0.35, size: 5 });
+        continue;
+      }
+      const e = smooth(f.t);
+      f.cx = f.sx + (lx - f.sx) * e; f.cy = f.sy + (ly - f.sy) * e; f.lift = Math.sin(Math.PI * f.t);
+      nsw++;
+    }
+    if (dying) return;
+    const cand = [];
+    for (const f of feet) if (!f.sw) { const err = Math.hypot(f.x - f.tx, f.y - f.ty); if (err > thr) { f.err = err; cand.push(f); } }
+    cand.sort((a, c) => c.err - a.err);
+    for (const f of cand) {
+      const force = f.err > thr * 2.4;
+      if (!force && (nsw >= 4 || f.nb.some((g) => g.sw))) continue;
+      f.sw = true; f.t = 0; f.dur = dur; f.sx = f.x; f.sy = f.y;
+      const dx = f.tx - f.x, dy = f.ty - f.y, dl = Math.hypot(dx, dy) || 1;
+      f.dx = dx / dl; f.dy = dy / dl; f.ld = Math.min(lead, dl * 0.8);
+      nsw++;
+    }
+  }
+
+  /* ---------------- 繪製：腳的每一節都是快取的點陣小圖（依角度 128 等分、長度取整），每幀只做 drawImage ----------------
+   * 大腿/小腿長度由 IK 固定，所以快取量很小；關節圓與腳爪蓋住角度量化造成的 ≤1bp 端點誤差。 */
+  const AB = 128, CACHE = new Map();
+  function sprite(key, build) {
+    let e = CACHE.get(key);
+    if (!e) { if (CACHE.size > 2400) CACHE.clear(); e = build(); CACHE.set(key, e); }
+    return e;
+  }
+  function toCanvas(buf) { const cv = document.createElement('canvas'); cv.width = buf.w; cv.height = buf.h; cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(buf.d.buffer), buf.w, buf.h), 0, 0); return cv; }
+  const angB = (ang) => ((Math.round(ang / (2 * Math.PI) * AB) % AB) + AB) % AB;
+  function seg(kind, ang, len, w0, w1, shf) {
+    const ab = angB(ang), lr = Math.max(1, Math.round(len));
+    return sprite(kind + '|' + ab + '|' + lr, () => {
+      const an = ab / AB * 2 * Math.PI, ex = Math.cos(an) * lr, ey = Math.sin(an) * lr, wm = Math.max(w0, w1) + 1;
+      const mnx = Math.floor(Math.min(0, ex) - wm), mny = Math.floor(Math.min(0, ey) - wm), mxx = Math.ceil(Math.max(0, ex) + wm), mxy = Math.ceil(Math.max(0, ey) + wm);
+      const buf = makeBuf(mxx - mnx + 1, mxy - mny + 1), ox = -mnx, oy = -mny;
+      capsule(buf, ox + 0.5, oy + 0.5, ox + 0.5 + ex, oy + 0.5 + ey, w0, w1, shf(lr));
+      return { cv: toCanvas(buf), ox, oy };
+    });
+  }
+  function dsk(key, r, sh) {
+    return sprite(key, () => { const R = Math.ceil(r + 1), buf = makeBuf(2 * R + 1, 2 * R + 1); disc(buf, R + 0.5, R + 0.5, r, sh); return { cv: toCanvas(buf), ox: R, oy: R }; });
+  }
+  function ik(hx, hy, fx, fy, l1, l2) {
+    let dx = fx - hx, dy = fy - hy, d = Math.hypot(dx, dy) || 1e-3;
+    const maxd = (l1 + l2) * 0.93, mind = Math.abs(l1 - l2) + 6;
+    if (d > maxd) { dx *= maxd / d; dy *= maxd / d; d = maxd; }
+    if (d < mind) { dx *= mind / d; dy *= mind / d; d = mind; }
+    const ux = dx / d, uy = dy / d, a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+    const k1x = hx + ux * a - uy * h, k1y = hy + uy * a + ux * h, k2x = hx + ux * a + uy * h, k2y = hy + uy * a - ux * h;
+    const s1 = Math.abs(k1x) + 0.25 * Math.hypot(k1x, k1y), s2 = Math.abs(k2x) + 0.25 * Math.hypot(k2x, k2y);   // 膝蓋向外彎
+    return s1 >= s2 ? [k1x, k1y, hx + dx, hy + dy] : [k2x, k2y, hx + dx, hy + dy];
+  }
+  const C = LC;
+  const band = (u, period) => Math.abs(((u % period) + period) % period - period / 2) < 0.8;
+  const femF = () => (t, u, vn, e, len, I) => {
+    if (e < 1) return C.o; if (band(u, len / 2.2)) return C.band; if (e < 2 && I < 0.1) return C.s;
+    return I > 0.55 ? C.h : I > 0.2 ? C.l : I > -0.25 ? C.m : I > -0.6 ? C.b : C.s;
+  };
+  const tibF = () => (t, u, vn, e, len, I) => {
+    if (e < 1) return C.o; if (Math.abs(u - len * 0.25) < 0.7 || Math.abs(u - len * 0.6) < 0.7) return C.band; if (e < 2 && I < 0.1) return C.s;
+    return I > 0.5 ? C.h : I > 0.18 ? C.l : I > -0.25 ? C.m : I > -0.6 ? C.b : C.s;
+  };
+  const pisF = () => (t, u, vn, e) => e < 0.8 ? C.o : (t > 0.5 ? C.steelL : C.steel);
+  const SHC = 0xff000000, blkF = () => () => SHC;
+  const jointSh = (hot) => (qx, qy, e, k) => { if (e < 1) return C.o; if (k < 0.3) return hot ? C.glowHot : C.glow; const l = (qx * LX + qy * LY) / (Math.hypot(qx, qy) || 1); return l > 0.45 ? C.h : l > -0.1 ? C.m : C.s; };
+  function footSprite(ang, lv) {           // 腳爪 + 腳掌（依角度與抬腳程度快取）
+    const ab = angB(ang);
+    return sprite('ft|' + ab + '|' + lv, () => {
+      const lift = lv * 0.5, an = ab / AB * 2 * Math.PI, plen = 6.5 + 2.5 * lift, spread = 0.5 + 0.35 * lift, R = 13, buf = makeBuf(2 * R + 1, 2 * R + 1), c = R + 0.5;
+      for (const sd of [-1, 1]) { const q = an + sd * spread; capsule(buf, c, c, c + Math.cos(q) * plen, c + Math.sin(q) * plen, 1.8, 0.6, (t, u, vn, e) => e < 0.8 ? C.o : (lift > 0.2 ? C.steelL : C.steel)); }
+      disc(buf, c, c, 3.4 + 1.2 * lift, (qx, qy, e, k) => e < 0.9 ? C.o : (k < 0.4 && lift > 0.15 ? C.glowHot : (qx + qy < 0 ? C.steelL : C.steel)));
+      return { cv: toCanvas(buf), ox: R, oy: R };
+    });
+  }
+  const BW = 240, BH = 250;                  // 影子畫布（bp）：整個畫面寬 × 機體附近
+  const shCv = document.createElement('canvas'); shCv.width = BW; shCv.height = BH;
+  const shCx = shCv.getContext('2d'); shCx.imageSmoothingEnabled = false;
+  let shDirty = null;
+  const poses = []; for (let k = 0; k < 8; k++) poses.push({ lift: 0, hx: 0, hy: 0, kx: 0, ky: 0, fx: 0, fy: 0 });
+  const blit = (g, e, x, y) => g.drawImage(e.cv, x - e.ox, y - e.oy);
+  function drawSpider(b) {
+    const st = b.spd; if (!st) return;
+    const fs = b.fscale || 1, rf = 1 + (fs - 1) * 0.5;
+    const bx = Math.round(b.x / 2), by = Math.round(b.y / 2), top = by - 115;   // 影子畫布原點（bp 世界座標）
+    if (by + 135 < 0 || top > H / 2) return;
+    st.feet.forEach((f, k) => {
+      const hxr = f.s * HIPS[f.i][0] * fs, hyr = HIPS[f.i][1] * fs;
+      const q = ik(hxr, hyr, f.cx / 2 - bx, f.cy / 2 - by, L1, L2), p = poses[k];
+      p.lift = f.lift; p.hx = Math.round(hxr) + bx; p.hy = Math.round(hyr) + by; p.kx = Math.round(q[0]) + bx; p.ky = Math.round(q[1]) + by; p.fx = Math.round(q[2]) + bx; p.fy = Math.round(q[3]) + by;
+    });
+    // 影子：腳（依高度投影）+ 機體剪影，先在影子畫布合成，再一次以 0.28 疊上（重疊處不會更深）
+    if (shDirty) shCx.clearRect(shDirty[0], shDirty[1], shDirty[2] - shDirty[0], shDirty[3] - shDirty[1]);
+    let x0 = BW, y0 = BH, x1 = 0, y1 = 0;
+    const ext = (x, y, m) => { if (x - m < x0) x0 = x - m; if (y - m < y0) y0 = y - m; if (x + m > x1) x1 = x + m; if (y + m > y1) y1 = y + m; };
+    for (const p of poses) {
+      const zk = BODY_H + 4 + 8 * p.lift, zf = 9 * p.lift;
+      const Hx = Math.round(p.hx + BODY_H * 0.55), Hy = Math.round(p.hy - top + BODY_H * 0.9), Kx = Math.round(p.kx + zk * 0.55), Ky = Math.round(p.ky - top + zk * 0.9), Fx = Math.round(p.fx + zf * 0.55), Fy = Math.round(p.fy - top + zf * 0.9);
+      blit(shCx, seg('sf', Math.atan2(Ky - Hy, Kx - Hx), Math.hypot(Kx - Hx, Ky - Hy), FEM[0] - 0.8, FEM[1] - 0.8, blkF), Hx, Hy);
+      blit(shCx, seg('st', Math.atan2(Fy - Ky, Fx - Kx), Math.hypot(Fx - Kx, Fy - Ky), TIB[0] - 0.7, Math.max(0.9, TIB[1] - 0.6), blkF), Kx, Ky);
+      blit(shCx, dsk('sd', 2.8, () => SHC), Fx, Fy);
+      ext(Hx, Hy, 10); ext(Kx, Ky, 10); ext(Fx, Fy, 10);
+    }
+    if (!(b.dying > 0)) {
+      const sil = SIL[hullName(b)], offx = bx + Math.round(6 * fs), offy = by - top + Math.round(10 * fs);
+      const sx = Math.round(offx - HCX * fs), sy = Math.round(offy - HCY * fs), sw = Math.round(HW * fs), sh = Math.round(HH * fs);
+      shCx.drawImage(sil, sx, sy, sw, sh); ext(sx, sy, 1); ext(sx + sw, sy + sh, 1);
+    }
+    x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(BW, Math.ceil(x1)); y1 = Math.min(BH, Math.ceil(y1));
+    shDirty = x1 > x0 && y1 > y0 ? [x0, y0, x1, y1] : null;
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    if (shDirty) { ctx.globalAlpha = 0.28; ctx.drawImage(shCv, x0, y0, x1 - x0, y1 - y0, x0 * 2, (top + y0) * 2, (x1 - x0) * 2, (y1 - y0) * 2); ctx.globalAlpha = 1; }
+    // 腳：直接以 2x 畫到畫面上（整數 bp 座標），抬起的畫在上層
+    ctx.scale(2, 2);
+    const order = poses.slice().sort((a, c) => a.lift - c.lift);
+    for (const p of order) {
+      const lv = p.lift > 0.66 ? 2 : p.lift > 0.25 ? 1 : 0, grow = 0.225 * lv;
+      const a1 = Math.atan2(p.ky - p.hy, p.kx - p.hx), a2 = Math.atan2(p.fy - p.ky, p.fx - p.kx);
+      blit(ctx, seg('f' + lv, a1, L1, FEM[0] + grow, FEM[1] + grow, femF), p.hx, p.hy);
+      blit(ctx, seg('t' + lv, a2, L2, TIB[0] + grow, TIB[1], tibF), p.kx, p.ky);
+      // 膝蓋內側的油壓桿
+      const sg = Math.sin(a2 - a1) > 0 ? 1 : -1, off = FEM[0] + 0.7;
+      const pax = Math.round(p.hx + Math.cos(a1) * L1 * 0.45 - sg * Math.sin(a1) * off), pay = Math.round(p.hy + Math.sin(a1) * L1 * 0.45 + sg * Math.cos(a1) * off);
+      const pbx = p.kx + Math.cos(a2) * L2 * 0.28 - sg * Math.sin(a2) * (off - 1.8), pby = p.ky + Math.sin(a2) * L2 * 0.28 + sg * Math.cos(a2) * (off - 1.8);
+      blit(ctx, seg('p', Math.atan2(pby - pay, pbx - pax), Math.hypot(pbx - pax, pby - pay), 1.4, 1.1, pisF), pax, pay);
+      blit(ctx, dsk('kj' + lv, 4.8 + 0.2 * lv, jointSh(lv === 2)), p.kx, p.ky);
+      blit(ctx, footSprite(a2, lv), p.fx, p.fy);
+    }
+    ctx.restore();
+  }
+
+  /* ---------------- 掛勾 ---------------- */
+  const baseU = UPD.gboss;
+  UPD.gboss = function (b, dt) { baseU(b, dt); if (b.def === D && !b.dead) stepLegs(b, dt); };
+  const baseD = DRW.gboss;
+  DRW.gboss = function (b) {
+    if (b.def !== D) return baseD(b);
+    if (!b.spd) initLegs(b);
+    if (!SHADOW) drawSpider(b);
+    const ox = b.x, oy = b.y;
+    b.x = Math.round(b.x / 2) * 2; b.y = Math.round(b.y / 2) * 2;   // 機體對齊 bp 格
+    try { baseD(b); } finally { b.x = ox; b.y = oy; }
+  };
+  window.__spider2 = { K, KR, REST, HIPS, stepLegs, drawSpider };
+})();
+
+</script>
+<script>
 /* 主程式：狀態機、HUD、主迴圈、關卡流程 */
 'use strict';
 let state = 'title', stateT = 0, titleScroll = 0, titleTime = 0;
