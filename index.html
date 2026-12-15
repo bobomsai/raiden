@@ -1534,6 +1534,7 @@ function drawTerrain(scroll, time) {
   if (CUR_STAGE === 1 && scroll >= 0 && isFinite(scroll)) { drawTerrainS1(scroll, time); return; }
   if (CUR_STAGE === 2 && scroll >= 0 && isFinite(scroll) && typeof drawTerrainS2 === 'function') { drawTerrainS2(scroll, time); return; }
   if (CUR_STAGE === 3 && scroll >= 0 && isFinite(scroll) && typeof drawTerrainS3 === 'function') { drawTerrainS3(scroll, time); return; }
+  if (CUR_STAGE === 4 && scroll >= 0 && isFinite(scroll) && typeof drawTerrainS4 === 'function') { drawTerrainS4(scroll, time); return; }
   const r0 = Math.floor(scroll / TILE) - (CUR_STAGE === 3 ? 3 : 0), r1 = Math.floor((scroll + H) / TILE) + 1;
   const cells = [];
   for (let r = r0; r <= r1; r++) {
@@ -1790,6 +1791,15 @@ function updateStars(dt, scrollSpeed, scroll) {
 function drawFarStars(scroll, time) {
   const a = starFade(scroll);
   if (a <= 0) return;
+  if (CUR_STAGE === 4) { // 夜海：星點對齊裝置像素
+    for (const s of farStars) {
+      const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin((time || 0) * 2 + s.tw));
+      ctx.fillStyle = 'rgba(220,230,255,' + (a * tw * 0.85).toFixed(3) + ')';
+      const n = s.s > 0.85 ? 3 : 2;
+      ctx.fillRect(Math.round(s.x * RES) / RES, Math.round(s.y * RES) / RES, n / RES, n / RES);
+    }
+    return;
+  }
   for (const s of farStars) {
     const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin((time || 0) * 2 + s.tw));
     ctx.fillStyle = 'rgba(220,230,255,' + (a * tw * 0.85) + ')';
@@ -1844,7 +1854,7 @@ function newCloud(y, layer) {
     a: rand(st[3], st[4]) * aMul,
     col: st[0] + ',' + st[1] + ',' + st[2]
   };
-  if ((CUR_STAGE === 1 || CUR_STAGE === 2 || CUR_STAGE === 3) && c.blobs.length) bindS1CloudSpr(c, layer);
+  if ((CUR_STAGE >= 1 && CUR_STAGE <= 4) && c.blobs.length) bindS1CloudSpr(c, layer);
   return c;
 }
 function initClouds() {
@@ -1911,11 +1921,13 @@ const S1_CLOUD_SPECS = [
 const S1_CLOUD_FAR_IDS = [0, 1, 2, 3, 4, 5];
 const S1_CLOUD_MID_IDS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 6, 9];
 const S1_CLOUD_ABOVE_IDS = [15, 16, 17, 18, 19];
-let S1_CLOUD_SPR = null, S2_CLOUD_SPR = null, S3_CLOUD_SPR = null;
+let S1_CLOUD_SPR = null, S2_CLOUD_SPR = null, S3_CLOUD_SPR = null, S4_CLOUD_SPR = null;
 /* 第 2 關：同一組雲形，色盤往沙色偏（CLOUD_STYLE[2]），影子改暖褐色 */
 const S2_CLOUD_PAL = S1_CLOUD_PAL.map(c => { const t = CLOUD_STYLE[2]; return [Math.round(c[0] * 0.5 + (t[0] + 20) * 0.5), Math.round(c[1] * 0.5 + (t[1] + 22) * 0.5), Math.round(c[2] * 0.5 + (t[2] + 26) * 0.5)]; });
 /* 第 3 關：工業煙塵 — 同一組雲形，色盤壓成灰藍煙霧，影子偏冷黑 */
 const S3_CLOUD_PAL = S1_CLOUD_PAL.map(c => [Math.round(c[0] * 0.36 + 118 * 0.64), Math.round(c[1] * 0.36 + 120 * 0.64), Math.round(c[2] * 0.36 + 128 * 0.64)]);
+/* 第 4 關：月夜雲 — 同一組雲形，色盤壓成月光下的藍灰，影子近黑藍 */
+const S4_CLOUD_PAL = S1_CLOUD_PAL.map(c => [Math.round(c[0] * 0.3 + 84 * 0.7), Math.round(c[1] * 0.3 + 100 * 0.7), Math.round(c[2] * 0.3 + 144 * 0.7)]);
 /* 截圖／除錯用：可單獨關閉某一層或影子（正式遊戲全部 true） */
 const S1_CLOUD_DBG = { far: true, mid: true, above: true, shadow: true };
 
@@ -2081,6 +2093,13 @@ function makeS1CloudShadow(src, blur, shCol) {
   return cv;
 }
 function ensureS1CloudSpr() {
+  if (CUR_STAGE === 4) {
+    if (!S4_CLOUD_SPR) S4_CLOUD_SPR = S1_CLOUD_SPECS.map(spec => {
+      const r = rasterS1Cloud(spec, S4_CLOUD_PAL), shc = 'rgba(0, 3, 12, 1)';
+      return { img: r.cv, sh: makeS1CloudShadow(r.cv, 1, shc), shSoft: makeS1CloudShadow(r.cv, 3, shc), w: r.w, h: r.h, aK: spec.aK, kind: spec.kind };
+    });
+    return S4_CLOUD_SPR;
+  }
   if (CUR_STAGE === 3) {
     if (!S3_CLOUD_SPR) S3_CLOUD_SPR = S1_CLOUD_SPECS.map(spec => {
       const r = rasterS1Cloud(spec, S3_CLOUD_PAL), shc = 'rgba(8, 10, 16, 1)';
@@ -2116,6 +2135,7 @@ function bindS1CloudSpr(c, layer) {
   else { c.depth = rand(0.40, 0.70); c.scl = rand(0.62, 1.20); c.a = rand(0.16, 0.30); c.spd = rand(1.1, 1.9); c.vx = rand(6, 12); }
   c.a = Math.min(0.35, c.a * S.aK + 0.02);
   if (CUR_STAGE === 2) c.a *= 0.8; // 沙漠：雲較稀薄
+  if (CUR_STAGE === 4) c.a *= 0.78; // 夜海：雲較淡
   if (Math.random() < 0.5) c.vx = -c.vx;
   c.flip = Math.random() < 0.5 ? -1 : 1;
   c.dw = S.w * c.scl; c.dh = S.h * c.scl;
@@ -2165,7 +2185,7 @@ function drawS1AboveClouds() {
 }
 
 function drawCloudLayer(layer) {
-  if (CUR_STAGE === 1 || CUR_STAGE === 2 || CUR_STAGE === 3) {
+  if (CUR_STAGE >= 1 && CUR_STAGE <= 4) {
     if (layer === 'far') drawS1CloudShadows();
     drawS1CloudLayer(layer);
     return;
@@ -2204,7 +2224,7 @@ function drawMotes() {
   const col = CUR_STAGE === 2 ? '210,170,110' : CUR_STAGE === 4 ? '180,200,230' : CUR_STAGE === 3 ? '160,160,170' : '230,235,245';
   for (const m of motes) {
     ctx.fillStyle = 'rgba(' + col + ',' + m.a + ')';
-    if (CUR_STAGE === 3) ctx.fillRect(Math.round(m.x / 2) * 2, Math.round(m.y / 2) * 2, Math.round(m.w / 2) * 2, Math.max(2, Math.round(m.r / 2) * 2)); else ctx.fillRect(m.x, m.y, m.w, m.r);
+    if (CUR_STAGE === 3 || CUR_STAGE === 4) ctx.fillRect(Math.round(m.x / 2) * 2, Math.round(m.y / 2) * 2, Math.round(m.w / 2) * 2, Math.max(2, Math.round(m.r / 2) * 2)); else ctx.fillRect(m.x, m.y, m.w, m.r);
   }
 }
 
@@ -2313,22 +2333,7 @@ function drawFarSilhouettes(scroll, time) {
   } else if (CUR_STAGE === 3) {
     drawFarSilStage3(scroll, time);
   } else if (CUR_STAGE === 4) {
-    // 月亮
-    const mx = W * 0.78, my = 70 + Math.sin((time || 0) * 0.15) * 8;
-    ctx.globalAlpha = 0.55;
-    ctx.drawImage(HALO_WHITE, mx - 48, my - 48, 96, 96);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(240,245,255,0.7)';
-    ctx.beginPath(); ctx.arc(mx, my, 16, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(200,210,230,0.35)';
-    ctx.beginPath(); ctx.arc(mx + 4, my - 2, 6, 0, TAU); ctx.fill();
-    eachBand(scroll, 0.26, 240, (i, y) => {
-      const h1 = hash(i, 9, 41), h2 = hash(i, 10, 42);
-      ctx.fillStyle = 'rgba(4, 10, 24,' + (0.28 + h1 * 0.16) + ')';
-      const x = h1 * W, w = 70 + h2 * 140, hh = 14 + h1 * 28;
-      ctx.beginPath();
-      ctx.ellipse(x, y, w * 0.5, hh, 0, 0, TAU); ctx.fill();
-    });
+    drawFarSilStage4(scroll, time);
   } else if (CUR_STAGE === 5) {
     const fade = clamp((scroll - 1800) / 1200, 0, 1);
     eachBand(scroll, 0.2, 300, (i, y) => {
@@ -10660,6 +10665,247 @@ function drawFarSilStage3(scroll, time) {
     for (const L of s.lights) if (Math.floor((time || 0) * 2 + i + L.q) % 3 === 0) { ctx.fillStyle = 'rgba(255,200,90,0.34)'; ctx.fillRect(px + L.x, py + L.y, U * 2, U * 2); }
   });
   ctx.fillStyle = 'rgba(70, 72, 80, 0.08)'; ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+</script>
+<script>
+/* ===== 第 4 關（夜之海）點陣圖化 =====
+   與第 1～3 關相同架構：海面烘焙成分塊離屏畫布（每塊 W x 256 邏輯像素，裝置解析度），
+   夜海以約 2 邏輯像素小格取樣並以 Bayer 抖動；月光航道、島嶼（連續場）、碼頭（逐格）皆烘進分塊，
+   浪尖 / 月光閃點 / 島緣泡沫以 fillRect 每幀疊畫；夜色暈影改為預烘的抖動像素疊圖；
+   遠景月亮、雲帶為快取像素精靈。只影響 CUR_STAGE === 4。 */
+'use strict';
+const S4T_CH = 256;
+const s4tChunks = new Map();
+let s4tRes = 0, s4tImg = null, s4tU32 = null, S4_VIG = null;
+const S4H = s1tHex;
+const S4T_COL = {
+  sea: [S4H('#0a1830'), S4H('#0b1a34'), S4H('#0c1c38'), S4H('#09162c')],
+  lane: [S4H('#12274a'), S4H('#142b50'), S4H('#102342'), S4H('#163058')], laneEdge: S4H('#0f2142'),
+  crest: S4H('#17305a'), crestLane: S4H('#3a5a8a'), glint: S4H('#5a82bc'),
+  shoal: S4H('#0e2142'), foam: S4H('#223e68'), foamB: S4H('#2a4a78'),
+  isl: [S4H('#121c16'), S4H('#1a261e'), S4H('#26382a'), S4H('#34503a')], islDk: S4H('#0f1813'), islLt: S4H('#3e5e44'),
+  deck: [S4H('#4a4e56'), S4H('#50545c'), S4H('#464a52')], seam: S4H('#363a42'), seamHi: S4H('#585c65'), lip: S4H('#6a6e78'), lipDk: S4H('#2c2f36'),
+  pierSh: S4H('#06101f'), pile: S4H('#25272d'), pileHi: S4H('#3d4048'), dash: S4H('#a08828'),
+  lampC: S4H('#ffcc60'), lampR: S4H('#8a6a2c'),
+  crate: S4H('#7a5a3a'), crateHi: S4H('#9a7a4a'), crateDk: S4H('#5a4028'), crateLn: S4H('#6a4c30'), crateSh: S4H('#383b42')
+};
+function s4tEnsureRes() {
+  s1tEnsureRes();
+  if (s4tRes === RES) return;
+  s4tRes = RES; s4tChunks.clear(); s4tImg = null; s4tU32 = null; S4_VIG = null; S4_FAR.moon = null; S4_FAR.bands.clear();
+}
+function s4Bay(x, y) { return (S1T_BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 - 0.5; }
+function s4IslN(x, d) { return Math.sin(x * 0.021 + d * 0.003) * Math.sin(d * 0.0071 + 1.3 + x * 0.004); }
+function s4LaneX(d) { return 340 + Math.sin(d * 0.01) * 6; }
+
+/* ---------- 地形分塊烘焙 ---------- */
+function s4tBake(k) {
+  const Wd = Math.round(W * RES), CHd = Math.round(S4T_CH * RES), PX = s1tPX, topD = (k + 1) * S4T_CH, dLo = k * S4T_CH, CO = S4T_COL;
+  const cv = document.createElement('canvas'); cv.width = Wd; cv.height = CHd;
+  const g = cv.getContext('2d');
+  if (!s4tImg || s4tImg.width !== Wd || s4tImg.height !== CHd) { s4tImg = g.createImageData(Wd, CHd); s4tU32 = new Uint32Array(s4tImg.data.buffer); }
+  const u32 = s4tU32, nbx = Math.ceil(Wd / PX), xs = new Float32Array(nbx);
+  for (let b = 0; b < nbx; b++) xs[b] = (b * PX + PX / 2) / RES;
+  const u0 = k * CHd, u1 = (k + 1) * CHd - 1, byLo = Math.floor(u0 / PX), byHi = Math.floor(u1 / PX), nby = byHi - byLo + 1;
+  const cls = new Uint8Array(nbx * nby), cellCol = new Uint32Array(nbx * nby); // cls: 0 海 1 月光航道 2 島 3 島緣 4 碼頭
+  const ov = []; // 疊畫閃點：[b, by, kind, phase]
+  const isPier = (tr, tc) => { const d = tr * TILE; return d > 6300 && d < 7600 && ((tc % 5) === 1 || (tc % 5) === 2); };
+  for (let by = byLo; by <= byHi; by++) {
+    const dw = (by * PX + PX / 2) / RES, d = dw - 16, tr = Math.floor(dw / TILE), lyU = dw - tr * TILE, lyy = TILE - lyU;
+    const ulo = Math.max(by * PX, u0), uhi = Math.min(by * PX + PX - 1, u1);
+    const laneC = s4LaneX(d), nearPier = dw > 6300 - 12 && dw < 7600 + 12;
+    for (let b = 0; b < nbx; b++) {
+      const x = xs[b], bay = s4Bay(b, by), tcx = Math.floor(x / TILE), lx = x - tcx * TILE;
+      let col, cl = 0;
+      if (nearPier && isPier(tr, tcx)) {
+        cl = 4;
+        const leftEdge = (tcx % 5) === 1, rightEdge = (tcx % 5) === 2, h = hash(tr, tcx);
+        const nn = s2VN(x / 14, dw / 14, 111) + bay * 0.25;
+        col = CO.deck[nn > 0.66 ? 1 : nn < 0.3 ? 2 : 0];
+        if (hash(b, by, 112) > 0.985) col = CO.seamHi;
+        if (lyy >= 28.6) col = CO.seam; else if (lyy >= 26.4 && bay > -0.1) col = CO.seamHi; // 板縫（每格底邊）
+        else if (((lyy + 16) % 16) < 1.1 && lyy > 4 && bay > -0.2) col = CO.seam; // 半格細縫
+        // 欄緣
+        const eL = leftEdge ? lx : 99, eR = rightEdge ? TILE - lx : 99, e = Math.min(eL, eR);
+        if (e < 2.4) col = CO.lip; else if (e < 4.2) col = CO.lipDk;
+        else if (e >= 5.2 && e < 7 && ((Math.floor(dw / 8)) & 1) === 0) col = CO.dash;
+        // 燈
+        if (h > 0.8 && lx >= 3 && lx < 7.6 && lyy >= 3 && lyy < 7.6) col = (lx >= 4 && lx < 6.4 && lyy >= 4 && lyy < 6.4) ? CO.lampC : CO.lampR;
+        // 貨箱
+        if (h < 0.15) {
+          if (lx >= 6 && lx < 26 && lyy >= 8 && lyy < 22) {
+            col = lyy < 11.5 ? CO.crateHi : lyy >= 19 ? CO.crateDk : CO.crate;
+            if (((lx - 6) % 6.7) < 1) col = CO.crateLn; if (lx < 7.6 || lx >= 24.4) col = CO.crateDk;
+          } else if (lx >= 8.4 && lx < 28.4 && lyy >= 10.4 && lyy < 25 && !(lx < 6 || lyy < 8)) col = CO.crateSh;
+        }
+      } else {
+        // 碼頭兩側的水面陰影與樁
+        let pSh = 0;
+        if (nearPier) {
+          const tl = isPier(tr, tcx - 1), trr = isPier(tr, tcx + 1);
+          if (trr && TILE - lx < 5.5) pSh = (TILE - lx) < 3.2 ? 2 : 1; else if (tl && lx < 5.5) pSh = lx < 3.2 ? 2 : 1;
+        }
+        const nI = d > 600 ? s4IslN(x, d) : 0;
+        if (pSh === 0 && nI > 0.9 - bay * 0.006) { // 島：依場值分層（頂部較亮）
+          cl = 2; const q = nI + bay * 0.012;
+          col = q < 0.918 ? CO.isl[0] : q < 0.945 ? CO.isl[1] : q < 0.972 ? CO.isl[2] : CO.isl[3];
+          const hv = hash(b, by, 113); if (hv > 0.9) col = CO.islDk; else if (hv < 0.035 && q > 0.92) col = CO.islLt;
+        } else if (pSh === 0 && nI > 0.845 + bay * 0.006) { // 島緣：淺灘 + 泡沫環
+          cl = 3; const q = nI + bay * 0.01;
+          col = q > 0.878 ? (hash(b, by, 114) > 0.45 ? CO.foam : CO.foamB) : CO.shoal;
+          if (q > 0.878 && hash(b, by, 115) > 0.7) ov.push(b, by, 0, hash(b, by, 116) * 6.28);
+        } else {
+          const ln = Math.abs(x - laneC) / 36, jt = bay * 0.12 + (hash(b, by, 117) - 0.5) * 0.1;
+          if (pSh === 0 && ln < 1 + jt) { // 月光航道：中央較亮、邊緣抖動
+            cl = 1; const nn = s2VN(x / 12, dw / 12, 118) + bay * 0.25;
+            col = ln > 0.82 + jt ? CO.laneEdge : CO.lane[nn > 0.64 && ln < 0.6 ? 3 : nn < 0.3 ? 2 : (ln < 0.4 ? 1 : 0)];
+            if (hash(b, by, 119) > 0.99) { col = CO.glint; if (hash(b, by, 120) > 0.5) ov.push(b, by, 1, hash(b, by, 121) * 6.28); }
+          } else {
+            const nn = s2VN(x / 26, dw / 26, 122) + bay * 0.3 + (hash(b, by, 123) - 0.5) * 0.12;
+            col = CO.sea[nn > 0.66 ? 2 : nn < 0.28 ? 3 : (((tr + (tcx >> 1)) % 3 === 0) ? 1 : 0)];
+            if (pSh === 2) col = CO.pierSh; else if (pSh === 1) col = bay > 0 ? CO.pierSh : CO.sea[3];
+          }
+        }
+      }
+      cls[(by - byLo) * nbx + b] = cl;
+      const i0 = b * PX, i1 = Math.min(i0 + PX, Wd);
+      for (let uu = ulo; uu <= uhi; uu++) { const row = (CHd - 1 - (uu - u0)) * Wd; for (let i = i0; i < i1; i++) u32[row + i] = col; }
+    }
+  }
+  // 浪尖：小格像素弧（⌒），航道內較亮；部分會每幀閃亮
+  const GRc = 34, setCell = (b, by, col) => {
+    if (b < 0 || b >= nbx || by < byLo || by > byHi) return;
+    const i0 = b * PX, i1 = Math.min(i0 + PX, Wd), ulo = Math.max(by * PX, u0), uhi = Math.min(by * PX + PX - 1, u1);
+    for (let uu = ulo; uu <= uhi; uu++) { const row = (CHd - 1 - (uu - u0)) * Wd; for (let i = i0; i < i1; i++) u32[row + i] = col; }
+  };
+  const clsAt = (b, by) => (b < 0 || b >= nbx || by < byLo || by > byHi) ? -1 : cls[(by - byLo) * nbx + b];
+  for (let gy = Math.floor(dLo / GRc) - 1; gy <= Math.floor(topD / GRc) + 1; gy++) for (let gx = 0; gx < Math.ceil(W / GRc); gx++) {
+    if (hash(gx, gy, 130) < 0.5) continue;
+    const fx = gx * GRc + hash(gx, gy, 131) * GRc, fd = gy * GRc + hash(gx, gy, 132) * GRc;
+    const b0 = Math.floor(fx * RES / PX), by0 = Math.floor(fd * RES / PX), c0 = clsAt(b0, by0);
+    if (c0 !== 0 && c0 !== 1) continue;
+    const lane = c0 === 1, big = lane || hash(gx, gy, 133) > 0.7, col = lane ? CO.crestLane : CO.crest;
+    // 弧：頂列 + 下一列兩肩（航道內加寬）
+    const pts = big ? [[-1, 1], [0, 1], [1, 1], [-2, 0], [2, 0]] : [[0, 1], [-1, 0], [1, 0]];
+    let ok = true; for (const [dx, dy] of pts) { const q = clsAt(b0 + dx, by0 + dy); if (q !== 0 && q !== 1) { ok = false; break; } }
+    if (!ok) continue;
+    for (const [dx, dy] of pts) setCell(b0 + dx, by0 + dy, col);
+    if (hash(gx, gy, 134) > 0.6) ov.push(b0, by0 + 1, lane ? 3 : 2, hash(gx, gy, 135) * 6.28);
+  }
+  g.putImageData(s4tImg, 0, 0);
+  return { k, cv, ov: new Float32Array(ov), bytes: Wd * CHd * 4 };
+}
+function s4tGet(k) { let c = s4tChunks.get(k); if (!c) { c = s4tBake(k); s4tChunks.set(k, c); } return c; }
+function s4TerrainStats() { let b = 0; for (const c of s4tChunks.values()) b += c.bytes; return { chunks: s4tChunks.size, bytes: b, PX: s1tPX, TU: s1tTU, RES }; }
+
+/* 夜色暈影：預烘的抖動像素疊圖（取代每幀徑向漸層） */
+function s4BuildVignette() {
+  const PX = s1tPX, Wd = Math.round(W * RES), Hd = Math.round(H * RES), nx = Math.ceil(Wd / PX), ny = Math.ceil(Hd / PX);
+  const sm = document.createElement('canvas'); sm.width = nx; sm.height = ny;
+  const sg = sm.getContext('2d'), im = sg.createImageData(nx, ny), u32 = new Uint32Array(im.data.buffer);
+  const cx = W / 2, cy = H * 0.6;
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    const lx = (x * PX + PX / 2) / RES, ly = (y * PX + PX / 2) / RES, dist = Math.sqrt((lx - cx) * (lx - cx) + (ly - cy) * (ly - cy));
+    const a = 0.5 * Math.max(0, Math.min(1, (dist - 120) / 400)), v = a / 0.5 * 5;
+    const q = Math.max(0, Math.min(5, Math.floor(v + 0.5 + s4Bay(x, y) * 0.9)));
+    if (q > 0) u32[y * nx + x] = (((Math.round(q / 5 * 0.5 * 255)) << 24) | (13 << 16)) >>> 0;
+  }
+  sg.putImageData(im, 0, 0);
+  return { cv: sm, PX, Wd, Hd, H, RES };
+}
+function drawTerrainS4(scroll, time) {
+  s4tEnsureRes();
+  const kLo = Math.floor(scroll / S4T_CH), kHi = Math.floor((scroll + H) / S4T_CH);
+  const vis = [];
+  for (let k = kLo; k <= kHi; k++) vis.push(s4tGet(k));
+  if (!s4tChunks.has(kHi + 1)) s4tGet(kHi + 1); // 每幀最多預烘一塊
+  for (const k of Array.from(s4tChunks.keys())) if (k < kLo - 1 || k > kHi + 2) s4tChunks.delete(k);
+  const m = ctx.getTransform(), sm = ctx.imageSmoothingEnabled, PX = s1tPX;
+  ctx.setTransform(1, 0, 0, 1, m.e, m.f); ctx.imageSmoothingEnabled = false;
+  for (const ch of vis) ctx.drawImage(ch.cv, 0, Math.round((H - ((ch.k + 1) * S4T_CH - scroll)) * RES));
+  // 閃爍：浪尖 / 月光 / 島緣泡沫（只用 fillRect，整數裝置像素）
+  const hd = Math.round(H * RES), yOff = Math.round(scroll * RES);
+  for (const ch of vis) {
+    const L = ch.ov;
+    for (let i = 0; i < L.length; i += 4) {
+      const by = L[i + 1], Y = Math.round(hd - (by * PX + PX - yOff));
+      if (Y < -PX || Y > hd) continue;
+      const kind = L[i + 2], ph = L[i + 3];
+      let a;
+      if (kind === 0) a = 0.5 + 0.5 * Math.sin(time * 2 + ph);               // 島緣泡沫
+      else if (kind === 1) { const q = Math.sin(time * 3 + ph); if (q < 0.2) continue; a = q; } // 月光閃點
+      else { const q = Math.sin(time * 1.3 + ph); if (q < 0.45) continue; a = (q - 0.45) * 1.4; }  // 浪尖
+      if (kind === 0) ctx.fillStyle = 'rgba(150,185,230,' + (0.16 + 0.22 * a).toFixed(2) + ')';
+      else if (kind === 1) ctx.fillStyle = 'rgba(225,238,255,' + (0.35 + 0.5 * a).toFixed(2) + ')';
+      else ctx.fillStyle = kind === 3 ? 'rgba(210,228,255,' + (0.2 + 0.3 * a).toFixed(2) + ')' : 'rgba(120,160,225,' + (0.2 + 0.3 * a).toFixed(2) + ')';
+      ctx.fillRect(L[i] * PX, Y, PX, PX);
+    }
+  }
+  // 夜色暈影（預烘）
+  if (!S4_VIG || S4_VIG.H !== H || S4_VIG.RES !== RES) S4_VIG = s4BuildVignette();
+  ctx.drawImage(S4_VIG.cv, 0, 0, S4_VIG.cv.width * PX, S4_VIG.cv.height * PX);
+  ctx.setTransform(m); ctx.imageSmoothingEnabled = sm;
+}
+
+/* ---------- 遠景：像素月亮 + 夜雲帶 ---------- */
+const S4_FAR = { moon: null, bands: new Map() };
+function s4BuildMoon() {
+  const U = FS_U, CP = Math.max(1, Math.round(U * RES)), n = 52, cx = n / 2 - 0.5, cy = n / 2 - 0.5, R = 16 / U, HR = 26;
+  const cv = document.createElement('canvas'); cv.width = n * CP; cv.height = n * CP;
+  const g = cv.getContext('2d');
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dx = x - cx, dy = y - cy, r = Math.sqrt(dx * dx + dy * dy);
+    if (r <= R) {
+      let col = '#eef2fc';
+      const t = (dx + dy) / R; // 右下偏暗，左上亮
+      if (t > 0.75 || (t > 0.45 && S1T_BAYER[((y & 3) << 2) | (x & 3)] < 8)) col = '#cdd5ea';
+      if (t < -0.7) col = '#fafcff';
+      // 月海 / 坑洞
+      const cr = [[3, -2, 2.4], [-2, 3, 1.8], [4, 4, 1.2], [-5, -2, 1.3]];
+      for (const [qx, qy, qr] of cr) if ((dx - qx) * (dx - qx) + (dy - qy) * (dy - qy) <= qr * qr) col = ((dx - qx) + (dy - qy) < 0) ? '#b4bfd9' : '#d4dbee';
+      if (r > R - 0.9) col = t > 0.3 ? '#aab5d2' : '#dfe6f6';
+      g.globalAlpha = 0.92; g.fillStyle = col; g.fillRect(x * CP, y * CP, CP, CP);
+    } else if (r < HR) { // 光暈：分階 + 抖動
+      const f = Math.pow(1 - (r - R) / (HR - R), 1.7), v = f * 4.4, q = Math.floor(v + 0.5 + (S1T_BAYER[((y & 3) << 2) | (x & 3)] + 0.5) / 16 - 0.5);
+      if (q > 0) { g.globalAlpha = Math.min(1, q * 0.085); g.fillStyle = '#e4ecff'; g.fillRect(x * CP, y * CP, CP, CP); }
+    }
+  }
+  g.globalAlpha = 1;
+  return { cv, n, CP, off: n * U / 2 };
+}
+function s4BuildBand(i) {
+  const U = FS_U, CP = Math.max(1, Math.round(U * RES)), h1 = hash(i, 9, 41), h2 = hash(i, 10, 42);
+  const w = 70 + h2 * 140, hh = 14 + h1 * 28, cols = Math.ceil(w / U) + 2, rows = Math.ceil(hh * 2 / U) + 2;
+  const cv = document.createElement('canvas'); cv.width = cols * CP; cv.height = rows * CP;
+  const g = cv.getContext('2d'), ccx = (cols - 1) / 2, ccy = (rows - 1) / 2, rx = w / U / 2, ry = hh / U;
+  g.fillStyle = '#040a18';
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const ex = (x - ccx) / rx, ey = (y - ccy) / ry, e = ex * ex + ey * ey;
+    if (e >= 1) continue;
+    const v = (1 - e) * 5, q = Math.floor(v + 0.5 + (S1T_BAYER[((y & 3) << 2) | (x & 3)] + 0.5) / 16 - 0.5);
+    if (q <= 0) continue;
+    g.globalAlpha = Math.min(1, q / 3); g.fillRect(x * CP, y * CP, CP, CP);
+  }
+  g.globalAlpha = 1;
+  return { cv, cols, rows, CP, a: 0.28 + h1 * 0.16 };
+}
+function drawFarSilStage4(scroll, time) {
+  s4tEnsureRes();
+  ctx.save(); ctx.imageSmoothingEnabled = false;
+  const U = FS_U, m = ctx.getTransform();
+  ctx.setTransform(1, 0, 0, 1, m.e, m.f);
+  const blit = (cv, x, y, a) => { ctx.globalAlpha = a; ctx.drawImage(cv, Math.round(Math.round(x / U) * U * RES), Math.round(Math.round(y / U) * U * RES)); };
+  if (!S4_FAR.moon) S4_FAR.moon = s4BuildMoon();
+  const mn = S4_FAR.moon, mx = W * 0.78, my = 70 + Math.sin((time || 0) * 0.15) * 8;
+  blit(mn.cv, mx - mn.off, my - mn.off, 0.9);
+  eachBand(scroll, 0.26, 240, (i, y) => {
+    let s = S4_FAR.bands.get(i); if (!s) { s = s4BuildBand(i); S4_FAR.bands.set(i, s); if (S4_FAR.bands.size > 40) S4_FAR.bands.delete(S4_FAR.bands.keys().next().value); }
+    const x = hash(i, 9, 41) * W; if (y < -90 || y > H + 90) return;
+    blit(s.cv, x - s.cols * U / 2, y - s.rows * U / 2, s.a);
+  });
+  ctx.globalAlpha = 1;
   ctx.restore();
 }
 
