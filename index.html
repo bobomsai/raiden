@@ -1533,6 +1533,7 @@ function drawTerrain(scroll, time) {
   if (CUR_STAGE >= 6) { drawTerrainX(scroll, time); return; }
   if (CUR_STAGE === 1 && scroll >= 0 && isFinite(scroll)) { drawTerrainS1(scroll, time); return; }
   if (CUR_STAGE === 2 && scroll >= 0 && isFinite(scroll) && typeof drawTerrainS2 === 'function') { drawTerrainS2(scroll, time); return; }
+  if (CUR_STAGE === 3 && scroll >= 0 && isFinite(scroll) && typeof drawTerrainS3 === 'function') { drawTerrainS3(scroll, time); return; }
   const r0 = Math.floor(scroll / TILE) - (CUR_STAGE === 3 ? 3 : 0), r1 = Math.floor((scroll + H) / TILE) + 1;
   const cells = [];
   for (let r = r0; r <= r1; r++) {
@@ -1843,7 +1844,7 @@ function newCloud(y, layer) {
     a: rand(st[3], st[4]) * aMul,
     col: st[0] + ',' + st[1] + ',' + st[2]
   };
-  if ((CUR_STAGE === 1 || CUR_STAGE === 2) && c.blobs.length) bindS1CloudSpr(c, layer);
+  if ((CUR_STAGE === 1 || CUR_STAGE === 2 || CUR_STAGE === 3) && c.blobs.length) bindS1CloudSpr(c, layer);
   return c;
 }
 function initClouds() {
@@ -1910,9 +1911,11 @@ const S1_CLOUD_SPECS = [
 const S1_CLOUD_FAR_IDS = [0, 1, 2, 3, 4, 5];
 const S1_CLOUD_MID_IDS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 6, 9];
 const S1_CLOUD_ABOVE_IDS = [15, 16, 17, 18, 19];
-let S1_CLOUD_SPR = null, S2_CLOUD_SPR = null;
+let S1_CLOUD_SPR = null, S2_CLOUD_SPR = null, S3_CLOUD_SPR = null;
 /* 第 2 關：同一組雲形，色盤往沙色偏（CLOUD_STYLE[2]），影子改暖褐色 */
 const S2_CLOUD_PAL = S1_CLOUD_PAL.map(c => { const t = CLOUD_STYLE[2]; return [Math.round(c[0] * 0.5 + (t[0] + 20) * 0.5), Math.round(c[1] * 0.5 + (t[1] + 22) * 0.5), Math.round(c[2] * 0.5 + (t[2] + 26) * 0.5)]; });
+/* 第 3 關：工業煙塵 — 同一組雲形，色盤壓成灰藍煙霧，影子偏冷黑 */
+const S3_CLOUD_PAL = S1_CLOUD_PAL.map(c => [Math.round(c[0] * 0.36 + 118 * 0.64), Math.round(c[1] * 0.36 + 120 * 0.64), Math.round(c[2] * 0.36 + 128 * 0.64)]);
 /* 截圖／除錯用：可單獨關閉某一層或影子（正式遊戲全部 true） */
 const S1_CLOUD_DBG = { far: true, mid: true, above: true, shadow: true };
 
@@ -2078,6 +2081,13 @@ function makeS1CloudShadow(src, blur, shCol) {
   return cv;
 }
 function ensureS1CloudSpr() {
+  if (CUR_STAGE === 3) {
+    if (!S3_CLOUD_SPR) S3_CLOUD_SPR = S1_CLOUD_SPECS.map(spec => {
+      const r = rasterS1Cloud(spec, S3_CLOUD_PAL), shc = 'rgba(8, 10, 16, 1)';
+      return { img: r.cv, sh: makeS1CloudShadow(r.cv, 1, shc), shSoft: makeS1CloudShadow(r.cv, 3, shc), w: r.w, h: r.h, aK: spec.aK, kind: spec.kind };
+    });
+    return S3_CLOUD_SPR;
+  }
   if (CUR_STAGE === 2) {
     if (!S2_CLOUD_SPR) S2_CLOUD_SPR = S1_CLOUD_SPECS.map(spec => {
       const r = rasterS1Cloud(spec, S2_CLOUD_PAL), shc = 'rgba(46, 28, 10, 1)';
@@ -2155,7 +2165,7 @@ function drawS1AboveClouds() {
 }
 
 function drawCloudLayer(layer) {
-  if (CUR_STAGE === 1 || CUR_STAGE === 2) {
+  if (CUR_STAGE === 1 || CUR_STAGE === 2 || CUR_STAGE === 3) {
     if (layer === 'far') drawS1CloudShadows();
     drawS1CloudLayer(layer);
     return;
@@ -2194,7 +2204,7 @@ function drawMotes() {
   const col = CUR_STAGE === 2 ? '210,170,110' : CUR_STAGE === 4 ? '180,200,230' : CUR_STAGE === 3 ? '160,160,170' : '230,235,245';
   for (const m of motes) {
     ctx.fillStyle = 'rgba(' + col + ',' + m.a + ')';
-    ctx.fillRect(m.x, m.y, m.w, m.r);
+    if (CUR_STAGE === 3) ctx.fillRect(Math.round(m.x / 2) * 2, Math.round(m.y / 2) * 2, Math.round(m.w / 2) * 2, Math.max(2, Math.round(m.r / 2) * 2)); else ctx.fillRect(m.x, m.y, m.w, m.r);
   }
 }
 
@@ -2301,23 +2311,7 @@ function drawFarSilhouettes(scroll, time) {
   } else if (CUR_STAGE === 2) {
     drawFarSilStage2(scroll);
   } else if (CUR_STAGE === 3) {
-    eachBand(scroll, 0.28, 160, (i, y) => {
-      const h1 = hash(i, 5, 31), h2 = hash(i, 6, 32);
-      const n = 3 + (h1 * 4 | 0);
-      let x = h2 < 0.5 ? h1 * 80 - 20 : W - 40 - h1 * 200;
-      for (let k = 0; k < n; k++) {
-        const bw = 16 + hash(i, k, 9) * 28, bh = 40 + hash(i, k, 10) * 110;
-        ctx.fillStyle = 'rgba(18, 20, 26,' + (0.22 + hash(i, k, 11) * 0.14) + ')';
-        ctx.fillRect(x, y - bh, bw, bh + 8);
-        if (hash(i, k, 12) > 0.65 && Math.floor((time || 0) * 2 + i + k) % 3 === 0) {
-          ctx.fillStyle = 'rgba(255, 200, 90, 0.18)';
-          ctx.fillRect(x + 3, y - bh + 6, 3, 3);
-        }
-        x += bw + 3;
-      }
-    });
-    ctx.fillStyle = 'rgba(70, 72, 80, 0.08)';
-    ctx.fillRect(0, 0, W, H);
+    drawFarSilStage3(scroll, time);
   } else if (CUR_STAGE === 4) {
     // 月亮
     const mx = W * 0.78, my = 70 + Math.sin((time || 0) * 0.15) * 8;
@@ -10280,6 +10274,394 @@ function s2RotorGfx(f) {
     ctx.save(); FLASH = e.flash > 0; shape(); FLASH = false; ctx.restore();
   };
 })();
+
+</script>
+<script>
+/* ===== 第 3 關（工業都市）點陣圖化 =====
+   與第 1、2 關相同架構：地形烘焙成分塊離屏畫布（每塊 W x 256 邏輯像素，裝置解析度）。
+   柏油路 / 人行道 / 要塞鋼板以約 2 邏輯像素小格取樣並以 Bayer 抖動；
+   屋頂大樓 / 公園 / 工廠儲槽皆為每個街區以固定種子烘進分塊的像素精靈（含影子），
+   閃爍的航空警示燈與要塞指示燈以 fillRect 每幀疊畫。遠景改為像素天際線快取精靈。只影響 CUR_STAGE === 3。 */
+'use strict';
+const S3T_CH = 256;
+const s3tChunks = new Map();
+let s3tRes = 0, s3tImg = null, s3tU32 = null;
+const S3H = s1tHex;
+function s3Pack(r, g, b, a) { return (((a === undefined ? 255 : a) << 24) | (b << 16) | (g << 8) | r) >>> 0; }
+function s3Mul(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  return s3Pack(Math.min(255, Math.round(((n >> 16) & 255) * f)), Math.min(255, Math.round(((n >> 8) & 255) * f)), Math.min(255, Math.round((n & 255) * f)));
+}
+const S3T_COL = {
+  asph: [S3H('#3d4046'), S3H('#43464c'), S3H('#383b41')], asphSp: S3H('#4d5056'), asphDk: S3H('#33363b'),
+  curb: S3H('#7a7e86'), curbD: S3H('#2c2f34'), dash: S3H('#d8d070'), dashD: S3H('#bdb55e'), zebra: S3H('#c4c7cc'), zebraD: S3H('#9a9da3'),
+  pave: [S3H('#585b61'), S3H('#53565c'), S3H('#5d6066')], paveJ: S3H('#4a4d53'), paveSp: S3H('#6a6d73'),
+  plA: S3H('#3a3e48'), plB: S3H('#363a44'), plGrime: S3H('#31353e'), plSeam: S3H('#20232a'), plHi: S3H('#4b505c'), plLo: S3H('#2d3039'), rivet: S3H('#6a6f7b'), rivetD: S3H('#23262d'),
+  rwA: S3H('#2a2d34'), rwB: S3H('#272a31'), rwEdge: S3H('#8a7a28'), rwEdgeD: S3H('#4a4018'),
+  redDim: S3H('#802018'), orgDim: S3H('#603010'), roofRed: S3H('#701a1a')
+};
+function s3tEnsureRes() {
+  s1tEnsureRes();
+  if (s3tRes === RES) return;
+  s3tRes = RES; s3tChunks.clear(); s3tImg = null; s3tU32 = null; S3_FAR.cl.clear();
+}
+
+/* ---------- 像素精靈畫布（邏輯座標 → 美術像素；1 美術像素 = s1tTU 裝置像素） ---------- */
+function s3Sprite(Wl, Hl) {
+  const TU = s1tTU, s = RES / TU, Nw = Math.ceil(Wl * s), Nh = Math.ceil(Hl * s), px = new Uint32Array(Nw * Nh);
+  const o = {
+    Nw, Nh, s, px,
+    set(x, y, c) { if (x >= 0 && y >= 0 && x < Nw && y < Nh) px[y * Nw + x] = c; },
+    get(x, y) { return (x < 0 || y < 0 || x >= Nw || y >= Nh) ? 0 : px[y * Nw + x]; },
+    bay(x, y) { return (S1T_BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 - 0.5; },
+    rect(x, y, w, h, c) {
+      const x0 = Math.round(x * s), y0 = Math.round(y * s), x1 = Math.max(x0 + 1, Math.round((x + w) * s)), y1 = Math.max(y0 + 1, Math.round((y + h) * s));
+      for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) o.set(xx, yy, c);
+    },
+    /* 逐像素：fn(ux, uy, lx, ly) → 顏色或 0（lx, ly 為邏輯座標） */
+    fill(x, y, w, h, fn) {
+      const x0 = Math.round(x * s), y0 = Math.round(y * s), x1 = Math.max(x0 + 1, Math.round((x + w) * s)), y1 = Math.max(y0 + 1, Math.round((y + h) * s));
+      for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { const c = fn(xx, yy, (xx + 0.5) / s - x, (yy + 0.5) / s - y); if (c) o.set(xx, yy, c); }
+    },
+    disc(cx, cy, r, fn) { // fn(ux, uy, nx, ny, d)；d 為 0~1 的歸一化半徑
+      const X = cx * s, Y = cy * s, R = r * s;
+      for (let yy = Math.floor(Y - R); yy <= Math.ceil(Y + R); yy++) for (let xx = Math.floor(X - R); xx <= Math.ceil(X + R); xx++) {
+        const nx = (xx + 0.5 - X) / R, ny = (yy + 0.5 - Y) / R, d = Math.sqrt(nx * nx + ny * ny);
+        if (d <= 1) { const c = fn(xx, yy, nx, ny, d); if (c) o.set(xx, yy, c); }
+      }
+    },
+    shadow(dxl, dyl, a, rgb) {
+      const dx = Math.round(dxl * s), dy = Math.round(dyl * s), SH = (((a << 24) | (rgb || 0x120a0a)) >>> 0), body = new Uint8Array(Nw * Nh);
+      for (let i = 0; i < px.length; i++) if (px[i]) body[i] = 1;
+      for (let y = 0; y < Nh; y++) for (let x = 0; x < Nw; x++) if (body[y * Nw + x]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < Nw && Y < Nh && !px[Y * Nw + X]) px[Y * Nw + X] = SH; }
+    },
+    canvas() { return s2Canvas(px, Nw, Nh); }
+  };
+  return o;
+}
+const S3_H5 = ['10001', '10001', '10001', '11111', '10001', '10001', '10001'];
+
+/* 屋頂大樓：視差高度牆面 + 屋頂雜物（空調 / 煙囪 / 天窗 / 直升機坪） */
+function s3MakeRoof(r, c, hb, hb2) {
+  const rc = ROOF_COLS[Math.floor(hb * 97) % ROOF_COLS.length];
+  const ins = 4 + Math.floor(hb2 * 10), sh = Math.min(14, 6 + Math.floor(hb2 * 14)), bs = 90 - 2 * ins;
+  const S = s3Sprite(108, 108), rnd = s1tRng(Math.floor(hb * 1e6) * 3 + Math.floor(hb2 * 1e6) * 7 + r * 31 + c * 17), sd = Math.floor(hb * 1e5);
+  const base = s3Mul(rc, 1), hi = s3Mul(rc, 1.22), hi2 = s3Mul(rc, 1.1), lo = s3Mul(rc, 0.78), pan = s3Mul(rc, 0.88), panLo = s3Mul(rc, 0.74), seam = s3Mul(rc, 0.94);
+  const wallR = s3Mul(rc, 0.52), wallB = s3Mul(rc, 0.66), winDk = s3Mul(rc, 0.32), winLit = S3H('#e8d070');
+  const x0 = ins, y0 = ins, rw = bs - 4;
+  // 牆面（右、下）：小窗格
+  S.rect(x0 + rw, y0 + 3, 4, bs - 3, wallR); S.rect(x0 + 3, y0 + rw, bs - 3, 4, wallB);
+  for (let i = 0; i < Math.floor((bs - 10) / 5); i++) {
+    S.rect(x0 + 6 + i * 5, y0 + rw + 1.6, 2.4, 1.8, rnd() < 0.28 ? winLit : winDk);
+    S.rect(x0 + rw + 1, y0 + 7 + i * 5, 1.8, 2.4, rnd() < 0.28 ? winLit : winDk);
+  }
+  S.rect(x0 + rw, y0 + 3, 1, bs - 3, s3Mul(rc, 0.4)); S.rect(x0 + 3, y0 + rw, bs - 3, 1, s3Mul(rc, 0.5));
+  // 屋頂面：焦油紙接縫 + 雜訊
+  S.fill(x0, y0, rw, rw, (ux, uy, lx, ly) => {
+    let col = base;
+    if (((Math.floor(ly) % 9) === 8) && hash(ux >> 2, 0, sd) > 0.12) col = seam;
+    else if (hash(ux >> 1, uy >> 1, sd + 5) > 0.86) col = seam;
+    else if (hash(ux, uy, sd + 9) > 0.985) col = hi2;
+    return col;
+  });
+  // 女兒牆：左上亮、右下暗
+  S.rect(x0, y0, rw, 2, hi); S.rect(x0, y0, 2, rw, hi); S.rect(x0 + 2, y0 + rw - 2, rw - 2, 2, lo); S.rect(x0 + rw - 2, y0 + 2, 2, rw - 2, lo);
+  // 內嵌凹面板
+  const pi = 8, pw = rw - pi * 2;
+  S.rect(x0 + pi, y0 + pi, pw, pw, pan);
+  S.rect(x0 + pi, y0 + pi, pw, 1.2, panLo); S.rect(x0 + pi, y0 + pi, 1.2, pw, panLo); S.rect(x0 + pi + 1, y0 + pi + pw - 1.2, pw - 1, 1.2, hi2); S.rect(x0 + pi + pw - 1.2, y0 + pi + 1, 1.2, pw - 1, hi2);
+  const acUnit = (x, y, w, h) => {
+    S.rect(x + 2, y + 2, w, h, s3Mul(rc, 0.55));            // 影
+    S.rect(x, y, w, h, S3H('#4a4e54')); S.rect(x, y, w, 3, S3H('#7a7e86')); S.rect(x, y + h - 2, w, 2, S3H('#33363b'));
+    S.fill(x + 1.5, y + 4, w - 3, h - 7, (ux, uy) => (uy & 1) ? S3H('#2c2f34') : S3H('#5a5e66'));
+    S.rect(x, y, 1, h, S3H('#8a8e96'));
+  };
+  const dish = (x, y, rr) => {
+    S.disc(x + 3, y + 3, rr, () => s3Mul(rc, 0.5));
+    S.disc(x, y, rr, (ux, uy, nx, ny, d) => d > 0.82 ? S3H('#8a8e96') : (nx + ny) < -0.2 ? S3H('#e0e2e6') : (nx + ny) < 0.5 ? S3H('#c4c7cc') : S3H('#9a9da4'));
+    S.rect(x - 0.7, y - 0.7, 1.4, 1.4, S3H('#2c2f34'));
+  };
+  const cyl = (x, y, rr, body) => { // 小型儲水槽 / 煙囪
+    S.disc(x + 3, y + 3, rr, () => s3Mul(rc, 0.5));
+    S.disc(x, y, rr, (ux, uy, nx, ny, d) => { if (d > 0.84) return s3Mul(body, 0.55); const t = (nx + ny + 1.6) / 3.2 + S.bay(ux, uy) * 0.4; return t < 0.36 ? s3Mul(body, 1.25) : t < 0.7 ? s3Mul(body, 1) : s3Mul(body, 0.78); });
+    S.disc(x, y, rr * 0.38, () => S3H('#2a2622'));
+  };
+  const sky = (x, y, w, h) => {
+    S.rect(x, y, w, h, S3H('#3a3f46'));
+    S.fill(x + 1.2, y + 1.2, w - 2.4, h - 2.4, (ux, uy, lx, ly) => { const t = (lx / (w - 2.4) + ly / (h - 2.4)); return (t > 0.8 && t < 1.05) ? S3H('#b0cce0') : S3H('#6a8aa4'); });
+  };
+  const cls = hb2 > 0.75 ? 2 : hb2 < 0.45 ? 0 : 1;
+  const cx = x0 + rw / 2;
+  if (cls === 2) { // 直升機坪
+    const pd = Math.min(50, pw - 4), px0 = cx - pd / 2, py0 = y0 + rw / 2 - pd / 2;
+    S.fill(px0, py0, pd, pd, (ux, uy) => S.bay(ux, uy) > 0.2 ? S3H('#4a4e56') : S3H('#43474f'));
+    S.rect(px0, py0, pd, 1.2, S3H('#2e3138')); S.rect(px0, py0, 1.2, pd, S3H('#2e3138'));
+    for (const [qx, qy] of [[px0 + 2, py0 + 2], [px0 + pd - 4, py0 + 2], [px0 + 2, py0 + pd - 4], [px0 + pd - 4, py0 + pd - 4]]) S.rect(qx, qy, 2.4, 2.4, S3H('#d8b830'));
+    S.disc(cx, py0 + pd / 2, 17, (ux, uy, nx, ny, d) => d > 0.8 ? S3H('#e2e2e2') : 0);
+    const gw = 2.5;
+    for (let gy = 0; gy < 7; gy++) for (let gx = 0; gx < 5; gx++) if (S3_H5[gy][gx] === '1') S.rect(cx - 6.2 + gx * gw, py0 + pd / 2 - 8.8 + gy * gw, gw, gw, S3H('#e2e2e2'));
+  } else {
+    const rowY = y0 + 12;
+    for (let k = 0; k < 3; k++) acUnit(x0 + 10 + k * 18, rowY, 12, 10);
+    cyl(x0 + 10 + 3 * 18 + 6 < x0 + rw - 8 ? x0 + 10 + 3 * 18 + 6 : x0 + rw - 14, rowY + 6, 5, '#7a6a5a');
+    if (cls === 0) { sky(x0 + 14, y0 + 38, 16, 9); dish(x0 + rw - 22, y0 + 52, 7); }
+    else { sky(x0 + 12, y0 + 36, 12, 8); sky(x0 + 28, y0 + 36, 12, 8); cyl(x0 + rw - 22, y0 + 50, 8, '#8a8e96'); acUnit(x0 + 14, y0 + 52, 12, 10); }
+  }
+  S.rect(x0 + 2, y0 + 2, 3, 3, S3H('#701a1a')); // 警示燈（暗態；亮態每幀疊畫）
+  S.shadow(sh, sh, 100);
+  return { cv: S.canvas(), ins };
+}
+
+/* 公園：草地、小徑、像素樹冠 */
+function s3MakePark(r, c, hb, hb2) {
+  const S = s3Sprite(96, 96), sd = r * 131 + c * 17;
+  const G0 = S3H('#3d7a34'), G1 = S3H('#448439'), G2 = S3H('#37702f'), HD = S3H('#2c5a26'), HH = S3H('#4a8c3e');
+  S.fill(0, 0, 90, 90, (ux, uy, lx, ly) => {
+    const n = s2VN(lx / 9, ly / 9, sd + 3) + S.bay(ux, uy) * 0.28; let col = n > 0.62 ? G1 : n < 0.34 ? G2 : G0;
+    const q = hash(ux, uy, sd + 7); if (q > 0.992) col = S3H('#e8d870'); else if (q > 0.985) col = S3H('#f0f0e8'); else if (q < 0.01) col = HH;
+    return col;
+  });
+  S.rect(0, 0, 90, 2.2, HD); S.rect(0, 87.8, 90, 2.2, HD); S.rect(0, 0, 2.2, 90, HD); S.rect(87.8, 0, 2.2, 90, HD);
+  S.rect(0, 2.2, 90, 1.2, HH);
+  // 小徑
+  S.fill(40, 0, 8, 90, (ux, uy, lx) => (lx < 1.1) ? S3H('#a89a74') : (lx > 6.9) ? S3H('#a89a74') : (hash(ux, uy, sd + 11) > 0.9 ? S3H('#bfae86') : S3H('#c8b890')));
+  if (hb2 > 0.5) { S.fill(8, 40, 74, 7, (ux, uy, lx, ly) => (ly < 1.1 || ly > 5.9) ? S3H('#a89a74') : (hash(ux, uy, sd + 12) > 0.9 ? S3H('#bfae86') : S3H('#c8b890'))); }
+  for (let k = 0; k < 2; k++) { S.rect(36.5, 18 + k * 44, 3.2, 8, S3H('#6a4a30')); S.rect(36.5, 18 + k * 44, 1, 8, S3H('#8a6a48')); } // 長椅
+  // 樹（依 y 排序）
+  const trees = [];
+  for (let k = 0; k < 7; k++) trees.push([10 + hash(r, c, 40 + k) * 70, 10 + hash(r, c, 50 + k) * 70, 8.5 + hash(r, c, 60 + k) * 3]);
+  trees.sort((a, b) => a[1] - b[1]);
+  for (const [tx, ty, tr] of trees) {
+    S.disc(tx + 3.2, ty + 3.2, tr, () => S3H('#24501e'));
+    S.disc(tx, ty, tr, (ux, uy, nx, ny, d) => {
+      const rag = hash(ux, uy, sd + 21) * 0.14;
+      if (d > 0.86 + rag * 0.4) return 0;
+      const t = -(nx + ny) * 0.5 + S.bay(ux, uy) * 0.45;
+      let col = t > 0.35 ? S3H('#62b650') : t > 0.0 ? S3H('#4c9a3e') : t > -0.35 ? S3H('#3d8434') : S3H('#2e6a28');
+      if (d > 0.7 && t < 0.1) col = S3H('#245a20');
+      if (hash(ux, uy, sd + 22) > 0.93 && t > -0.2) col = S3H('#74c862');
+      return col;
+    });
+  }
+  return { cv: S.canvas() };
+}
+
+/* 工廠 / 儲槽區：波紋屋頂、管線、銹紅儲槽、煙囪、警示條紋 */
+function s3MakePlant(r, c, hb, hb2) {
+  const S = s3Sprite(104, 104), sd = r * 97 + c * 13;
+  S.fill(0, 0, 90, 90, (ux, uy, lx, ly) => {
+    const stripe = ((Math.floor(ly) - 6) % 14 + 14) % 14 < 6 && ly >= 6;
+    let col = stripe ? S3H('#4a433a') : S3H('#5a5248');
+    if (stripe && ((Math.floor(ly) - 6) % 14) === 0) col = S3H('#3a342c');
+    else if (!stripe && ((Math.floor(ly) - 6) % 14) === 6) col = S3H('#6a6054');
+    if (hash(ux >> 1, uy >> 1, sd + 31) > 0.9) col = stripe ? S3H('#443d35') : S3H('#554d43');
+    return col;
+  });
+  S.rect(0, 0, 90, 2, S3H('#78705f')); S.rect(0, 0, 2, 90, S3H('#78705f')); S.rect(0, 88, 90, 2, S3H('#2e2a24')); S.rect(88, 0, 2, 90, S3H('#2e2a24'));
+  S.fill(2, 82, 86, 6, (ux, uy, lx, ly) => (Math.floor((lx + ly) / 5) & 1) ? S3H('#c8a82a') : S3H('#262626')); // 警示條紋
+  const T = [[22, 26], [66, 56]];
+  const pipe = (x0, y0, x1, y1) => {
+    const horiz = y0 === y1, L = horiz ? x1 - x0 : y1 - y0;
+    if (horiz) { S.rect(x0, y0 - 1, L, 5.2, S3H('#2c2f34')); S.fill(x0, y0, L, 3.4, (ux, uy, lx, ly) => ly < 1 ? S3H('#b8bcc4') : ly < 2.2 ? S3H('#7e828a') : S3H('#4e525a')); for (let q = x0 + 9; q < x1 - 4; q += 18) S.rect(q, y0 - 1.5, 2.4, 6.4, S3H('#3a3e46')); }
+    else { S.rect(x0 - 1, y0, 5.2, L, S3H('#2c2f34')); S.fill(x0, y0, 3.4, L, (ux, uy, lx) => lx < 1 ? S3H('#b8bcc4') : lx < 2.2 ? S3H('#7e828a') : S3H('#4e525a')); for (let q = y0 + 9; q < y1 - 4; q += 18) S.rect(x0 - 1.5, q, 6.4, 2.4, S3H('#3a3e46')); }
+  };
+  pipe(T[0][0], 10, 82, 10); pipe(T[0][0] - 1.5, 10, T[0][0] - 1.5, T[0][1] - 10); pipe(34, T[1][1] + 1, 82, T[1][1] + 1);
+  for (const [tx, ty] of T) {
+    S.disc(tx + 4.5, ty + 4.5, 13, () => S3H('#2e2a24'));
+    S.disc(tx, ty, 13, (ux, uy, nx, ny, d) => {
+      if (d > 0.88) return S3H('#4a1c12');
+      const t = (-(nx + ny) + 1.4) / 2.8 + S.bay(ux, uy) * 0.4;
+      let col = t > 0.68 ? S3H('#b45a44') : t > 0.4 ? S3H('#8a3a2a') : S3H('#66281c');
+      if (d > 0.5 && d < 0.58) col = S3H('#4a1c12');
+      if (d < 0.5) col = d < 0.36 ? S3H('#1a1614') : S3H('#a04a38');
+      return col;
+    });
+    S.rect(tx - 0.7, ty - 0.7, 1.4, 1.4, S3H('#3a2a24'));
+  }
+  // 煙囪
+  S.disc(78, 20, 6, () => S3H('#2a2622')); S.disc(77, 19, 6, (ux, uy, nx, ny, d) => d > 0.78 ? S3H('#3a3e46') : (d < 0.5 ? S3H('#16181c') : S3H('#6a6e76')));
+  S.shadow(10, 10, 115, 0x080808);
+  return { cv: S.canvas() };
+}
+
+/* ---------- 地形分塊烘焙 ---------- */
+function s3tBake(k) {
+  const Wd = Math.round(W * RES), CHd = Math.round(S3T_CH * RES), PX = s1tPX, topD = (k + 1) * S3T_CH, dLo = k * S3T_CH, CO = S3T_COL;
+  const cv = document.createElement('canvas'); cv.width = Wd; cv.height = CHd;
+  const g = cv.getContext('2d');
+  const rLo = Math.floor(dLo / TILE) - 1, rHi = Math.ceil(topD / TILE) + 1;
+  const tc = [];
+  for (let r = rLo; r <= rHi; r++) for (let c = 0; c < COLS; c++) tc.push(terrain3(r, c));
+  const tAt = (r, c) => (r < rLo || r > rHi) ? terrain3(r, c) : c >= COLS ? terrain3(r, c) : tc[(r - rLo) * COLS + c];
+  if (!s3tImg || s3tImg.width !== Wd || s3tImg.height !== CHd) { s3tImg = g.createImageData(Wd, CHd); s3tU32 = new Uint32Array(s3tImg.data.buffer); }
+  const u32 = s3tU32, nbx = Math.ceil(Wd / PX), xs = new Float32Array(nbx);
+  for (let b = 0; b < nbx; b++) xs[b] = (b * PX + PX / 2) / RES;
+  const u0 = k * CHd, u1 = (k + 1) * CHd - 1;
+  const byLo = Math.floor(u0 / PX), byHi = Math.floor(u1 / PX);
+  const lights = []; // [x, dTop, w, h, kind, phase]
+  for (let by = byLo; by <= byHi; by++) {
+    const dw = (by * PX + PX / 2) / RES, tr = Math.floor(dw / TILE), lyU = dw - tr * TILE, lyy = TILE - lyU;
+    const ulo = Math.max(by * PX, u0), uhi = Math.min(by * PX + PX - 1, u1), lrr = ((tr % 4) + 4) % 4;
+    for (let b = 0; b < nbx; b++) {
+      const x = xs[b], tcx = Math.floor(x / TILE), lx = x - tcx * TILE, t = tAt(tr, tcx), bay = s2Bay(b, by), lc = tcx % 4;
+      let col;
+      if (t === 20 || t === 26) {
+        const nn = s2VN(x / 18, dw / 18, 83) + bay * 0.3 + (hash(b, by, 84) - 0.5) * 0.25;
+        col = CO.asph[nn > 0.66 ? 1 : nn < 0.32 ? 2 : 0];
+        if (hash(b, by, 85) > 0.985) col = CO.asphSp;
+        if (t === 20) {
+          if (lc === 3) { // 直向道路：路緣 + 中線虛線
+            if (lx < 2.4 || lx >= TILE - 2.4) col = CO.curb; else if (lx < 4.8 || lx >= TILE - 4.8) col = CO.asphDk;
+            else if (tr % 2 === 0 && lx >= 14.2 && lx < 17.8 && lyy >= 6 && lyy < 20) col = CO.dash;
+          } else { // 橫向道路
+            if (lyy < 2.4 || lyy >= TILE - 2.4) col = CO.curb; else if (lyy < 4.8 || lyy >= TILE - 4.8) col = CO.asphDk;
+            else if (lyy >= 14.2 && lyy < 17.8 && lx >= 8 && lx < 22) col = CO.dash;
+          }
+        } else { // 路口：四邊斑馬線
+          const zx = (lx >= 4 && lx < 8) || (lx >= 11 && lx < 15) || (lx >= 18 && lx < 22) || (lx >= 25 && lx < 29);
+          const zy = (lyy >= 4 && lyy < 8) || (lyy >= 11 && lyy < 15) || (lyy >= 18 && lyy < 22) || (lyy >= 25 && lyy < 29);
+          if (((lyy >= 2 && lyy < 8) || (lyy >= 24 && lyy < 30)) && zx && lx > 2 && lx < 30) col = bay > 0.3 ? CO.zebraD : CO.zebra;
+          else if (((lx >= 2 && lx < 8) || (lx >= 24 && lx < 30)) && zy && lyy > 2 && lyy < 30 && lyy >= 8 && lyy < 24) col = bay > 0.3 ? CO.zebraD : CO.zebra;
+        }
+      } else if (t === 21 || t === 22 || t === 23) { // 街區人行道鋪面
+        const nn = s2VN(x / 14, dw / 14, 86) + bay * 0.3;
+        col = CO.pave[nn > 0.62 ? 2 : nn < 0.34 ? 1 : 0];
+        if ((lx % 16) < 1.4 || (lyy % 16) < 1.4) col = CO.paveJ;
+        else if (hash(b, by, 87) > 0.988) col = CO.paveSp;
+      } else { // 24 / 25 要塞鋼板地面
+        const h = hash(tr, tcx), strip = t === 25;
+        col = strip ? (h < 0.5 ? CO.rwA : CO.rwB) : (h < 0.5 ? CO.plA : CO.plB);
+        const nn = s2VN(x / 16, dw / 16, 88) + bay * 0.25;
+        if (nn > 0.72) col = strip ? CO.rwB : CO.plGrime;
+        if (lx < 2.4 || lyy < 2.4) col = CO.plSeam;
+        else if ((lx < 4.8 || lyy < 4.8) && bay > -0.3) col = strip ? CO.plLo : CO.plHi;
+        else if ((lx >= TILE - 3.5 || lyy >= TILE - 3.5) && bay < -0.1) col = CO.plLo;
+        // 鉚釘
+        if ((lx >= 3.4 && lx < 5.8 || lx >= 26.6 && lx < 29) && (lyy >= 3.4 && lyy < 5.8 || lyy >= 26.6 && lyy < 29)) col = CO.rivet;
+        // 跑道邊緣黃色虛線
+        if (strip && ((tcx === 6 && lx < 6.6 && lx >= 3.6) || (tcx === 8 && lx >= 25.4 && lx < 28.4)) && (tr & 1) === 0 && lyy >= 4 && lyy < 28) col = CO.rwEdge;
+      }
+      const i0 = b * PX, i1 = Math.min(i0 + PX, Wd);
+      for (let uu = ulo; uu <= uhi; uu++) { const row = (CHd - 1 - (uu - u0)) * Wd; for (let i = i0; i < i1; i++) u32[row + i] = col; }
+    }
+  }
+  g.putImageData(s3tImg, 0, 0);
+  // 要塞地面的指示燈（暗態烘進去，亮態每幀疊畫）
+  g.setTransform(RES, 0, 0, RES, 0, 0); g.imageSmoothingEnabled = false;
+  const tileY = (r) => topD - (r + 1) * TILE;
+  for (let r = rLo; r <= rHi; r++) {
+    if (r * TILE <= 6100) continue;
+    for (let c = 0; c < COLS; c++) {
+      const t = terrain3(r, c), x = c * TILE, y = tileY(r), h = hash(r, c);
+      if (y > S3T_CH || y + TILE < 0) continue;
+      if (t === 25 && r % 2 === 0) {
+        g.fillStyle = '#802018'; g.fillRect(x + 14, y + 10, 4, 12); g.fillStyle = '#4a1410'; g.fillRect(x + 14, y + 20, 4, 2);
+        lights.push(x + 14, (r + 1) * TILE - 10, 4, 12, 0, 0);
+      } else if (h > 0.92) {
+        g.fillStyle = '#2a1a0c'; g.fillRect(x + 11, y + 11, 10, 10); g.fillStyle = '#603010'; g.fillRect(x + 12, y + 12, 8, 8);
+        g.fillStyle = '#7a4018'; g.fillRect(x + 12, y + 12, 8, 2);
+        lights.push(x + 12, (r + 1) * TILE - 12, 8, 8, 1, h);
+      }
+    }
+  }
+  // 街區建物：每 4x4 格一個，原點在 lr = 0 / lc = 0 的格，向上延伸三列
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  for (let r = rLo - 3; r <= rHi; r++) {
+    if (((r % 4) + 4) % 4 !== 0) continue;
+    for (let c = 0; c < COLS; c += 4) {
+      const t = terrain3(r, c); if (t !== 21 && t !== 22 && t !== 23) continue;
+      const bx = c * TILE + 3, y = tileY(r), by = y - 64 + 3;
+      if (by + 108 < 0 || by > S3T_CH) continue;
+      const hb = hash(r >> 2, c >> 2, 5), hb2 = hash(r >> 2, c >> 2, 6);
+      const sp = t === 22 ? s3MakePark(r, c, hb, hb2) : t === 23 ? s3MakePlant(r, c, hb, hb2) : s3MakeRoof(r, c, hb, hb2);
+      g.drawImage(sp.cv, Math.round(bx * RES), Math.round(by * RES));
+      if (t === 21) lights.push(bx + sp.ins + 2, k * S3T_CH + (S3T_CH - by - sp.ins - 2), 3, 3, 2, hb);
+    }
+  }
+  return { k, cv, lights: new Float32Array(lights), bytes: Wd * CHd * 4 };
+}
+function s3tGet(k) { let c = s3tChunks.get(k); if (!c) { c = s3tBake(k); s3tChunks.set(k, c); } return c; }
+function s3TerrainStats() { let b = 0; for (const c of s3tChunks.values()) b += c.bytes; return { chunks: s3tChunks.size, bytes: b, PX: s1tPX, TU: s1tTU, RES }; }
+function drawTerrainS3(scroll, time) {
+  s3tEnsureRes();
+  const kLo = Math.floor(scroll / S3T_CH), kHi = Math.floor((scroll + H) / S3T_CH);
+  const vis = [];
+  for (let k = kLo; k <= kHi; k++) vis.push(s3tGet(k));
+  if (!s3tChunks.has(kHi + 1)) s3tGet(kHi + 1); // 每幀最多預烘一塊
+  for (const k of Array.from(s3tChunks.keys())) if (k < kLo - 1 || k > kHi + 2) s3tChunks.delete(k);
+  const m = ctx.getTransform(), sm = ctx.imageSmoothingEnabled;
+  ctx.setTransform(1, 0, 0, 1, m.e, m.f); ctx.imageSmoothingEnabled = false;
+  for (const ch of vis) ctx.drawImage(ch.cv, 0, Math.round((H - ((ch.k + 1) * S3T_CH - scroll)) * RES));
+  // 閃爍燈：只用 fillRect（裝置像素整數對齊）
+  const snap = (v) => Math.round(v * RES);
+  for (const ch of vis) {
+    const L = ch.lights;
+    for (let i = 0; i < L.length; i += 6) {
+      const y = H - (L[i + 1] - scroll), kind = L[i + 4], ph = L[i + 5];
+      if (y < -14 || y > H + 2) continue;
+      let on, col;
+      if (kind === 0) { on = Math.floor(time * 4) % 2 === 1; col = '#ff4030'; }
+      else if (kind === 1) { on = Math.floor(time * 3 + ph * 9) % 2 === 1; col = '#ffb030'; }
+      else { on = Math.floor(time * 2 + ph * 10) % 3 === 0; col = '#ff3030'; }
+      if (!on) continue;
+      ctx.fillStyle = col;
+      ctx.fillRect(snap(L[i]), snap(y), Math.max(1, snap(L[i + 2])), Math.max(1, snap(L[i + 3])));
+    }
+  }
+  ctx.setTransform(m); ctx.imageSmoothingEnabled = sm;
+}
+
+/* ---------- 遠景：像素天際線剪影（快取精靈，每條帶一組） ---------- */
+const S3_FAR = { cl: new Map() };
+function s3BuildSky(i) {
+  const h1 = hash(i, 5, 31), h2 = hash(i, 6, 32), U = FS_U;
+  const n = 3 + (h1 * 4 | 0);
+  const blds = []; let x = 0, maxH = 0;
+  for (let q = 0; q < n; q++) {
+    const bw = 16 + hash(i, q, 9) * 28, bh = 40 + hash(i, q, 10) * 110;
+    blds.push({ x, bw, bh, q }); x += bw + 3; maxH = Math.max(maxH, bh);
+  }
+  const Wl = x, cols = Math.ceil(Wl / U), rows = Math.ceil((maxH + 8 + 16) / U);
+  const CP = Math.max(1, Math.round(U * RES)); // 每個美術格的裝置像素數：預先放大，繪製時 1:1 貼圖
+  const cv = document.createElement('canvas'); cv.width = cols * CP; cv.height = rows * CP;
+  const g = cv.getContext('2d'), lights = [];
+  const BODY = '#11131a', LIT = '#232733', ROOF = '#2a2f3c', WIN = '#2c3140', WINL = '#363c4e', SHD = '#0b0c11';
+  const pc = (cx, cy, col) => { g.fillStyle = col; g.fillRect(cx * CP, cy * CP, CP, CP); };
+  for (const bd of blds) {
+    const c0 = Math.round(bd.x / U), c1 = Math.max(c0 + 3, Math.round((bd.x + bd.bw) / U)), hh = Math.round(bd.bh / U), baseR = rows - 4; // 底端留 8 邏輯像素
+    const top = baseR - hh, setback = hash(i, bd.q, 14) > 0.45 && hh > 30, tiers = setback ? Math.round(hh * 0.28) : 0;
+    for (let y = top; y < baseR + 4; y++) for (let cx = c0; cx < c1; cx++) {
+      let inset = 0; if (setback && y < top + tiers) inset = 1 + (c1 - c0 > 12 ? 1 : 0);
+      if (cx < c0 + inset || cx >= c1 - inset) continue;
+      let col = BODY;
+      if (cx === c0 + inset) col = LIT; else if (cx === c1 - 1 - inset) col = SHD;
+      if (y === top) col = ROOF;
+      else if (y > top + 1 && (y - top) % 2 === 0 && (cx - c0) % 2 === 0 && cx > c0 + inset && cx < c1 - 1 - inset && hash(bd.q + i * 7, cx * 3, y) > 0.28) col = (cx + y) % 5 === 0 ? WINL : WIN;
+      pc(cx, y, col);
+    }
+    if (hash(i, bd.q, 15) > 0.5 && hh > 24) { const ax = c0 + ((c1 - c0) >> 1), al = 3 + Math.floor(hash(i, bd.q, 16) * 5); for (let y = 0; y < al; y++) pc(ax, top - 1 - y, y === al - 1 ? '#3a3f4e' : BODY); }
+    if (hash(i, bd.q, 12) > 0.65) lights.push({ x: (c0 + 1) * U, y: (top + 3) * U, q: bd.q });
+  }
+  return { cv, cols, rows, CP, Wl, lights, x0: h2 < 0.5 ? h1 * 80 - 20 : W - 40 - h1 * 200, baseOff: (rows - 4) * U };
+}
+function drawFarSilStage3(scroll, time) {
+  s3tEnsureRes();
+  ctx.save(); ctx.imageSmoothingEnabled = false;
+  const U = FS_U;
+  eachBand(scroll, 0.28, 160, (i, y) => {
+    let s = S3_FAR.cl.get(i); if (!s) { s = s3BuildSky(i); S3_FAR.cl.set(i, s); if (S3_FAR.cl.size > 40) S3_FAR.cl.delete(S3_FAR.cl.keys().next().value); }
+    const px = Math.round(s.x0 / U) * U, py = Math.round((y - s.baseOff) / U) * U; // baseOff：精靈頂到建物底線的距離
+    if (py > H || py + s.rows * U < 0) return;
+    ctx.globalAlpha = 0.27 + hash(i, 3, 11) * 0.11;
+    const m = ctx.getTransform(); ctx.setTransform(1, 0, 0, 1, m.e, m.f);
+    ctx.drawImage(s.cv, Math.round(px * RES), Math.round(py * RES));
+    ctx.setTransform(m);
+    ctx.globalAlpha = 1;
+    for (const L of s.lights) if (Math.floor((time || 0) * 2 + i + L.q) % 3 === 0) { ctx.fillStyle = 'rgba(255,200,90,0.34)'; ctx.fillRect(px + L.x, py + L.y, U * 2, U * 2); }
+  });
+  ctx.fillStyle = 'rgba(70, 72, 80, 0.08)'; ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
 
 </script>
 <script>
