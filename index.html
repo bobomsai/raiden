@@ -2233,8 +2233,10 @@ function drawS1CloudShadows() {
     const ox = 8 + k * 34, oy = 12 + k * 52, sc = 1 + k * 0.16;
     const sw = c.dw * sc, sh = c.dh * sc;
     ctx.globalAlpha = Math.min(0.30, c.a * (0.95 - 0.30 * k));
-    ctx.drawImage(k > 0.55 ? spr.shSoft : spr.sh,
-      c.x - sw / 2 + ox, c.y - sh / 2 + oy, c.flip * sw, sh);
+    /* 翻轉用 transform，不用負寬度 drawImage（部分 canvas 實作會弄壞 clip，後續繪製整片凍結） */
+    ctx.save(); ctx.translate(c.x + ox, c.y + oy); if (c.flip < 0) ctx.scale(-1, 1);
+    ctx.drawImage(k > 0.55 ? spr.shSoft : spr.sh, -sw / 2, -sh / 2, sw, sh);
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -2249,8 +2251,9 @@ function drawS1CloudLayer(layer) {
     const spr = SPR[c.sid];
     if (!spr) continue;
     ctx.globalAlpha = c.a;
-    if (c.flip < 0) ctx.drawImage(spr.img, c.x + c.dw / 2, c.y - c.dh / 2, -c.dw, c.dh);
-    else ctx.drawImage(spr.img, c.x - c.dw / 2, c.y - c.dh / 2, c.dw, c.dh);
+    ctx.save(); ctx.translate(c.x, c.y); if (c.flip < 0) ctx.scale(-1, 1);
+    ctx.drawImage(spr.img, -c.dw / 2, -c.dh / 2, c.dw, c.dh);
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -3550,30 +3553,206 @@ const PLAYER_SHIP_BANK_MAPS = {
     '00000000000000000000000000000000',
 };
 
-function buildPlayerShipCanvas(mapOverride) {
+/* 我方戰機精緻版：128x128（4x 超取樣）預渲染，顯示仍為 48x48、錨點與判定不變。
+   造型沿用原「鴨翼匿蹤」輪廓與深藍＋金翼緣，加入金屬漸層、座艙反光、面板接縫、鉚釘與導航燈。 */
+const PLAYER_SHIP_SS = 4;
+function buildPlayerShipCanvas(frameKey) {
+  const fk = frameKey || 'C';
+  const dir = fk[0] === 'R' ? 1 : fk[0] === 'L' ? -1 : 0;
+  const lv = fk === 'C' ? 0 : +fk[1];
   const c = document.createElement('canvas');
-  c.width = PLAYER_SHIP_W; c.height = PLAYER_SHIP_H;
+  c.width = PLAYER_SHIP_W * PLAYER_SHIP_SS; c.height = PLAYER_SHIP_H * PLAYER_SHIP_SS;
   const g = c.getContext('2d');
-  const id = g.createImageData(PLAYER_SHIP_W, PLAYER_SHIP_H);
-  const d = id.data, map = mapOverride || PLAYER_SHIP_MAP, pal = PLAYER_SHIP_PAL;
-  for (let i = 0; i < 1024; i++) {
-    const k = parseInt(map[i], 16);
-    if (!k) continue;
-    const p = pal[k], o = i * 4;
-    d[o] = p[0]; d[o + 1] = p[1]; d[o + 2] = p[2]; d[o + 3] = p[3];
+  g.scale(PLAYER_SHIP_SS, PLAYER_SHIP_SS);
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  /* 滾轉：機身橫向壓縮 + 翼面高低差 + 機鼻微偏，維持原五影格語意與整體大小 */
+  const P = (x, y) => [
+    16 + dir * lv * 0.35 + (x - 16) * (1 - lv * 0.055) + dir * lv * (y - 14) * 0.016,
+    y + (x - 16) * dir * lv * 0.042
+  ];
+  const path = (pts) => {
+    g.beginPath();
+    pts.forEach((p, i) => { const q = P(p[0], p[1]); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); });
+    g.closePath();
+  };
+  const poly = (pts, fill, stroke, lw) => {
+    path(pts);
+    if (fill) { g.fillStyle = fill; g.fill(); }
+    if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw || 0.32; g.stroke(); }
+  };
+  const line = (pts, style, lw) => {
+    g.beginPath();
+    pts.forEach((p, i) => { const q = P(p[0], p[1]); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); });
+    g.strokeStyle = style; g.lineWidth = lw || 0.28; g.stroke();
+  };
+  const ell = (x, y, rx, ry, fill, stroke, lw) => {
+    const q = P(x, y);
+    g.beginPath(); g.ellipse(q[0], q[1], rx * (1 - lv * 0.05), ry, dir * lv * 0.05, 0, TAU);
+    if (fill) { g.fillStyle = fill; g.fill(); }
+    if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw || 0.28; g.stroke(); }
+  };
+  const gradX = (x0, x1, stops) => {
+    const gr = g.createLinearGradient(x0, 0, x1, 0);
+    for (const s of stops) gr.addColorStop(s[0], s[1]);
+    return gr;
+  };
+  const gradY = (y0, y1, stops) => {
+    const gr = g.createLinearGradient(0, y0, 0, y1);
+    for (const s of stops) gr.addColorStop(s[0], s[1]);
+    return gr;
+  };
+  const OUT = 'rgba(4,10,26,0.92)';
+  const mirror = (pts) => pts.map(p => [32 - p[0], p[1]]).reverse();
+
+  /* 主翼（左右）：深藍金屬 + 金色前緣 + 緋紅翼尖條紋 */
+  for (const s of [-1, 1]) {
+    const wing = [[15.4, 10.6], [5.4, 14.8], [5.05, 17.1], [8.1, 17.0], [11.1, 20.4], [14.8, 20.9]];
+    const pts = s < 0 ? wing : mirror(wing);
+    const near = dir === s; /* 滾轉時近側翼較亮、遠側較暗，強化立體感 */
+    poly(pts, gradX(s < 0 ? 5 : 27, s < 0 ? 16 : 16, near || !dir
+      ? [[0, '#274a7d'], [0.45, '#3d6ca8'], [0.8, '#5d8fc4'], [1, '#2c4f82']]
+      : [[0, '#16294a'], [0.5, '#24406b'], [1, '#1b3157']]), OUT, 0.42);
+    /* 翼面受光面與陰影面 */
+    const facet = [[14.9, 12.0], [7.0, 15.2], [8.3, 16.6], [12.2, 19.2], [14.7, 19.6]];
+    poly(s < 0 ? facet : mirror(facet), near || !dir ? 'rgba(190,220,255,0.20)' : 'rgba(6,14,34,0.28)');
+    line(s < 0 ? [[15.2, 10.9], [5.5, 14.9]] : mirror([[15.2, 10.9], [5.5, 14.9]]), '#f0c75e', 0.5);
+    line(s < 0 ? [[15.0, 11.5], [6.2, 15.4]] : mirror([[15.0, 11.5], [6.2, 15.4]]), 'rgba(255,244,200,0.75)', 0.22);
+    /* 緋紅翼尖條紋 + 面板接縫 + 鉚釘 */
+    poly(s < 0 ? [[5.5, 15.6], [7.6, 15.0], [7.9, 16.9], [5.2, 17.0]] : mirror([[5.5, 15.6], [7.6, 15.0], [7.9, 16.9], [5.2, 17.0]]),
+      gradY(15, 17.2, [[0, '#d8434f'], [1, '#7e1d2c']]), 'rgba(40,6,14,0.8)', 0.24);
+    line(s < 0 ? [[13.8, 13.2], [9.6, 17.4]] : mirror([[13.8, 13.2], [9.6, 17.4]]), 'rgba(8,18,40,0.55)', 0.22);
+    line(s < 0 ? [[12.6, 15.8], [10.4, 19.6]] : mirror([[12.6, 15.8], [10.4, 19.6]]), 'rgba(8,18,40,0.45)', 0.2);
+    for (let i = 0; i < 5; i++) {
+      const x = 7.2 + i * 1.65, y = 15.9 - i * 0.52;
+      ell(s < 0 ? x : 32 - x, y, 0.17, 0.17, 'rgba(230,242,255,0.8)');
+    }
+    /* 翼下武器莢艙 */
+    const pod = [[8.15, 16.2], [9.55, 16.2], [9.75, 19.6], [9.05, 20.5], [8.35, 19.6]];
+    poly(s < 0 ? pod : mirror(pod), gradX(s < 0 ? 8.1 : 23.9, s < 0 ? 9.8 : 22.2,
+      [[0, '#1c3358'], [0.5, '#547cae'], [1, '#16294a']]), OUT, 0.3);
+    ell(s < 0 ? 8.95 : 23.05, 16.35, 0.42, 0.55, '#0a1428', '#f0c75e', 0.22);
+    line(s < 0 ? [[8.95, 19.9], [8.95, 20.7]] : mirror([[8.95, 19.9], [8.95, 20.7]]), '#d8e6f5', 0.34);
   }
-  g.putImageData(id, 0, 0);
+
+  /* 鴨翼（前翼） */
+  for (const s of [-1, 1]) {
+    const canard = [[14.9, 8.0], [8.7, 11.1], [8.25, 12.75], [13.9, 12.35]];
+    poly(s < 0 ? canard : mirror(canard), gradX(s < 0 ? 8.3 : 23.7, 16,
+      [[0, '#31598c'], [0.6, '#5d8fc4'], [1, '#33567f']]), OUT, 0.36);
+    line(s < 0 ? [[14.7, 8.3], [8.8, 11.2]] : mirror([[14.7, 8.3], [8.8, 11.2]]), '#f0c75e', 0.42);
+    line(s < 0 ? [[13.6, 10.2], [10.2, 12.2]] : mirror([[13.6, 10.2], [10.2, 12.2]]), 'rgba(8,18,40,0.5)', 0.2);
+  }
+
+  /* 尾翼 / 後部甲板 */
+  for (const s of [-1, 1]) {
+    const tail = [[13.9, 18.6], [10.7, 22.6], [10.9, 24.7], [13.6, 23.4]];
+    poly(s < 0 ? tail : mirror(tail), gradY(18.6, 24.7, [[0, '#3d6ca8'], [1, '#1b3157']]), OUT, 0.36);
+    line(s < 0 ? [[13.7, 19.2], [11.1, 22.7]] : mirror([[13.7, 19.2], [11.1, 22.7]]), '#f0c75e', 0.36);
+  }
+
+  /* 機身：流線匿蹤外形，水平金屬漸層營造圓柱光影 */
+  const fus = () => {
+    g.beginPath();
+    let q = P(16, 1.15); g.moveTo(q[0], q[1]);
+    const bez = (a, b, d) => { const p1 = P(a[0], a[1]), p2 = P(b[0], b[1]), p3 = P(d[0], d[1]); g.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]); };
+    bez([14.9, 3.2], [13.7, 5.6], [13.25, 9.0]);
+    bez([12.85, 12.2], [12.8, 16.5], [13.25, 20.6]);
+    bez([13.55, 23.4], [14.25, 25.6], [16, 26.35]);
+    bez([17.75, 25.6], [18.45, 23.4], [18.75, 20.6]);
+    bez([19.2, 16.5], [19.15, 12.2], [18.75, 9.0]);
+    bez([18.3, 5.6], [17.1, 3.2], [16, 1.15]);
+    g.closePath();
+  };
+  fus();
+  g.fillStyle = gradX(12.7, 19.3, [
+    [0, '#12233f'], [0.22, '#2c4f82'], [0.42, '#6f9ccb'], [0.55, '#9cc2e6'],
+    [0.68, '#4a74a8'], [0.88, '#213d66'], [1, '#0d1c36']
+  ]);
+  g.fill(); g.strokeStyle = OUT; g.lineWidth = 0.42; g.stroke();
+  /* 背脊高光與中央裝甲帶 */
+  poly([[15.35, 3.4], [16.65, 3.4], [17.05, 12.5], [16.75, 21.5], [15.25, 21.5], [14.95, 12.5]],
+    gradX(14.9, 17.1, [[0, 'rgba(20,44,80,0.55)'], [0.5, 'rgba(210,234,255,0.38)'], [1, 'rgba(16,34,66,0.55)']]));
+  line([[16, 3.6], [16, 21.2]], 'rgba(240,250,255,0.5)', 0.24);
+  /* 機鼻金色感測帶 + 青色感測眼 */
+  poly([[14.85, 4.35], [17.15, 4.35], [16.85, 5.35], [15.15, 5.35]],
+    gradY(4.3, 5.4, [[0, '#ffe49a'], [0.5, '#d9a83c'], [1, '#8a5f14']]), 'rgba(60,38,4,0.8)', 0.2);
+  ell(16, 4.85, 0.34, 0.3, '#bffcff', 'rgba(10,60,80,0.9)', 0.16);
+
+  /* 進氣口（左右） */
+  for (const s of [-1, 1]) {
+    const intake = [[12.95, 13.6], [14.15, 14.1], [14.05, 19.8], [13.15, 20.5]];
+    poly(s < 0 ? intake : mirror(intake), gradX(s < 0 ? 12.9 : 19.1, s < 0 ? 14.2 : 17.8,
+      [[0, '#060d1e'], [0.55, '#10233f'], [1, '#2c5a86']]), '#c99b3f', 0.26);
+    line(s < 0 ? [[13.35, 15.2], [13.45, 19.4]] : mirror([[13.35, 15.2], [13.45, 19.4]]), 'rgba(110,227,255,0.55)', 0.2);
+  }
+
+  /* 座艙：玻璃漸層 + 飛行員剪影 + 斜向反光 + 金框 */
+  const canopy = () => {
+    g.beginPath();
+    let q = P(16, 5.55); g.moveTo(q[0], q[1]);
+    const bez = (a, b, d) => { const p1 = P(a[0], a[1]), p2 = P(b[0], b[1]), p3 = P(d[0], d[1]); g.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]); };
+    bez([14.75, 6.4], [14.05, 8.6], [14.35, 10.7]);
+    bez([14.6, 12.1], [15.25, 12.75], [16, 12.75]);
+    bez([16.75, 12.75], [17.4, 12.1], [17.65, 10.7]);
+    bez([17.95, 8.6], [17.25, 6.4], [16, 5.55]);
+    g.closePath();
+  };
+  canopy();
+  g.fillStyle = gradY(5.5, 12.8, [[0, '#d9f6ff'], [0.3, '#6fc3e8'], [0.62, '#1d5f96'], [1, '#0a2c52']]);
+  g.fill(); g.strokeStyle = '#e8bd5a'; g.lineWidth = 0.34; g.stroke();
+  ell(16, 9.7, 0.82, 1.25, 'rgba(6,18,38,0.72)');           /* 飛行員剪影 */
+  ell(16, 8.55, 0.55, 0.62, 'rgba(10,28,54,0.85)');          /* 頭盔 */
+  poly([[14.75, 11.9], [16.9, 6.15], [17.55, 6.7], [15.7, 12.35]], 'rgba(255,255,255,0.42)'); /* 反光 */
+  poly([[14.45, 10.9], [15.9, 6.5], [16.25, 6.75], [15.05, 11.5]], 'rgba(255,255,255,0.30)');
+  line([[14.35, 10.65], [17.65, 10.65]], 'rgba(8,26,52,0.65)', 0.22); /* 艙框橫樑 */
+
+  /* 面板接縫、鉚釘、機身標誌 */
+  line([[13.6, 14.6], [18.4, 14.6]], 'rgba(8,18,40,0.45)', 0.2);
+  line([[13.8, 18.2], [18.2, 18.2]], 'rgba(8,18,40,0.4)', 0.2);
+  for (let i = 0; i < 4; i++) {
+    ell(13.85, 15.4 + i * 1.15, 0.15, 0.15, 'rgba(230,242,255,0.75)');
+    ell(18.15, 15.4 + i * 1.15, 0.15, 0.15, 'rgba(230,242,255,0.75)');
+  }
+  poly([[16, 19.15], [16.85, 20.25], [16, 19.85], [15.15, 20.25]],
+    gradY(19.1, 20.3, [[0, '#ffe49a'], [1, '#c0392b']]), 'rgba(60,20,8,0.7)', 0.18); /* 金紅徽記 */
+
+  /* 雙引擎噴口：外殼 + 內壁 + 青色核心（尾焰由既有系統在機身後繪製，位置不變） */
+  for (const s of [-1, 1]) {
+    const cx = 16 + s * 2.57;
+    const housing = [[cx - 1.45, 21.3], [cx + 1.45, 21.3], [cx + 1.25, 26.9], [cx - 1.25, 26.9]];
+    poly(housing, gradX(cx - 1.45, cx + 1.45, [[0, '#16294a'], [0.45, '#5d84b4'], [0.72, '#2c4f82'], [1, '#0d1c36']]), OUT, 0.36);
+    line([[cx - 1.3, 22.6], [cx + 1.3, 22.6]], '#c99b3f', 0.3);
+    ell(cx, 25.55, 1.02, 1.28, gradY(24.3, 26.9, [[0, '#050a18'], [0.7, '#0a1c38'], [1, '#123a66']]), '#8fa9c4', 0.3);
+    ell(cx, 25.75, 0.58, 0.78, gradY(25, 26.6, [[0, '#e8fbff'], [0.45, '#54c8f0'], [1, '#1668b8']]));
+    ell(cx, 25.9, 0.26, 0.38, 'rgba(255,255,255,0.95)');
+  }
+  /* 中央尾錐 */
+  poly([[15.15, 23.2], [16.85, 23.2], [16.45, 27.55], [15.55, 27.55]],
+    gradX(15.1, 16.9, [[0, '#1b3157'], [0.5, '#6f9ccb'], [1, '#12233f']]), OUT, 0.32);
+  ell(16, 26.9, 0.3, 0.42, '#ffe9a8', 'rgba(90,60,10,0.8)', 0.18);
+
+  /* 導航燈：左紅右綠 + 翼尖光暈 */
+  const nav = (x, y, core, glow) => {
+    const q = P(x, y);
+    const gr = g.createRadialGradient(q[0], q[1], 0, q[0], q[1], 1.7);
+    gr.addColorStop(0, glow); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(q[0], q[1], 1.7, 0, TAU); g.fill();
+    ell(x, y, 0.34, 0.34, core, 'rgba(255,255,255,0.85)', 0.14);
+  };
+  nav(5.55, 16.15, '#ff5a5a', 'rgba(255,70,70,0.55)');
+  nav(26.45, 16.15, '#4dff9d', 'rgba(60,255,150,0.5)');
+  nav(8.65, 11.85, '#ffd76a', 'rgba(255,200,80,0.4)');
+  nav(23.35, 11.85, '#ffd76a', 'rgba(255,200,80,0.4)');
   return c;
 }
 function tintPlayerShip(src, tint) {
   const c = document.createElement('canvas');
-  c.width = PLAYER_SHIP_W; c.height = PLAYER_SHIP_H;
+  c.width = src.width; c.height = src.height;
   const g = c.getContext('2d');
-  g.imageSmoothingEnabled = false;
   g.drawImage(src, 0, 0);
   g.globalCompositeOperation = 'source-in';
   g.fillStyle = tint;
-  g.fillRect(0, 0, PLAYER_SHIP_W, PLAYER_SHIP_H);
+  g.fillRect(0, 0, c.width, c.height);
   return c;
 }
 const playerShipGfx = { normal: null, shadow: null, flash: null, frames: {} };
@@ -3584,7 +3763,7 @@ const playerShipGfx = { normal: null, shadow: null, flash: null, frames: {} };
   playerShipGfx.flash = tintPlayerShip(src, '#ffffff');
   /* 左右微滾轉影格 L2 L1 C R1 R2 */
   for (const k of ['L2', 'L1', 'C', 'R1', 'R2']) {
-    const c = k === 'C' ? src : buildPlayerShipCanvas(PLAYER_SHIP_BANK_MAPS[k]);
+    const c = k === 'C' ? src : buildPlayerShipCanvas(k);
     playerShipGfx.frames[k] = { normal: c, shadow: tintPlayerShip(c, 'rgba(0,0,0,0.28)'), flash: tintPlayerShip(c, '#ffffff') };
   }
 })();
@@ -3883,7 +4062,7 @@ function drawPlayerShape(bank, flame, fk, thrustAmt) {
     const th = thrustAmt == null ? ((player && player.alive && player.thrust != null) ? player.thrust : 0.18) : thrustAmt;
     drawShipThrust(bank, fk, th);
   }
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   const G2 = playerShipGfx.frames[fk] || playerShipGfx;
   const img = SHADOW ? G2.shadow : (FLASH ? G2.flash : G2.normal);
   ctx.drawImage(img, -PLAYER_SHIP_CX * S, -PLAYER_SHIP_CY * S, PLAYER_SHIP_W * S, PLAYER_SHIP_H * S);
@@ -12220,7 +12399,12 @@ function frame(now) {
   if (state === 'title') { stateT += dt; drawTitle(dt); clearPressed(); touch.tap = false; }
   else if (state === 'ending') { drawEnding(dt); }
   else {
+    /* 渲染插值：固定 60Hz 步進在 90/120Hz 螢幕上捲動會 0、0.67 跳格（一個一個捲）；
+       繪製時以累積器餘量前推捲動量，讓每幀位移均勻。只影響繪製，不改邏輯。 */
+    let _so = 0;
+    if (state === 'play' && G && acc > 0 && acc < STEP) { _so = G.scrollSpeed * acc; G.scroll += _so; }
     drawWorld(dt);
+    if (_so) G.scroll -= _so;
     if (state !== 'clear') drawHUD(); else { txt(String(G.score), W / 2, 22, 16, '#fff'); }
     if (state === 'pause') drawPause();
     if (state === 'gameover') drawGameOver();
@@ -24617,8 +24801,14 @@ const S1BG = {
     ridge(118, 52, 'rgba(90,130,160,0.20)', 1.7);
     ridge(132, 40, 'rgba(60,100,120,0.24)', 4.2);
     const gr = g.createLinearGradient(0, 60, 0, 150);
-    gr.addColorStop(0, 'rgba(240,248,255,0)'); gr.addColorStop(1, 'rgba(240,248,255,0.30)');
+    gr.addColorStop(0, 'rgba(240,248,255,0)'); gr.addColorStop(0.55, 'rgba(240,248,255,0.16)'); gr.addColorStop(1, 'rgba(240,248,255,0)');
     g.fillStyle = gr; g.fillRect(0, 60, 480, 90);
+    /* 底邊羽化：alpha 漸降至 0，避免精靈底邊形成水平切線 */
+    g.globalCompositeOperation = 'destination-out';
+    const fd = g.createLinearGradient(0, 78, 0, 150);
+    fd.addColorStop(0, 'rgba(0,0,0,0)'); fd.addColorStop(1, 'rgba(0,0,0,1)');
+    g.fillStyle = fd; g.fillRect(0, 78, 480, 72);
+    g.globalCompositeOperation = 'source-over';
   })
 };
 const s1GradCache = new Map();
@@ -24637,16 +24827,21 @@ function drawTerrainS1R(scroll, time) {
     ctx.save(); ctx.beginPath(); ctx.rect(0, yOf(d1), W, yOf(d0) - yOf(d1)); ctx.clip(); fn(); ctx.restore();
   };
   /* 基底：依段落混合的環境色 */
-  const segCol = dMid < 1250 ? [24, 84, 128] : dMid < 3600 ? [38, 92, 52] : dMid < 5600 ? [104, 118, 58] : [76, 84, 94];
-  const segNext = dMid < 1250 ? [38, 92, 52] : dMid < 3600 ? [104, 118, 58] : dMid < 5600 ? [76, 84, 94] : [58, 64, 76];
-  const blend = clamp(((dMid % 2400) - 1900) / 500, 0, 1);
-  const base = lerpRGB(segCol, segNext, blend);
+  const segStops = [[0, [24, 84, 128]], [1250, [38, 92, 52]], [3600, [104, 118, 58]], [5600, [76, 84, 94]], [7600, [58, 64, 76]]];
+  let base = segStops[segStops.length - 1][1];
+  for (let i = 1; i < segStops.length; i++) {
+    if (dMid < segStops[i][0]) {
+      const k = clamp((dMid - (segStops[i][0] - 500)) / 500, 0, 1);
+      base = lerpRGB(segStops[i - 1][1], segStops[i][1], k * k * (3 - 2 * k));
+      break;
+    }
+  }
   const bKey = 'base' + (base[0] >> 3) + ',' + (base[1] >> 3) + ',' + H;
   ctx.fillStyle = cachedGrad(bKey, () => {
     const gr = ctx.createLinearGradient(0, 0, 0, H);
-    gr.addColorStop(0, css(lerpRGB(base, [255, 244, 214], 0.20)));
+    gr.addColorStop(0, css(lerpRGB(base, [255, 244, 214], 0.03)));
     gr.addColorStop(0.55, css(base));
-    gr.addColorStop(1, css(lerpRGB(base, [8, 16, 28], 0.30)));
+    gr.addColorStop(1, css(lerpRGB(base, [8, 16, 28], 0.05)));
     return gr;
   });
   ctx.fillRect(0, 0, W, H);
@@ -24664,7 +24859,7 @@ function drawTerrainS1R(scroll, time) {
   band(1180, 3660, () => {
     ctx.fillStyle = cachedGrad('forest' + H, () => {
       const gr = ctx.createLinearGradient(0, 0, W, H);
-      gr.addColorStop(0, 'rgba(46,110,54,0.88)'); gr.addColorStop(0.55, 'rgba(30,84,42,0.9)'); gr.addColorStop(1, 'rgba(18,58,34,0.92)');
+      gr.addColorStop(0, 'rgba(33,90,44,0.91)'); gr.addColorStop(0.55, 'rgba(30,84,42,0.91)'); gr.addColorStop(1, 'rgba(28,78,40,0.92)');
       return gr;
     });
     ctx.fillRect(0, 0, W, H);
@@ -24724,7 +24919,7 @@ function drawTerrainS1R(scroll, time) {
     ctx.fillStyle = 'rgba(255,216,110,0.9)';
     for (let r = r0; r <= r1; r++) ctx.fillRect(x - 2, yOf(r * per + 34), 4, 34);
   });
-  road(368, 3540, 5660); road(384, 5540, 1e9);
+  road(368, 3540, 5540); road(368, 5540, 1e9);
 
   /* 河流（森林段） */
   if (dHi > 1240 && dLo < 3680) {
@@ -24769,7 +24964,7 @@ function drawTerrainS1R(scroll, time) {
     ctx.closePath();
     ctx.fillStyle = cachedGrad('sand' + H, () => {
       const gr = ctx.createLinearGradient(0, 0, 0, H);
-      gr.addColorStop(0, '#eedd9e'); gr.addColorStop(0.6, '#dec27e'); gr.addColorStop(1, '#c2a45e');
+      gr.addColorStop(0, '#e0ca84'); gr.addColorStop(0.6, '#dec27e'); gr.addColorStop(1, '#d8ba76');
       return gr;
     });
     ctx.fill();
@@ -24787,7 +24982,7 @@ function drawTerrainS1R(scroll, time) {
     ctx.lineTo(W + 20, H + 20); ctx.lineTo(-20, H + 20); ctx.closePath();
     ctx.fillStyle = cachedGrad('sea' + H, () => {
       const gr = ctx.createLinearGradient(0, 0, 0, H);
-      gr.addColorStop(0, '#3d94c4'); gr.addColorStop(0.35, '#22669a'); gr.addColorStop(0.75, '#174a7d'); gr.addColorStop(1, '#103a68');
+      gr.addColorStop(0, '#276f9e'); gr.addColorStop(0.35, '#236794'); gr.addColorStop(0.75, '#205f8c'); gr.addColorStop(1, '#1d5884');
       return gr;
     });
     ctx.fill();
@@ -24907,6 +25102,25 @@ function drawTerrainS1R(scroll, time) {
     }
   });
 
+  /* 段落交界羽化：森林→農田、農田→基地的水平硬邊改為隨地面捲動的柔和過渡帶 */
+  for (const bd of [3660, 5540]) {
+    const by = yOf(bd);
+    if (by < -40 || by > H + 40) continue;
+    const gr = ctx.createLinearGradient(0, by - 26, 0, by + 26);
+    gr.addColorStop(0, 'rgba(10,18,14,0)');
+    gr.addColorStop(0.5, 'rgba(10,18,14,0.20)');
+    gr.addColorStop(1, 'rgba(10,18,14,0)');
+    ctx.fillStyle = gr; ctx.fillRect(0, by - 26, W, 52);
+  }
+  /* 跑道門檻標線：基地交界處的白色門檻條，隨地面同速捲動，讓天空/地面交界讀作跑道入口 */
+  const thY = yOf(5540);
+  if (thY > -30 && thY < H + 30) {
+    ctx.fillStyle = 'rgba(240,246,252,0.9)';
+    for (let i = 0; i < 6; i++) ctx.fillRect(W / 2 - 66 + i * 24, thY - 14, 13, 30);
+    ctx.fillStyle = 'rgba(255,208,80,0.85)';
+    ctx.fillRect(W / 2 - 72, thY + 20, 144, 4);
+  }
+
   /* 背景降飽和薄紗：提升敵機／敵彈可讀性 */
   ctx.fillStyle = 'rgba(24,36,54,0.09)'; ctx.fillRect(0, 0, W, H);
 }
@@ -24920,10 +25134,12 @@ const _drawFarSilhouettes = drawFarSilhouettes;
 drawFarSilhouettes = function (scroll, time) {
   if (CUR_STAGE !== 1) return _drawFarSilhouettes(scroll, time);
   const per = 520, sp = 0.22, i0 = Math.floor(scroll * sp / per) - 1;
+  const hazeFade = 1 - clamp((scroll + H * 0.5 - 4900) / 700, 0, 1); /* 進入基地段前淡出 */
+  if (hazeFade <= 0.02) return;
   for (let i = i0; i < i0 + 4; i++) {
     const y = H - (i * per - scroll * sp) - 120;
     if (y > H + 40 || y < -190) continue;
-    ctx.save(); ctx.globalAlpha = 0.5 + hash(i, 31, 41) * 0.3;
+    ctx.save(); ctx.globalAlpha = (0.22 + hash(i, 31, 41) * 0.16) * hazeFade;
     ctx.drawImage(S1BG.haze.cv, hash(i, 32, 42) < 0.5 ? 0 : -40, y, W + 40, 150);
     ctx.restore();
   }
@@ -24938,7 +25154,8 @@ drawS1Foreground = function (scroll, time) {
     const y = H - (i * bandP - scroll * spd) - 48;
     if (y > H + 60 || y < -140) continue;
     const cx = hash(i, 92, 6) * W + Math.sin(time * 0.24 + i) * 26;
-    ctx.save(); ctx.globalAlpha = 0.5;
+    const mistFade = 1 - clamp((typeof G !== 'undefined' && G ? G.scroll + H * 0.5 : 0) - 5200, 0, 600) / 600 * 0.65;
+    ctx.save(); ctx.globalAlpha = 0.3 * mistFade;
     ctx.drawImage(S1BG.mist.cv, cx - 210, y, 420, 106);
     ctx.restore();
   }
@@ -24953,7 +25170,7 @@ drawS1Ambience = function () {
   if (dawn > 0) {
     ctx.fillStyle = cachedGrad('dawn' + H, () => {
       const gr = ctx.createLinearGradient(0, 0, W * 0.4, H);
-      gr.addColorStop(0, 'rgba(255,196,120,0.14)'); gr.addColorStop(0.6, 'rgba(255,170,110,0.05)'); gr.addColorStop(1, 'rgba(255,150,100,0)');
+      gr.addColorStop(0, 'rgba(255,196,120,0.08)'); gr.addColorStop(0.6, 'rgba(255,170,110,0.03)'); gr.addColorStop(1, 'rgba(255,150,100,0)');
       return gr;
     });
     ctx.save(); ctx.globalAlpha = dawn; ctx.fillRect(0, 0, W, H); ctx.restore();
@@ -24963,7 +25180,7 @@ drawS1Ambience = function () {
     const gr = ctx.createRadialGradient(W / 2, H * 0.46, H * 0.34, W / 2, H * 0.5, H * 0.78);
     gr.addColorStop(0, 'rgba(255,246,220,0.05)');
     gr.addColorStop(0.62, 'rgba(10,16,34,0)');
-    gr.addColorStop(1, 'rgba(6,10,26,0.30)');
+    gr.addColorStop(1, 'rgba(6,10,26,0.18)');
     return gr;
   });
   ctx.fillRect(0, 0, W, H);
@@ -26071,8 +26288,13 @@ const S2BG = {
     mesa(240, 290, 44, 'rgba(130,76,44,0.26)');
     mesa(90, 320, 92, 'rgba(104,58,32,0.28)');
     const gr = g.createLinearGradient(0, 60, 0, 160);
-    gr.addColorStop(0, 'rgba(250,230,195,0)'); gr.addColorStop(1, 'rgba(250,230,195,0.32)');
+    gr.addColorStop(0, 'rgba(250,230,195,0)'); gr.addColorStop(0.55, 'rgba(250,230,195,0.18)'); gr.addColorStop(1, 'rgba(250,230,195,0)');
     g.fillStyle = gr; g.fillRect(0, 60, 480, 100);
+    g.globalCompositeOperation = 'destination-out';
+    const fd = g.createLinearGradient(0, 84, 0, 160);
+    fd.addColorStop(0, 'rgba(0,0,0,0)'); fd.addColorStop(1, 'rgba(0,0,0,1)');
+    g.fillStyle = fd; g.fillRect(0, 84, 480, 76);
+    g.globalCompositeOperation = 'source-over';
   }),
   wisp: propSpr(340, 96, (g) => { /* 沙色薄雲 */
     const rnd = rngOf(271);
@@ -27920,8 +28142,13 @@ const S3BG = {
     layer(170, 30, 76, 'rgba(62,70,94,0.26)', 0.5);
     layer(170, 16, 48, 'rgba(42,48,68,0.32)', 0.65);
     const gr = g.createLinearGradient(0, 60, 0, 170);
-    gr.addColorStop(0, 'rgba(255,205,160,0)'); gr.addColorStop(1, 'rgba(255,205,160,0.20)');
+    gr.addColorStop(0, 'rgba(255,205,160,0)'); gr.addColorStop(0.55, 'rgba(255,205,160,0.12)'); gr.addColorStop(1, 'rgba(255,205,160,0)');
     g.fillStyle = gr; g.fillRect(0, 60, 480, 110);
+    g.globalCompositeOperation = 'destination-out';
+    const fd = g.createLinearGradient(0, 90, 0, 170);
+    fd.addColorStop(0, 'rgba(0,0,0,0)'); fd.addColorStop(1, 'rgba(0,0,0,1)');
+    g.fillStyle = fd; g.fillRect(0, 90, 480, 80);
+    g.globalCompositeOperation = 'source-over';
   }),
   wisp: propSpr(340, 96, (g) => { /* 煙塵薄雲 */
     const rnd = rngOf(691);
@@ -29736,8 +29963,13 @@ const S4BG = {
     layer(150, 0.72, 'rgba(70,95,135,0.20)', 0.35);
     layer(150, 1, 'rgba(48,68,105,0.28)', 0.55);
     const gr = g.createLinearGradient(0, 50, 0, 150);
-    gr.addColorStop(0, 'rgba(190,220,255,0)'); gr.addColorStop(1, 'rgba(190,220,255,0.16)');
+    gr.addColorStop(0, 'rgba(190,220,255,0)'); gr.addColorStop(0.55, 'rgba(190,220,255,0.10)'); gr.addColorStop(1, 'rgba(190,220,255,0)');
     g.fillStyle = gr; g.fillRect(0, 50, 480, 100);
+    g.globalCompositeOperation = 'destination-out';
+    const fd = g.createLinearGradient(0, 78, 0, 150);
+    fd.addColorStop(0, 'rgba(0,0,0,0)'); fd.addColorStop(1, 'rgba(0,0,0,1)');
+    g.fillStyle = fd; g.fillRect(0, 78, 480, 72);
+    g.globalCompositeOperation = 'source-over';
   }),
   mist: propSpr(400, 110, (g) => { /* 海霧帶 */
     const rnd = rngOf(787);
@@ -30109,5 +30341,227 @@ drawS1Ambience = function () {
 })();
 </script>
 
+<script>
+/* ===== 敵方小飛機擊落：20% 冒煙翻滾墜毀殘骸（沿原飛行向量、重力下墜、墜地小爆炸），
+   80% 直接爆炸＋機身碎片飛散（金屬碎塊/翼片，旋轉、重力下墜、淡出）。
+   適用：小型空中敵機（size<=30、非地面/非 Boss）；炸彈擊墜維持原清屏爆炸（效能與畫面乾淨）。
+   殘骸/碎片無判定、不擋子彈、不影響計分/掉寶（掉寶仍在原擊墜點）。
+   數量上限：殘骸 20、煙霧 160、碎片 220（火光/煙霧粒子另受 MAX_FX 控制）。 */
+(function () {
+'use strict';
+/* 全十關小型空中敵機：20% 墜毀殘骸、80% 爆炸碎片（含各關專屬敵種） */
+const WRECK_TYPES = { fighter:1, drone:1, minidrone:1, kamikaze:1, boomer:1, twinfight:1,
+  shieldjet:1, heli:1, bee:1, firebird:1, laserdrone:1, stealth:1, ace:1,
+  carrier:1, railsniper:1, larva:1, biopod:1 };
+/* 非飛機的小型空中單位（水雷/冰晶/小行星）：直接爆炸＋碎片飛散，不墜毀殘骸 */
+const SHARD_ONLY_TYPES = { mine:1, tmine:1, icecry:1, asteroid:1 };
+const WRECKS = [], WSMOKE = [], SHARDS = [];
+const WRECK_MAX = 20, WSMOKE_MAX = 160, SHARD_MAX = 220;
+const WRECK_CHANCE = 0.2; /* 五台隨機一台墜毀，其餘直接爆炸碎片飛散 */
+/* 碎片色系：依敵種取機身色，混金屬灰與焦黑 */
+const SHARD_COLS = {
+  fighter: ['#7a8a5a', '#a8b078', '#5a6a48'], drone: ['#8a8f96', '#c0c6cc', '#5c6168'],
+  minidrone: ['#9aa0a8', '#c8ccd2', '#6a6f76'], kamikaze: ['#b04030', '#d86850', '#7a2c20'],
+  boomer: ['#6a7a8a', '#98a8b8', '#48545f'], twinfight: ['#7a6a9a', '#a894c4', '#544870'],
+  shieldjet: ['#4a7a9a', '#7ab0cc', '#33566c'], heli: ['#6a7a52', '#96a878', '#48543a'],
+  bee: ['#c8a028', '#e8c850', '#8a6c18'], firebird: ['#c05028', '#e8843c', '#843418'],
+  laserdrone: ['#5a6ab0', '#8a9ad8', '#3e4a7c'], stealth: ['#3c4048', '#5c626c', '#26292f'],
+  ace: ['#9a3040', '#c85868', '#6c202c'],
+  carrier: ['#d8d0b8', '#c86820', '#a8a090'], railsniper: ['#3a3a32', '#8a7a40', '#1a1a18'],
+  larva: ['#b06040', '#a87048', '#8a5a3a'], biopod: ['#7ab840', '#4a7a30', '#d8ff90'],
+  mine: ['#5a4a6a', '#a0a0b0', '#802030'], tmine: ['#b06040', '#4a2a2a', '#ff3040'],
+  icecry: ['#9ad8f0', '#e8fbff', '#6ab8d8'], asteroid: ['#786a5e', '#5a5048', '#9a8a7a']
+};
+const SHARD_METAL = ['#b8bcc0', '#8a8e94', '#5e6266', '#3a3632'];
+function spawnShards(e) {
+  const cols = SHARD_COLS[e.type] || SHARD_METAL;
+  const n = Math.round(Math.max(9, Math.min(17, 7 + e.size * 0.38)) * (0.55 + 0.45 * fxRoom()));
+  const evx = (e.vx || 0) * 0.35, evy = (e.vy || 0) * 0.35;
+  for (let i = 0; i < n; i++) {
+    if (SHARDS.length >= SHARD_MAX) SHARDS.shift(); /* 封頂：淘汰最舊碎片 */
+    const a = rand(0, TAU), sp = rand(70, 300) * (0.7 + e.size / 45);
+    const big = i < 3; /* 前三片是大塊機身/翼片 */
+    SHARDS.push({
+      x: e.x + rand(-4, 4), y: e.y + rand(-4, 4),
+      vx: Math.cos(a) * sp + evx, vy: Math.sin(a) * sp - rand(30, 130) + evy,
+      rot: rand(0, TAU), vr: rand(-14, 14),
+      w: big ? rand(9, 15) : rand(3.5, 8), h: big ? rand(4, 7) : rand(2, 4.5),
+      shape: i % 3, /* 0=碎塊 1=翼片三角 2=長條 */
+      col: Math.random() < 0.62 ? cols[i % cols.length] : SHARD_METAL[i % SHARD_METAL.length],
+      age: 0, life: rand(0.7, 1.35)
+    });
+  }
+  /* 爆炸火光與煙霧加強（受 MAX_FX 控制） */
+  for (let i = 0; i < 4; i++) {
+    const a = rand(0, TAU), life = rand(0.3, 0.55);
+    addP({ t: 'fire', x: e.x + Math.cos(a) * e.size * 0.3, y: e.y + Math.sin(a) * e.size * 0.3,
+      vx: Math.cos(a) * rand(20, 70), vy: Math.sin(a) * rand(20, 70), life, max: life, size: rand(9, 16) });
+  }
+  for (let i = 0; i < 3; i++) {
+    const life = rand(0.7, 1.2);
+    addP({ t: 'smoke', x: e.x + rand(-8, 8), y: e.y + rand(-8, 8), vx: rand(-24, 24), vy: rand(-36, 6),
+      life, max: life, size: rand(8, 14), delay: 0.06 });
+  }
+}
+function updateShards(dt) {
+  for (let i = SHARDS.length - 1; i >= 0; i--) {
+    const s = SHARDS[i]; s.age += dt;
+    if (s.age >= s.life || s.y > H + 40) { SHARDS.splice(i, 1); continue; }
+    s.vy += 520 * dt; /* 重力下墜 */
+    s.vx *= Math.pow(0.42, dt); s.vy *= Math.pow(0.86, dt); /* 空氣阻力 */
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    s.rot += s.vr * dt;
+  }
+}
+function drawShards() {
+  if (!SHARDS.length) return;
+  for (const s of SHARDS) {
+    const k = 1 - s.age / s.life;
+    ctx.save();
+    ctx.translate(s.x, s.y); ctx.rotate(s.rot);
+    ctx.globalAlpha = Math.min(1, k * 1.8);
+    ctx.fillStyle = s.col;
+    ctx.beginPath();
+    if (s.shape === 1) { /* 翼片：三角 */
+      ctx.moveTo(-s.w / 2, s.h / 2); ctx.lineTo(s.w / 2, s.h / 2); ctx.lineTo(s.w * 0.18, -s.h / 2);
+    } else if (s.shape === 2) { /* 長條 */
+      ctx.moveTo(-s.w / 2, -s.h / 3); ctx.lineTo(s.w / 2, -s.h / 2); ctx.lineTo(s.w / 2, s.h / 3); ctx.lineTo(-s.w / 3, s.h / 2);
+    } else { /* 碎塊：不規則四邊形 */
+      ctx.moveTo(-s.w / 2, -s.h / 4); ctx.lineTo(-s.w / 6, -s.h / 2); ctx.lineTo(s.w / 2, -s.h / 3); ctx.lineTo(s.w / 4, s.h / 2); ctx.lineTo(-s.w / 3, s.h / 2);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha *= 0.55; /* 高光邊 */
+    ctx.strokeStyle = '#e8ecef'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+/* 預渲染煙霧精靈（柔邊灰團） */
+const smokeSpr = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  for (const [x, y, r, a] of [[32,34,26,0.55],[22,28,17,0.5],[42,27,16,0.5],[32,22,15,0.45]]) {
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(52,48,46,' + a + ')'); gr.addColorStop(0.7, 'rgba(70,64,60,' + a * 0.55 + ')');
+    gr.addColorStop(1, 'rgba(80,74,70,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  }
+  return c;
+})();
+/* 擷取該敵機目前外觀（精緻精靈）並焦黑化，作為殘骸圖 */
+function captureWreck(e) {
+  const box = Math.max(64, Math.min(112, Math.ceil(e.size * 3.4)));
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = Math.round(box * RES);
+  const g = cv.getContext('2d');
+  const clone = Object.assign({}, e, { x: box / 2, y: box / 2, flash: 0, link: null, shieldHp: 0, dead: false });
+  const oldShadow = withShadow;
+  try {
+    withShadow = function (fn) { fn(); }; /* 殘骸不要地面影子 */
+    ctx.save();
+    ctx.setTransform(RES, 0, 0, RES, 0, 0);
+    ctx.clearRect(0, 0, box, box);
+    DRW[e.type](clone);
+    ctx.restore();
+    g.drawImage(canvas, 0, 0, box * RES, box * RES, 0, 0, cv.width, cv.height);
+  } catch (err) { try { ctx.restore(); } catch (e2) {} return null; }
+  finally { withShadow = oldShadow; }
+  /* 焦黑：整體壓暗 + 中央燒灼橘痕 */
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = 'rgba(12,9,7,0.58)'; g.fillRect(0, 0, cv.width, cv.height);
+  const gr = g.createRadialGradient(cv.width/2, cv.height/2, 0, cv.width/2, cv.height/2, cv.width * 0.34);
+  gr.addColorStop(0, 'rgba(255,110,30,0.5)'); gr.addColorStop(0.55, 'rgba(120,40,10,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, cv.width, cv.height);
+  g.globalCompositeOperation = 'source-over';
+  return { cv: cv, box: box };
+}
+function spawnWreck(e, cap) {
+  if (!cap || WRECKS.length >= WRECK_MAX) return;
+  let vx = e.vx || 0, vy = e.vy || 0;
+  if (!vx && !vy) { const a = e.ang != null ? e.ang : Math.PI / 2, sp = e.spd || 130; vx = Math.cos(a) * sp; vy = Math.sin(a) * sp; }
+  if (vy < 30) vy = 30 + Math.random() * 50; /* 向上/懸停被擊落也要開始下墜 */
+  WRECKS.push({ x: e.x, y: e.y, vx: vx * 0.92, vy: vy * 0.92, rot: 0,
+    vr: (vx >= 0 ? 1 : -1) * rand(2.2, 4.6), age: 0, life: rand(1.5, 2.3),
+    size: e.size, cv: cap.cv, box: cap.box, smokeT: 0 });
+}
+function updateWrecks(dt) {
+  for (let i = WSMOKE.length - 1; i >= 0; i--) {
+    const p = WSMOKE[i]; p.age += dt;
+    if (p.age >= p.life) { WSMOKE.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += (p.vy + (G ? G.scrollSpeed * 0.35 : 14)) * dt;
+    p.vx *= 0.985; p.r += 16 * dt;
+  }
+  for (let i = WRECKS.length - 1; i >= 0; i--) {
+    const w = WRECKS[i]; w.age += dt;
+    w.vy += 540 * dt;                       /* 重力加速下墜 */
+    w.vx *= Math.pow(0.55, dt);             /* 水平速度受空氣阻力衰減 */
+    w.x += w.vx * dt; w.y += w.vy * dt;
+    w.rot += w.vr * dt;                     /* 翻滾旋轉 */
+    w.smokeT -= dt;
+    if (w.smokeT <= 0 && WSMOKE.length < WSMOKE_MAX) {
+      w.smokeT = 0.028;
+      WSMOKE.push({ x: w.x + rand(-4, 4), y: w.y + rand(-4, 4), vx: -w.vx * 0.12 + rand(-8, 8),
+        vy: -w.vy * 0.10 - 12, r: rand(7, 12), age: 0, life: rand(0.7, 1.2) });
+      if (Math.random() < 0.55) addP({ t: 'fire', x: w.x + rand(-5, 5), y: w.y + rand(-5, 5),
+        vx: rand(-16, 16), vy: rand(-10, 26), life: rand(0.18, 0.34), max: 0.34, size: rand(7, 13) });
+    }
+    if (w.age >= w.life || w.y > H + 50 || w.x < -70 || w.x > W + 70) {
+      if (w.y < H + 10 && w.x > -30 && w.x < W + 30) explode(w.x, Math.min(w.y, H - 24), w.size * 0.6, { ground: true });
+      WRECKS.splice(i, 1);
+    }
+  }
+}
+function drawWrecks() {
+  if (!WRECKS.length && !WSMOKE.length) return;
+  for (const p of WSMOKE) {
+    const k = 1 - p.age / p.life;
+    ctx.globalAlpha = 0.75 * k;
+    ctx.drawImage(smokeSpr, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+  }
+  ctx.globalAlpha = 1;
+  for (const w of WRECKS) {
+    const k = w.age / w.life;
+    const sc = 1 - 0.45 * k;                       /* 逐漸縮小（墜向地面） */
+    ctx.save();
+    ctx.translate(w.x, w.y); ctx.rotate(w.rot); ctx.scale(sc, sc);
+    ctx.globalAlpha = k > 0.78 ? Math.max(0, (1 - k) / 0.22) : 1;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(w.cv, -w.box / 2, -w.box / 2, w.box, w.box);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+/* 掛勾：小飛機擊墜 20% 墜毀殘骸（初始爆炸縮小，讓殘骸從火光中衝出），80% 直接爆炸＋碎片飛散 */
+const _killEnemy = killEnemy;
+killEnemy = function (e) {
+  const small = e && !e.dead && !e.ground && !e.boss && !e.lastBomb &&
+    WRECK_TYPES[e.type] && e.size <= 30;
+  const shardOnly = e && !e.dead && !e.ground && !e.boss && !e.lastBomb &&
+    SHARD_ONLY_TYPES[e.type] && e.size <= 30;
+  const cap = (small && Math.random() < WRECK_CHANCE && WRECKS.length < WRECK_MAX && DRW[e.type])
+    ? captureWreck(e) : null;
+  if (cap) {
+    const _explode = explode;
+    explode = function (x, y, size, opt) { _explode(x, y, size * 0.55, opt); };
+    try { _killEnemy(e); } finally { explode = _explode; }
+    spawnWreck(e, cap);
+  } else {
+    _killEnemy(e);
+    if (small || shardOnly) spawnShards(e); /* 直接爆炸：機身碎片飛散（炸彈/大型/地面/Boss 不套用） */
+  }
+};
+const _updateFx = updateFx;
+updateFx = function (dt, scrollSpeed) { _updateFx(dt, scrollSpeed); updateWrecks(dt); updateShards(dt); };
+const _drawFx = drawFx;
+drawFx = function () { drawWrecks(); drawShards(); _drawFx(); };
+const _startGame = startGame;
+startGame = function () { WRECKS.length = 0; WSMOKE.length = 0; SHARDS.length = 0; return _startGame.apply(this, arguments); };
+if (typeof nextStage === 'function') {
+  const _nextStage = nextStage;
+  nextStage = function () { WRECKS.length = 0; WSMOKE.length = 0; SHARDS.length = 0; return _nextStage.apply(this, arguments); };
+}
+if (window.__raiden) { window.__raiden.wrecks = WRECKS; window.__raiden.shards = SHARDS; }
+})();
+</script>
 </body>
 </html>
