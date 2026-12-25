@@ -1,0 +1,25 @@
+name: v24 upload
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive v23 and publish v24
+        run: |
+          set -euo pipefail
+          test "$(stat -c%s raiden-trial-4b9a211a.html)" -gt 1000000
+          if [ ! -f versions/v23/index.html ]; then
+            mkdir -p versions/v23
+            cp index.html versions/v23/index.html
+          fi
+          mv raiden-trial-4b9a211a.html index.html
+          rm -f raiden-trial-4b9a211a-v24.html
+          git config user.name "bobomsai"
+          git config user.email "bobomsai@users.noreply.github.com"
+          git add -A
+          git commit -m "v24: mobile controls, performance guardrails, hit-feel trial, stage10 portal freeze fix"
+          git push
