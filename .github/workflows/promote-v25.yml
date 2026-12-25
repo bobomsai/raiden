@@ -1,0 +1,26 @@
+name: promote-v25
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive v24 and promote v25
+        run: |
+          set -e
+          test -f raiden-trial-48df9e26.html
+          test -f index.html
+          if [ ! -f versions/v24/index.html ]; then
+            mkdir -p versions/v24
+            cp index.html versions/v24/index.html
+          fi
+          mv -f raiden-trial-48df9e26.html index.html
+          rm -f .github/workflows/promote-v25.yml
+          git config user.name "bobomsai"
+          git config user.email "bobomsai@users.noreply.github.com"
+          git add -A
+          git commit -m "v25: performance display toggle all stages, detail low/medium/high"
+          git push
