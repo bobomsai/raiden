@@ -2495,23 +2495,7 @@ const MAX_FX = 280;
 const PERF_CAPS = [MAX_FX, 180, 110];
 const PERF = { level: 0, forced: PARAMS.has('perf') ? clamp(parseInt(PARAMS.get('perf'), 10) || 0, 0, 2) : null,
   fps: 60, frameMs: 16.7, worstMs: 0, longFrames: 0, dropped: 0, changes: 0,
-  winN: 0, winT: 0, lowWin: 0, highWin: 0, cool: 0, show: false };
-try { PERF.show = PARAMS.has('fps') ? PARAMS.get('fps') === '1' : localStorage.getItem('raiden_fps') === '1'; } catch (e) {}
-PERF.detail = 'high';
-try { const d = PARAMS.get('detail') || localStorage.getItem('raiden_detail'); if (d === 'low' || d === 'mid' || d === 'high') PERF.detail = d; } catch (e) {}
-function detailBase() { return PERF.detail === 'low' ? 2 : PERF.detail === 'mid' ? 1 : 0; }
-function setDetail(d) {
-  if (d !== 'low' && d !== 'mid' && d !== 'high') return;
-  PERF.detail = d;
-  try { localStorage.setItem('raiden_detail', d); } catch (e) {}
-  PERF.cool = 0; PERF.lowWin = 0; PERF.highWin = 0;
-  setPerfLevel(detailBase());
-}
-function setPerfShow(on) {
-  PERF.show = !!on;
-  try { localStorage.setItem('raiden_fps', PERF.show ? '1' : '0'); } catch (e) {}
-  if (window.__raidenPerfBox) window.__raidenPerfBox.style.display = PERF.show ? 'block' : 'none';
-}
+  winN: 0, winT: 0, lowWin: 0, highWin: 0, cool: 0 };
 let FX_CAP = MAX_FX;
 function setPerfLevel(lv) {
   lv = clamp(lv | 0, 0, 2);
@@ -2519,7 +2503,7 @@ function setPerfLevel(lv) {
   PERF.level = lv; FX_CAP = PERF_CAPS[lv]; PERF.changes++;
   while (particles.length > FX_CAP) evictFx();
 }
-if (PERF.forced !== null) setPerfLevel(PERF.forced); else if (detailBase() > 0) setPerfLevel(detailBase());
+if (PERF.forced !== null) setPerfLevel(PERF.forced);
 function perfSample(rawDt) {
   if (!(rawDt > 0) || rawDt > 0.5) { PERF.winN = 0; PERF.winT = 0; return; } // 切換分頁等長停頓不計
   PERF.frameMs = PERF.frameMs * 0.92 + rawDt * 1000 * 0.08;
@@ -2536,7 +2520,7 @@ function perfSample(rawDt) {
   else if (PERF.fps > 57) { PERF.highWin++; PERF.lowWin = 0; }
   else { PERF.lowWin = 0; PERF.highWin = 0; }
   if (PERF.lowWin >= 2 && PERF.level < 2 && PERF.cool <= 0) { setPerfLevel(PERF.level + 1); PERF.cool = 4; PERF.lowWin = 0; PERF.highWin = 0; }
-  else if (PERF.highWin >= 8 && PERF.level > detailBase() && PERF.cool <= 0) { setPerfLevel(PERF.level - 1); PERF.cool = 4; PERF.lowWin = 0; PERF.highWin = 0; }
+  else if (PERF.highWin >= 8 && PERF.level > 0 && PERF.cool <= 0) { setPerfLevel(PERF.level - 1); PERF.cool = 4; PERF.lowWin = 0; PERF.highWin = 0; }
 }
 
 function triggerHitFlash() { hudHit = 1; }
@@ -30753,17 +30737,9 @@ if (window.__raiden) { window.__raiden.wrecks = WRECKS; window.__raiden.shards =
   var btnHit = document.createElement('button');
   btnHit.type = 'button'; btnHit.id = 'btnHitfx';
   btnHit.setAttribute('aria-label', '打擊感試做（第1關）');
-  var btnPerf = document.createElement('button');
-  btnPerf.type = 'button'; btnPerf.id = 'btnPerf';
-  btnPerf.setAttribute('aria-label', '效能偵測顯示（全關卡）');
-  var btnDetail = document.createElement('button');
-  btnDetail.type = 'button'; btnDetail.id = 'btnDetail';
-  btnDetail.setAttribute('aria-label', '畫面細節低中高');
   bar.appendChild(btnFs);
   bar.appendChild(btnOff);
   bar.appendChild(btnHit);
-  bar.appendChild(btnPerf);
-  bar.appendChild(btnDetail);
   document.body.appendChild(bar);
 
   var hint = document.createElement('div');
@@ -30791,11 +30767,6 @@ if (window.__raiden) { window.__raiden.wrecks = WRECKS; window.__raiden.shards =
     btnHit.textContent = '打擊感：' + (HITFX_ON ? '開' : '關');
     btnHit.classList.toggle('on', HITFX_ON);
     btnHit.setAttribute('aria-pressed', HITFX_ON ? 'true' : 'false');
-    btnPerf.textContent = '效能：' + (PERF.show ? '開' : '關');
-    btnPerf.classList.toggle('on', PERF.show);
-    btnPerf.setAttribute('aria-pressed', PERF.show ? 'true' : 'false');
-    btnDetail.textContent = '細節：' + (PERF.detail === 'low' ? '低' : PERF.detail === 'mid' ? '中' : '高');
-    btnDetail.classList.toggle('on', PERF.detail !== 'high');
     btnFs.textContent = fsEl() ? '⛶ 退出全螢幕' : '⛶ 全螢幕';
     orient.classList.toggle('show', window.innerWidth > window.innerHeight && window.innerHeight < 560);
   }
@@ -30842,22 +30813,6 @@ if (window.__raiden) { window.__raiden.wrecks = WRECKS; window.__raiden.shards =
     if (window.SFX) SFX.play('item');
   });
   btnHit.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); });
-  btnPerf.addEventListener('pointerdown', function (e) {
-    e.preventDefault(); e.stopPropagation();
-    if (window.SFX) SFX.init();
-    setPerfShow(!PERF.show);
-    refresh();
-    if (window.SFX) SFX.play('item');
-  });
-  btnPerf.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); });
-  btnDetail.addEventListener('pointerdown', function (e) {
-    e.preventDefault(); e.stopPropagation();
-    if (window.SFX) SFX.init();
-    setDetail(PERF.detail === 'high' ? 'mid' : PERF.detail === 'mid' ? 'low' : 'high');
-    refresh();
-    if (window.SFX) SFX.play('item');
-  });
-  btnDetail.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); });
 
   function toggleFullscreen() {
     var root = document.documentElement;
@@ -30962,13 +30917,9 @@ if (window.__raiden) { window.__raiden.wrecks = WRECKS; window.__raiden.shards =
       get dropped() { return PERF.dropped; },
       get fxCap() { return FX_CAP; },
       counts: function () {
-        return { stage: CUR_STAGE, particles: particles.length, enemies: enemies.length, eBullets: eBullets.length,
+        return { particles: particles.length, enemies: enemies.length, eBullets: eBullets.length,
           pBullets: pBullets.length, items: items.length };
       },
-      get show() { return PERF.show; },
-      setShow: setPerfShow,
-      get detail() { return PERF.detail; },
-      setDetail: setDetail,
       setLevel: setPerfLevel,
       seamCheck: seamCheck
     };
@@ -30978,20 +30929,17 @@ if (window.__raiden) { window.__raiden.wrecks = WRECKS; window.__raiden.shards =
       set: setHitfx
     };
   }
-  {
+  if (PARAMS.get('fps') === '1') {
     var box = document.createElement('div');
     box.id = 'perfBox';
     box.style.cssText = 'position:fixed;z-index:7;left:max(8px,var(--safe-left));' +
       'bottom:max(8px,var(--safe-bottom));padding:6px 10px;border-radius:8px;pointer-events:none;' +
-      'background:rgba(0,0,0,0.65);color:#9fd8ff;font:bold 12px monospace;white-space:pre;' +
-      'display:' + (PERF.show ? 'block' : 'none') + ';';
+      'background:rgba(0,0,0,0.65);color:#9fd8ff;font:bold 12px monospace;white-space:pre;';
     document.body.appendChild(box);
-    window.__raidenPerfBox = box;
     setInterval(function () {
-      if (!PERF.show) return;
       var c = window.__raiden.perf.counts();
-      box.textContent = '第' + c.stage + '關 FPS ' + window.__raiden.perf.fps + '  ' + window.__raiden.perf.frameMs + 'ms' +
-        '  降級 Lv' + PERF.level + ' 細節' + (PERF.detail === 'low' ? '低' : PERF.detail === 'mid' ? '中' : '高') + '\n粒子 ' + c.particles + '/' + FX_CAP +
+      box.textContent = 'FPS ' + window.__raiden.perf.fps + '  ' + window.__raiden.perf.frameMs + 'ms' +
+        '  降級 Lv' + PERF.level + '\n粒子 ' + c.particles + '/' + FX_CAP +
         '  敵 ' + c.enemies + '  敵彈 ' + c.eBullets + '  長幀 ' + PERF.longFrames;
     }, 500);
   }
