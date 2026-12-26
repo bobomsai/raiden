@@ -24362,15 +24362,38 @@ function midHullSpr(form) {
     }
     polyG(g, [-26, 30, 26, 30, 24, 42, -24, 42], bare ? '#6e5a44' : A.red, A.ink);
     line(g, [-26, 29, 26, 29], A.sand, 2);
-    canopy(g, 0, 56, 9, 16);
+    /* 機首：流線整流罩 + 分格座艙玻璃 + 雙機砲（取代原藍色橢圓） */
+    polyG(g, [0, 80, 13, 58, 11, 40, -11, 40, -13, 58], lg(g, 40, 80, [[0, bare ? '#a89c88' : A.hi], [1, bare ? '#6e6252' : A.dark]]), A.ink, 1.6);
+    polyG(g, [0, 80, 6, 58, 5, 40, 0, 40], 'rgba(255,255,255,0.18)');
+    line(g, [-11, 48, 11, 48], 'rgba(12,18,12,0.5)', 1.6);
+    /* 座艙玻璃：水滴形分格 */
+    g.beginPath();
+    g.moveTo(0, 68); g.quadraticCurveTo(8.5, 58, 7.5, 46);
+    g.quadraticCurveTo(6, 38, 0, 37); g.quadraticCurveTo(-6, 38, -7.5, 46);
+    g.quadraticCurveTo(-8.5, 58, 0, 68); g.closePath();
+    g.fillStyle = lg(g, 37, 68, [[0, '#bfe9f7'], [0.4, '#2c7ab0'], [1, '#0c2438']]); g.fill();
+    g.strokeStyle = A.ink; g.lineWidth = 1.8; g.stroke();
+    line(g, [-7.6, 52, 7.6, 52], 'rgba(10,20,30,0.85)', 2);
+    line(g, [0, 37, 0, 68], 'rgba(10,20,30,0.55)', 1.6);
+    polyG(g, [-5, 42, -1, 40, -2, 58, -6, 56], 'rgba(255,255,255,0.35)');
+    /* 機首雙砲管 */
+    for (const sd of [-1, 1]) {
+      rrect(g, sd * 9 - 2, 62, 4, 20, 2, steelGrad(g, 62, 82), A.ink);
+      circG(g, sd * 9, 82, 2.6, A.ink); circG(g, sd * 9, 82, 1.2, '#0a0e12');
+    }
     /* 核心座（0,20 動態發光疊加） */
     circG(g, 0, 20, 15, steelGrad(g, 5, 35), A.ink);
     circG(g, 0, 20, 10.5, rg(g, -3.5, 16, 0, 14, [[0, '#ffffff'], [0.35, f2 ? '#ff5a9a' : '#ffb03a'], [1, '#5c1408']]), A.ink);
-    for (let k = 0; k < 4; k++) rrect(g, -15 + k * 8.4, -82, 5.4, 16, 2, steelGrad(g, -82, -66), A.ink);
+    /* 尾部散熱格柵（取代四根排氣筒） */
+    rrect(g, -16, -84, 32, 18, 4, lg(g, -84, -66, [[0, '#454f5a'], [1, '#141a22']]), A.ink, 1.6);
+    for (let k = 0; k < 5; k++) line(g, [-12 + k * 6, -81, -12 + k * 6, -69], 'rgba(170,230,255,0.5)', 2.2);
+    line(g, [-16, -75, 16, -75], 'rgba(255,255,255,0.35)', 1.4);
     rivets(g, [-18, -56, 18, -56, -20, 48, 20, 48, -96, -24, 96, -24, -150, -18, 150, -18], 1.5);
     for (let k = 0; k < 7; k++) circG(g, -36 + k * 12, -2, 2.2, 'rgba(170,230,255,0.9)');
     glowDot(g, 0, -83, 2.2, A.amber);
-    hazard(g, -20, 70, 40, 5.4);
+    /* 機首紅色識別帶（取代警戒條） */
+    polyG(g, [-14, 66, 14, 66, 11, 74, -11, 74], bare ? '#6e5a44' : A.red, A.ink);
+    line(g, [-14, 65, 14, 65], A.sand, 1.8);
   }, 2);
 }
 S1.mid1 = midHullSpr(1); S1.midBare = midHullSpr(0); S1.mid2 = midHullSpr(2);
@@ -24827,24 +24850,374 @@ function fieldSpr(kind) {
     g.strokeStyle = 'rgba(30,44,20,0.8)'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, 121, 97); /* 田埂 */
   });
 }
-function houseSpr(roof, wall) {
-  return propSpr(104, 88, (g) => {
-    ell(g, 56, 52, 42, 30, 'rgba(20,26,14,0.35)');
-    rrect(g, 14, 20, 76, 52, 4, lg(g, 20, 72, [[0, wall], [1, '#6e6252']]), 'rgba(24,20,14,0.85)');
-    polyG(g, [8, 44, 52, 12, 96, 44, 88, 44, 52, 22, 16, 44], lg(g, 12, 44, [[0, roof], [1, '#4a2018']]), 'rgba(24,14,10,0.9)');
-    polyG(g, [16, 44, 52, 22, 52, 66, 16, 66], 'rgba(255,255,255,0.10)');
-    polyG(g, [52, 22, 88, 44, 88, 66, 52, 66], 'rgba(10,12,16,0.16)');
-    line(g, [52, 14, 52, 66], 'rgba(30,18,12,0.7)', 2.4);
-    for (let k = 0; k < 5; k++) line(g, [18 + k * 4, 42 - k * 5.4, 86 - k * 4, 42 - k * 5.4], 'rgba(255,235,210,0.22)', 1.4);
-    rrect(g, 66, 24, 10, 16, 2, '#8a7a68', 'rgba(24,20,14,0.8)'); /* 煙囪 */
-    for (const x of [24, 44, 68]) { rrect(g, x, 52, 11, 11, 2, lg(g, 52, 63, [[0, '#ffe9b0'], [1, '#c48a3c']]), 'rgba(40,28,14,0.9)'); }
-    rrect(g, 46, 58, 12, 14, 2, '#4a3420', 'rgba(20,14,8,0.9)');
+function houseSpr(roof, wall, seed) {
+  /* 俯視農舍：屋頂為主體（雙坡橫脊/直脊、四坡、平頂），屋簷陰影、南側牆面厚度、
+     煙囪/天窗/太陽能板，院子土坪與圍籬融入田地；不再畫正面門窗。 */
+  const sd = seed || 0;
+  const style = sd % 3, ridgeV = (sd >> 2) % 2 === 1;
+  let rs = 900 + sd * 131; const rnd = () => { rs = (rs * 16807) % 2147483647; return rs / 2147483647; };
+  return propSpr(124, 104, (g) => {
+    /* 院子土坪 + 圍籬 */
+    rrect(g, 8, 14, 108, 82, 10, 'rgba(150,124,84,0.55)');
+    rrect(g, 14, 20, 96, 70, 8, 'rgba(176,150,104,0.45)');
+    g.strokeStyle = 'rgba(96,72,44,0.8)'; g.lineWidth = 2.4;
+    g.strokeRect(10, 16, 104, 78);
+    for (let x = 16; x < 112; x += 12) line(g, [x, 13, x, 19], 'rgba(96,72,44,0.85)', 2.6);
+    for (let x = 16; x < 112; x += 12) line(g, [x, 91, x, 97], 'rgba(96,72,44,0.85)', 2.6);
+    /* 建築投影（東南偏移） */
+    rrect(g, 30, 30, 70, 52, 3, 'rgba(18,24,14,0.42)');
+    /* 南側牆面厚度（俯視只露一條牆面 + 門廊） */
+    rrect(g, 24, 72, 70, 10, 2, lg(g, 72, 82, [[0, wall], [1, '#6e6252']]), 'rgba(24,20,14,0.85)');
+    rrect(g, 50 + rnd() * 18, 73, 11, 9, 1, '#4a3420', 'rgba(20,14,8,0.9)'); /* 門 */
+    for (let i = 0; i < 3; i++) rrect(g, 30 + i * 22 + rnd() * 6, 74, 9, 6, 1, '#ffe9b0', 'rgba(40,28,14,0.8)'); /* 牆面小窗 */
+    const x0 = 22, y0 = 22, x1 = 96, y1 = 74, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    if (style === 2) { /* 平頂俯視 */
+      rrect(g, x0, y0, x1 - x0, y1 - y0, 3, lg(g, y0, y1, [[0, roof], [1, '#3c3430']]), 'rgba(24,14,10,0.9)');
+      rrect(g, x0 + 7, y0 + 7, x1 - x0 - 14, y1 - y0 - 14, 2, 'rgba(255,255,255,0.10)', 'rgba(20,16,12,0.55)');
+      if (sd % 2) for (let i = 0; i < 3; i++)
+        rrect(g, x0 + 12 + i * 19, y0 + 14, 16, 24, 1, lg(g, y0 + 14, y0 + 38, [[0, '#2a5a8c'], [1, '#12283f']]), 'rgba(190,225,255,0.7)');
+      else {
+        circG(g, x1 - 18, y0 + 18, 11, lg(g, y0 + 7, y0 + 29, [[0, '#d8e2ea'], [1, '#7d8896']]), 'rgba(24,20,14,0.8)');
+        circG(g, x1 - 18, y0 + 18, 5, 'rgba(90,104,118,0.9)');
+        rrect(g, x0 + 12, y0 + 12, 14, 18, 2, '#8a7a68', 'rgba(24,20,14,0.8)');
+      }
+    } else if (style === 1) { /* 四坡屋頂俯視：四面坡 + 短屋脊 */
+      polyG(g, [x0, y1, x0, y0, cx, cy], 'rgba(255,255,255,0.13)');
+      polyG(g, [x1, y0, x1, y1, cx, cy], 'rgba(10,12,16,0.20)');
+      polyG(g, [x0, y0, x1, y0, cx + 16, cy, cx - 16, cy], lg(g, y0, cy, [[0, roof], [1, '#4a2c1e']]), 'rgba(24,14,10,0.9)');
+      polyG(g, [x0, y1, x1, y1, cx + 16, cy, cx - 16, cy], lg(g, cy, y1, [[0, roof], [1, '#332016']]), 'rgba(24,14,10,0.9)');
+      polyG(g, [x0, y0, cx - 16, cy, x0, y1], 'rgba(255,255,255,0.10)');
+      polyG(g, [x1, y0, cx + 16, cy, x1, y1], 'rgba(10,12,16,0.18)');
+      line(g, [cx - 16, cy, cx + 16, cy], 'rgba(255,240,215,0.85)', 3.4); /* 屋脊 */
+      for (let k = 1; k < 4; k++) {
+        line(g, [x0 + k * 6, y0 + k * 6.5, x1 - k * 6, y0 + k * 6.5], 'rgba(30,18,12,0.28)', 1.6);
+        line(g, [x0 + k * 6, y1 - k * 6.5, x1 - k * 6, y1 - k * 6.5], 'rgba(30,18,12,0.32)', 1.6);
+      }
+    } else if (ridgeV) { /* 雙坡、屋脊直向俯視 */
+      polyG(g, [x0, y0, cx, y0, cx, y1, x0, y1], lg(g, y0, y1, [[0, roof], [1, '#4a2c1e']]), 'rgba(24,14,10,0.9)');
+      polyG(g, [cx, y0, x1, y0, x1, y1, cx, y1], 'rgba(10,12,16,0.20)');
+      polyG(g, [x0, y0, cx, y0, cx, y1, x0, y1], 'rgba(255,255,255,0.08)');
+      line(g, [cx, y0, cx, y1], 'rgba(255,240,215,0.85)', 3.4);
+      for (let k = 1; k < 5; k++) {
+        line(g, [cx - k * 7.4, y0 + 2, cx - k * 7.4, y1 - 2], 'rgba(30,18,12,0.30)', 1.6);
+        line(g, [cx + k * 7.4, y0 + 2, cx + k * 7.4, y1 - 2], 'rgba(30,18,12,0.34)', 1.6);
+      }
+      polyG(g, [x0, y0, x1, y0, cx, y0 + 7], 'rgba(255,255,255,0.16)'); /* 山牆 */
+      polyG(g, [x0, y1, x1, y1, cx, y1 - 7], 'rgba(10,12,16,0.22)');
+    } else { /* 雙坡、屋脊橫向俯視 */
+      polyG(g, [x0, y0, x1, y0, x1, cy, x0, cy], lg(g, y0, cy, [[0, roof], [1, '#4a2c1e']]), 'rgba(24,14,10,0.9)');
+      polyG(g, [x0, cy, x1, cy, x1, y1, x0, y1], lg(g, cy, y1, [[0, roof], [1, '#332016']]), 'rgba(24,14,10,0.9)');
+      polyG(g, [x0, y0, x1, y0, x1, cy, x0, cy], 'rgba(255,255,255,0.10)');
+      line(g, [x0, cy, x1, cy], 'rgba(255,240,215,0.85)', 3.4);
+      for (let k = 1; k < 4; k++) {
+        line(g, [x0 + 2, cy - k * 6.5, x1 - 2, cy - k * 6.5], 'rgba(30,18,12,0.30)', 1.6);
+        line(g, [x0 + 2, cy + k * 6.5, x1 - 2, cy + k * 6.5], 'rgba(30,18,12,0.34)', 1.6);
+      }
+      polyG(g, [x0, y0, x0, y1, x0 + 7, cy], 'rgba(255,255,255,0.16)');
+      polyG(g, [x1, y0, x1, y1, x1 - 7, cy], 'rgba(10,12,16,0.22)');
+    }
+    /* 瓦片弧紋（俯視細節） */
+    if (style !== 2) {
+      g.strokeStyle = 'rgba(28,16,10,0.30)'; g.lineWidth = 1.3;
+      for (let ty = y0 + 7; ty < y1 - 3; ty += 7) for (let tx = x0 + 5; tx < x1 - 4; tx += 9) {
+        g.beginPath(); g.arc(tx, ty, 4.2, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+      }
+      g.fillStyle = 'rgba(255,244,220,0.75)'; /* 屋脊筒瓦 */
+      if (ridgeV && style === 0) for (let ty = y0 + 4; ty < y1 - 2; ty += 8) { g.beginPath(); g.arc(cx, ty, 2.6, 0, TAU); g.fill(); }
+      else if (style === 0) for (let tx = x0 + 4; tx < x1 - 2; tx += 8) { g.beginPath(); g.arc(tx, cy, 2.6, 0, TAU); g.fill(); }
+    }
+    /* 屋簷邊線 + 簷下影 */
+    rrect(g, x0 - 2, y1 - 1, x1 - x0 + 4, 5, 2, 'rgba(16,20,12,0.45)');
+    g.strokeStyle = 'rgba(20,14,10,0.9)'; g.lineWidth = 2.4; g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    if (style !== 2) {
+      if (rnd() < 0.8) { /* 煙囪（俯視小方塊 + 影） */
+        const chx = x0 + 12 + rnd() * 44, chy = y0 + 10 + rnd() * 26;
+        rrect(g, chx + 2, chy + 3, 11, 11, 1, 'rgba(18,24,14,0.4)');
+        rrect(g, chx, chy, 11, 11, 1, '#9a8a76', 'rgba(24,20,14,0.85)');
+        rrect(g, chx + 2.5, chy + 2.5, 6, 6, 1, '#3c3430');
+      }
+      if (rnd() < 0.6) /* 天窗 */
+        rrect(g, x0 + 14 + rnd() * 40, cy + 6 + rnd() * 12, 15, 10, 1, lg(g, cy, cy + 16, [[0, '#bfe4f4'], [1, '#4c7a96']]), 'rgba(24,20,14,0.8)');
+    }
+    if (rnd() < 0.5) { /* 附屬小棚（俯視屋頂） */
+      const ax = rnd() < 0.5 ? 8 : 98;
+      rrect(g, ax + 2, 62, 18, 24, 2, 'rgba(18,24,14,0.4)');
+      rrect(g, ax, 58, 18, 24, 2, lg(g, 58, 82, [[0, roof], [1, '#332016']]), 'rgba(24,14,10,0.85)');
+      line(g, [ax + 9, 58, ax + 9, 82], 'rgba(255,240,215,0.7)', 2.2);
+    }
+  });
+}
+function yardBase(g, w, h) {
+  rrect(g, 6, 10, w - 12, h - 16, 10, 'rgba(150,124,84,0.5)');
+  rrect(g, 12, 16, w - 24, h - 28, 8, 'rgba(176,150,104,0.42)');
+}
+function barnSpr(seed) { /* 穀倉：大紅屋頂 + 筒倉 */
+  const cols = [['#b03a30', '#7a241c'], ['#8c4a34', '#5c2e20'], ['#a85a3c', '#6e3822']][seed % 3];
+  return propSpr(132, 108, (g) => {
+    yardBase(g, 132, 108);
+    rrect(g, 26, 30, 78, 58, 3, 'rgba(18,24,14,0.42)');
+    rrect(g, 20, 78, 78, 10, 2, lg(g, 78, 88, [[0, '#e8dcc2'], [1, '#8a7a5e']]), 'rgba(24,20,14,0.85)');
+    rrect(g, 46, 79, 26, 9, 1, '#5c3420', 'rgba(20,14,8,0.9)');
+    line(g, [46, 79, 72, 88], 'rgba(240,230,205,0.85)', 2); line(g, [72, 79, 46, 88], 'rgba(240,230,205,0.85)', 2);
+    polyG(g, [18, 22, 100, 22, 100, 50, 18, 50], lg(g, 22, 50, [[0, cols[0]], [1, cols[1]]]), 'rgba(24,14,10,0.9)');
+    polyG(g, [18, 50, 100, 50, 100, 80, 18, 80], lg(g, 50, 80, [[0, cols[0]], [1, '#402016']]), 'rgba(24,14,10,0.9)');
+    polyG(g, [18, 22, 100, 22, 100, 50, 18, 50], 'rgba(255,255,255,0.10)');
+    line(g, [18, 50, 100, 50], 'rgba(255,240,215,0.85)', 3.6);
+    g.strokeStyle = 'rgba(28,16,10,0.3)'; g.lineWidth = 1.3;
+    for (let ty = 29; ty < 78; ty += 7) for (let tx = 23; tx < 97; tx += 9) { g.beginPath(); g.arc(tx, ty, 4.2, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); }
+    polyG(g, [18, 22, 18, 80, 26, 50], 'rgba(255,255,255,0.14)');
+    polyG(g, [100, 22, 100, 80, 92, 50], 'rgba(10,12,16,0.2)');
+    circG(g, 114, 40, 15, 'rgba(18,24,14,0.4)'); /* 筒倉俯視 */
+    circG(g, 112, 36, 15, rg(g, 106, 30, 0, 17, [[0, '#eef2f4'], [0.6, '#aeb8c0'], [1, '#5c6672']]), 'rgba(24,20,14,0.85)');
+    circG(g, 112, 36, 5, 'rgba(90,104,118,0.9)');
+    g.strokeStyle = 'rgba(70,82,94,0.6)'; g.lineWidth = 1.4;
+    g.beginPath(); g.arc(112, 36, 10, 0, TAU); g.stroke();
+  });
+}
+function shedSpr(seed) { /* 鐵皮倉庫：浪板紋 + 鏽痕 */
+  const cols = [['#9ab4c0', '#5c7a8c'], ['#b8c0a8', '#7a8c64'], ['#c0a894', '#8c6e54']][seed % 3];
+  let rs = 300 + seed * 71; const rnd = () => { rs = (rs * 16807) % 2147483647; return rs / 2147483647; };
+  return propSpr(118, 92, (g) => {
+    yardBase(g, 118, 92);
+    rrect(g, 22, 26, 76, 48, 3, 'rgba(18,24,14,0.42)');
+    rrect(g, 16, 68, 76, 9, 2, lg(g, 68, 77, [[0, '#c8ccd0'], [1, '#6e747a']]), 'rgba(24,20,14,0.85)');
+    rrect(g, 40, 69, 28, 8, 1, '#4c5866', 'rgba(20,14,8,0.9)');
+    polyG(g, [14, 20, 94, 20, 94, 46, 14, 46], lg(g, 20, 46, [[0, cols[0]], [1, cols[1]]]), 'rgba(24,20,14,0.9)');
+    polyG(g, [14, 46, 94, 46, 94, 70, 14, 70], lg(g, 46, 70, [[0, cols[0]], [1, '#3c4a52']]), 'rgba(24,20,14,0.9)');
+    for (let x = 18; x < 94; x += 5) { /* 浪板 */
+      line(g, [x, 21, x, 69], 'rgba(255,255,255,0.28)', 1.6);
+      line(g, [x + 2.5, 21, x + 2.5, 69], 'rgba(20,28,34,0.3)', 1.6);
+    }
+    line(g, [14, 46, 94, 46], 'rgba(255,250,235,0.8)', 3);
+    for (let i = 0; i < 5; i++) /* 鏽痕 */
+      ell(g, 22 + rnd() * 64, 26 + rnd() * 38, 4 + rnd() * 6, 2.5 + rnd() * 3, 'rgba(150,84,44,0.4)');
+    for (let i = 0; i < 3; i++) rrect(g, 20 + rnd() * 70, 76, 13, 10, 1, ['#8c6a44', '#5c7a5a', '#7a5a6a'][i], 'rgba(20,16,10,0.85)');
+  });
+}
+function greenhouseSpr(seed) { /* 溫室：玻璃格 + 作物 */
+  return propSpr(124, 96, (g) => {
+    yardBase(g, 124, 96);
+    rrect(g, 20, 24, 86, 56, 4, 'rgba(18,24,14,0.4)');
+    rrect(g, 14, 18, 86, 58, 5, lg(g, 18, 76, [[0, '#cfeee2'], [0.5, '#7ab89a'], [1, '#3c6e54']]), 'rgba(20,34,26,0.9)');
+    for (let i = 0; i < 26; i++) { /* 作物列 */
+      const x = 22 + (i % 9) * 9.4, y = 28 + Math.floor(i / 9) * 18;
+      circG(g, x, y, 3.6, 'rgba(46,120,52,0.75)');
+    }
+    g.strokeStyle = 'rgba(240,255,248,0.75)'; g.lineWidth = 2;
+    for (let x = 14; x <= 100; x += 12.3) line(g, [x, 18, x, 76], 'rgba(240,255,248,0.6)', 1.8);
+    for (let y = 18; y <= 76; y += 14.5) line(g, [14, y, 100, y], 'rgba(240,255,248,0.6)', 1.8);
+    polyG(g, [14, 18, 58, 18, 34, 76, 14, 76], 'rgba(255,255,255,0.20)'); /* 玻璃反光 */
+    line(g, [14, 47, 100, 47], 'rgba(255,255,255,0.85)', 3);
+    rrect(g, 50, 76, 14, 8, 1, '#d8e8dc', 'rgba(20,34,26,0.85)');
+  });
+}
+function livestockSpr(seed) { /* 畜舍：長屋頂 + 圍欄畜欄 */
+  const cols = [['#8c6a4c', '#5c4028'], ['#7a8c94', '#4c5e66']][seed % 2];
+  return propSpr(130, 100, (g) => {
+    yardBase(g, 130, 100);
+    rrect(g, 18, 24, 94, 40, 3, 'rgba(18,24,14,0.42)');
+    polyG(g, [12, 16, 106, 16, 106, 38, 12, 38], lg(g, 16, 38, [[0, cols[0]], [1, cols[1]]]), 'rgba(24,18,12,0.9)');
+    polyG(g, [12, 38, 106, 38, 106, 60, 12, 60], lg(g, 38, 60, [[0, cols[0]], [1, '#33261a']]), 'rgba(24,18,12,0.9)');
+    for (let x = 16; x < 106; x += 6) line(g, [x, 17, x, 59], 'rgba(24,18,12,0.28)', 1.5);
+    line(g, [12, 38, 106, 38], 'rgba(255,240,215,0.8)', 3);
+    rrect(g, 12, 60, 94, 7, 2, 'rgba(60,44,28,0.9)'); /* 敞開側陰影 */
+    g.strokeStyle = 'rgba(96,72,44,0.9)'; g.lineWidth = 2.4; /* 畜欄 */
+    g.strokeRect(16, 70, 88, 22);
+    for (let x = 16; x <= 104; x += 14.7) line(g, [x, 70, x, 92], 'rgba(96,72,44,0.85)', 2.2);
+    ell(g, 38, 81, 12, 6, 'rgba(216,180,94,0.85)'); /* 乾草 */
+    ell(g, 78, 81, 10, 5, 'rgba(150,124,84,0.8)');
+    rrect(g, 56, 76, 16, 8, 2, '#7ab8d8', 'rgba(30,50,66,0.8)'); /* 水槽 */
+  });
+}
+function templeSpr(seed) { /* 小廟：翹脊紅瓦 + 香爐 */
+  return propSpr(104, 96, (g) => {
+    yardBase(g, 104, 96);
+    rrect(g, 22, 28, 62, 46, 3, 'rgba(18,24,14,0.45)');
+    rrect(g, 16, 68, 62, 9, 2, lg(g, 68, 77, [[0, '#c83c30'], [1, '#6e1c14']]), 'rgba(30,12,10,0.9)');
+    for (let i = 0; i < 4; i++) rrect(g, 20 + i * 16, 69, 5, 8, 1, '#e04c3c', 'rgba(30,12,10,0.8)');
+    polyG(g, [10, 20, 84, 20, 84, 46, 10, 46], lg(g, 20, 46, [[0, '#c8543c'], [1, '#7a2c1c']]), 'rgba(30,14,10,0.9)');
+    polyG(g, [10, 46, 84, 46, 84, 70, 10, 70], lg(g, 46, 70, [[0, '#c8543c'], [1, '#542016']]), 'rgba(30,14,10,0.9)');
+    g.strokeStyle = 'rgba(40,16,10,0.35)'; g.lineWidth = 1.3;
+    for (let ty = 26; ty < 68; ty += 6) for (let tx = 15; tx < 81; tx += 8) { g.beginPath(); g.arc(tx, ty, 3.8, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); }
+    line(g, [14, 46, 80, 46], '#e8b45e', 4); /* 金脊 */
+    polyG(g, [8, 46, 18, 38, 20, 46], '#e8b45e'); polyG(g, [86, 46, 76, 38, 74, 46], '#e8b45e'); /* 翹脊 */
+    circG(g, 47, 46, 5, '#e8b45e', 'rgba(90,60,16,0.8)');
+    circG(g, 47, 84, 7, rg(g, 44, 81, 0, 8, [[0, '#e8d8a8'], [1, '#8c6e34']]), 'rgba(60,44,16,0.85)'); /* 香爐 */
+    circG(g, 47, 84, 3, 'rgba(90,70,40,0.9)');
+  });
+}
+function pavilionSpr(seed) { /* 涼亭：八角屋頂俯視 */
+  const cols = [['#5c7a8c', '#33454f'], ['#8c5a44', '#54341f'], ['#5e7a5a', '#374a34']][seed % 3];
+  return propSpr(92, 92, (g) => {
+    circG(g, 48, 50, 34, 'rgba(150,124,84,0.5)');
+    circG(g, 49, 52, 30, 'rgba(18,24,14,0.4)');
+    for (let k = 0; k < 8; k++) {
+      const a0 = k * Math.PI / 4, a1 = (k + 1) * Math.PI / 4;
+      polyG(g, [46, 44, 46 + Math.cos(a0) * 32, 44 + Math.sin(a0) * 32, 46 + Math.cos(a1) * 32, 44 + Math.sin(a1) * 32],
+        k % 2 ? cols[1] : cols[0], 'rgba(20,18,14,0.7)');
+    }
+    circG(g, 46, 44, 7, lg(g, 37, 51, [[0, '#e8d8a8'], [1, '#8c6e34']]), 'rgba(60,44,16,0.85)');
+    circG(g, 46, 44, 2.6, '#c83c30');
+  });
+}
+function waterTowerSpr(seed) { /* 水塔：圓罐俯視 + 支腳影 */
+  return propSpr(92, 96, (g) => {
+    circG(g, 48, 52, 32, 'rgba(150,124,84,0.45)');
+    g.strokeStyle = 'rgba(40,48,56,0.75)'; g.lineWidth = 4;
+    for (const [dx, dy] of [[-20, -14], [20, -14], [-20, 20], [20, 20]]) {
+      g.beginPath(); g.moveTo(46, 44); g.lineTo(46 + dx, 44 + dy + 14); g.stroke();
+    }
+    circG(g, 49, 47, 27, 'rgba(18,24,14,0.4)');
+    circG(g, 46, 44, 27, rg(g, 34, 32, 0, 30, [[0, '#eef4f8'], [0.55, '#9ab4c4'], [1, '#4c6474']]), 'rgba(24,32,40,0.9)');
+    g.strokeStyle = 'rgba(70,96,112,0.65)'; g.lineWidth = 1.8;
+    g.beginPath(); g.arc(46, 44, 19, 0, TAU); g.stroke();
+    g.beginPath(); g.arc(46, 44, 11, 0, TAU); g.stroke();
+    circG(g, 46, 44, 4.5, '#c83c30', 'rgba(60,16,12,0.8)');
+  });
+}
+function hangarSpr(top, mid, bot, stripe, seed) {
+  /* 俯視機庫：屋頂主體。拱形=弧面分帶陰影；方形=雙坡屋面；南側只露庫門牆面一條。 */
+  let rs = 500 + seed * 97; const rnd = () => { rs = (rs * 16807) % 2147483647; return rs / 2147483647; };
+  const arch = seed % 2 === 0, doorW = 62 + rnd() * 30;
+  return propSpr(168, 128, (g) => {
+    rrect(g, 8, 12, 152, 104, 10, 'rgba(120,128,132,0.35)'); /* 混凝土坪 */
+    rrect(g, 14, 18, 140, 92, 8, 'rgba(150,156,158,0.30)');
+    rrect(g, 24, 30, 124, 78, 4, 'rgba(10,14,18,0.45)'); /* 投影 */
+    /* 南側牆面 + 庫門 */
+    rrect(g, 18, 100, 124, 12, 2, lg(g, 100, 112, [[0, mid], [1, bot]]), 'rgba(12,16,12,0.9)');
+    const dx = 80 - doorW / 2;
+    rrect(g, dx, 101, doorW, 11, 1, lg(g, 101, 112, [[0, '#5c6a78'], [1, '#222c36']]), 'rgba(10,14,20,0.9)');
+    for (let k = 0; k < 3; k++) line(g, [dx + 2, 104 + k * 3.4, dx + doorW - 2, 104 + k * 3.4], 'rgba(200,218,235,0.4)', 1.4);
+    hazard(g, dx, 112, doorW, 5);
+    const x0 = 16, y0 = 20, x1 = 144, y1 = 102, cy = (y0 + y1) / 2;
+    if (arch) {
+      /* 弧面分帶：中央受光、兩側漸暗，帶間接縫 */
+      const bands = 9;
+      for (let i = 0; i < bands; i++) {
+        const t0 = i / bands, t1 = (i + 1) / bands;
+        const yy0 = y0 + (y1 - y0) * t0, yy1 = y0 + (y1 - y0) * t1;
+        const light = 1 - Math.abs(t0 + t1 - 1);
+        g.fillStyle = light > 0.72 ? top : light > 0.45 ? mid : bot;
+        g.fillRect(x0, yy0, x1 - x0, yy1 - yy0 + 1);
+        line(g, [x0, yy1, x1, yy1], 'rgba(14,18,16,0.35)', 1.4);
+      }
+      for (let x = x0 + 16; x < x1; x += 16) line(g, [x, y0, x, y1], 'rgba(14,18,16,0.22)', 1.4); /* 板接縫 */
+      rrect(g, x0, cy - 5, x1 - x0, 10, 3, 'rgba(255,255,255,0.20)'); /* 弧頂高光帶 */
+      polyG(g, [x0, y0, x0 + 14, cy, x0, y1], 'rgba(255,255,255,0.13)'); /* 山牆 */
+      polyG(g, [x1, y0, x1 - 14, cy, x1, y1], 'rgba(8,12,16,0.22)');
+    } else {
+      polyG(g, [x0, y0, x1, y0, x1, cy, x0, cy], lg(g, y0, cy, [[0, top], [1, mid]]), 'rgba(12,16,12,0.9)');
+      polyG(g, [x0, cy, x1, cy, x1, y1, x0, y1], lg(g, cy, y1, [[0, mid], [1, bot]]), 'rgba(12,16,12,0.9)');
+      polyG(g, [x0, y0, x1, y0, x1, cy, x0, cy], 'rgba(255,255,255,0.10)');
+      for (let x = x0 + 14; x < x1; x += 14) line(g, [x, y0 + 2, x, y1 - 2], 'rgba(14,18,16,0.28)', 1.5);
+      for (let k = 1; k < 4; k++) {
+        line(g, [x0 + 2, cy - k * 10, x1 - 2, cy - k * 10], 'rgba(14,18,16,0.22)', 1.3);
+        line(g, [x0 + 2, cy + k * 10, x1 - 2, cy + k * 10], 'rgba(14,18,16,0.26)', 1.3);
+      }
+      line(g, [x0, cy, x1, cy], 'rgba(255,244,220,0.85)', 3.6); /* 屋脊 */
+      polyG(g, [x0, y0, x0, y1, x0 + 10, cy], 'rgba(255,255,255,0.15)');
+      polyG(g, [x1, y0, x1, y1, x1 - 10, cy], 'rgba(8,12,16,0.22)');
+    }
+    /* 標誌色帶（沿屋簷）+ 天窗列 */
+    rrect(g, x0, y0, x1 - x0, 7, 2, stripe);
+    for (let k = 0; k < 5; k++)
+      rrect(g, x0 + 16 + k * 24, cy - 22, 15, 9, 1, lg(g, cy - 22, cy - 13, [[0, '#d8f4ff'], [1, '#4c7a96']]), 'rgba(16,22,28,0.75)');
+    if (rnd() < 0.75) { /* 屋頂通風箱 */
+      const vx = x0 + 18 + rnd() * 84, vy = cy + 14 + rnd() * 16;
+      rrect(g, vx + 2, vy + 3, 17, 12, 2, 'rgba(10,14,18,0.4)');
+      rrect(g, vx, vy, 17, 12, 2, lg(g, vy, vy + 12, [[0, '#aeb8c0'], [1, '#5c6672']]), 'rgba(16,22,28,0.85)');
+      for (let k = 0; k < 3; k++) line(g, [vx + 2, vy + 3 + k * 3.4, vx + 15, vy + 3 + k * 3.4], 'rgba(30,38,46,0.6)', 1.3);
+    }
+    g.strokeStyle = 'rgba(12,16,14,0.9)'; g.lineWidth = 2.4; g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  });
+}
+function towerSpr(roof, seed) {
+  /* 俯視塔台：八角玻璃駕駛艙 + 屋頂雷達/天線 + 南側塔身牆面（高度感）+ 長投影 */
+  return propSpr(108, 124, (g) => {
+    circG(g, 56, 66, 40, 'rgba(120,128,132,0.32)'); /* 塔基坪 */
+    circG(g, 56, 66, 31, 'rgba(150,156,158,0.28)');
+    /* 長投影（東南） */
+    polyG(g, [34, 44, 76, 44, 96, 104, 54, 104], 'rgba(10,14,18,0.34)');
+    /* 塔身南側牆面：由駕駛艙下緣往南延伸，窗列顯示高度 */
+    polyG(g, [36, 62, 72, 62, 78, 102, 30, 102], lg(g, 62, 102, [[0, '#c3cedb'], [0.5, '#7d8896'], [1, '#454f5a']]), 'rgba(16,22,28,0.9)');
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++)
+      rrect(g, 40 + c * 11 - r * 1.5, 70 + r * 11, 7, 6, 1, (r + c + seed) % 3 ? '#ffe9b0' : '#9fc8e0', 'rgba(24,30,38,0.8)');
+    rrect(g, 49, 96, 10, 7, 1, '#2c343e', 'rgba(14,18,24,0.9)'); /* 塔門 */
+    /* 八角駕駛艙玻璃環 */
+    const cx = 54, cy = 44, R = 30;
+    const oct = (r) => { const pts = []; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + Math.PI / 8; pts.push(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } return pts; };
+    polyG(g, oct(R + 3), 'rgba(10,14,18,0.45)');
+    polyG(g, oct(R), lg(g, cy - R, cy + R, [[0, '#8fd4f2'], [0.45, '#2c7ab0'], [1, '#0e2c44']]), 'rgba(10,20,30,0.95)');
+    for (let k = 0; k < 8; k++) { /* 玻璃分格 */
+      const a = k * Math.PI / 4 + Math.PI / 8;
+      line(g, [cx + Math.cos(a) * 17, cy + Math.sin(a) * 17, cx + Math.cos(a) * R, cy + Math.sin(a) * R], 'rgba(10,20,30,0.8)', 2.4);
+    }
+    polyG(g, [cx - R, cy - 12, cx - 6, cy - R, cx + 8, cy - 6, cx - 12, cy + 14], 'rgba(255,255,255,0.22)'); /* 反光 */
+    /* 屋頂（八角小頂） */
+    polyG(g, oct(18), lg(g, cy - 18, cy + 18, [[0, roof], [1, '#2e2014']]), 'rgba(20,14,10,0.92)');
+    polyG(g, oct(12), 'rgba(255,255,255,0.13)');
+    if (seed % 3 === 2) { /* 雷達碟 */
+      circG(g, cx, cy, 10, rg(g, cx - 4, cy - 4, 0, 11, [[0, '#f2f6f8'], [1, '#8a98a4']]), 'rgba(30,38,46,0.85)');
+      circG(g, cx, cy, 3.4, '#5c6672');
+      line(g, [cx, cy, cx + 13, cy - 9], 'rgba(60,72,84,0.8)', 2.4);
+    } else { /* 天線桿 + 警示燈 */
+      line(g, [cx, cy, cx + (seed % 2 ? 16 : -16), cy - 14], '#22282f', 2.4);
+      line(g, [cx + (seed % 2 ? 10 : -10), cy - 9, cx + (seed % 2 ? 16 : -16), cy - 3], '#22282f', 1.8);
+      circG(g, cx, cy, 4.6, '#39424e', 'rgba(16,22,28,0.9)');
+      glowDot(g, cx, cy, 2.4, seed % 2 ? '#ffb040' : '#ff4060');
+    }
+  });
+}
+function warehouseSpr(roof, wall, seed) {
+  /* 俯視倉庫：雙坡屋頂 + 天窗 + 南側裝卸門牆面 + 貨箱 */
+  let rs = 700 + seed * 57; const rnd = () => { rs = (rs * 16807) % 2147483647; return rs / 2147483647; };
+  return propSpr(154, 108, (g) => {
+    rrect(g, 6, 10, 142, 92, 10, 'rgba(120,128,132,0.32)');
+    rrect(g, 22, 28, 112, 62, 4, 'rgba(10,14,18,0.45)');
+    rrect(g, 16, 82, 112, 11, 2, lg(g, 82, 93, [[0, wall], [1, '#6e6252']]), 'rgba(20,18,14,0.9)');
+    for (let k = 0; k < 4; k++) /* 裝卸門 */
+      rrect(g, 24 + k * 27, 83, 20, 10, 1, lg(g, 83, 93, [[0, '#7a8694'], [1, '#2c343e']]), 'rgba(14,18,24,0.9)');
+    const x0 = 14, y0 = 18, x1 = 130, y1 = 84, cy = (y0 + y1) / 2;
+    polyG(g, [x0, y0, x1, y0, x1, cy, x0, cy], lg(g, y0, cy, [[0, roof], [1, '#4a3424']]), 'rgba(20,14,10,0.9)');
+    polyG(g, [x0, cy, x1, cy, x1, y1, x0, y1], lg(g, cy, y1, [[0, roof], [1, '#2e2014']]), 'rgba(20,14,10,0.9)');
+    polyG(g, [x0, y0, x1, y0, x1, cy, x0, cy], 'rgba(255,255,255,0.10)');
+    for (let x = x0 + 12; x < x1; x += 12) line(g, [x, y0 + 2, x, y1 - 2], 'rgba(24,16,10,0.28)', 1.5);
+    for (let k = 1; k < 4; k++) {
+      line(g, [x0 + 2, cy - k * 8.5, x1 - 2, cy - k * 8.5], 'rgba(24,16,10,0.22)', 1.3);
+      line(g, [x0 + 2, cy + k * 8.5, x1 - 2, cy + k * 8.5], 'rgba(24,16,10,0.26)', 1.3);
+    }
+    line(g, [x0, cy, x1, cy], 'rgba(255,244,220,0.85)', 3.4);
+    polyG(g, [x0, y0, x0, y1, x0 + 9, cy], 'rgba(255,255,255,0.15)');
+    polyG(g, [x1, y0, x1, y1, x1 - 9, cy], 'rgba(8,12,16,0.22)');
+    for (let k = 0; k < 4; k++) /* 天窗 */
+      rrect(g, x0 + 18 + k * 26, cy - 20, 16, 10, 1, lg(g, cy - 20, cy - 10, [[0, '#d8f4ff'], [1, '#4c7a96']]), 'rgba(16,22,28,0.75)');
+    if (rnd() < 0.8) { /* 屋頂冷氣箱 */
+      const vx = x0 + 20 + rnd() * 70, vy = cy + 12 + rnd() * 12;
+      rrect(g, vx + 2, vy + 3, 20, 13, 2, 'rgba(10,14,18,0.4)');
+      rrect(g, vx, vy, 20, 13, 2, lg(g, vy, vy + 13, [[0, '#c3cedb'], [1, '#6e7a86']]), 'rgba(16,22,28,0.85)');
+      circG(g, vx + 10, vy + 6.5, 4.2, 'rgba(40,50,60,0.85)');
+    }
+    g.strokeStyle = 'rgba(18,14,10,0.9)'; g.lineWidth = 2.4; g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    for (let k = 0; k < 3; k++) /* 貨箱 */
+      rrect(g, 20 + rnd() * 104, 94, 16, 11, 1, ['#8c6a44', '#5c7a5a', '#7a5a6a'][k % 3], 'rgba(20,16,10,0.85)');
   });
 }
 const S1BG = {
   treeA: treeSpr(1234, 0), treeB: treeSpr(5678, 1), treeC: treeSpr(9012, 2),
   fields: [fieldSpr(0), fieldSpr(1), fieldSpr(2), fieldSpr(3)],
-  houseA: houseSpr('#c85a44', '#efe2c8'), houseB: houseSpr('#7d94ac', '#e2d8c2'), barn: houseSpr('#b03a30', '#c8a878'),
+  houses: [
+    houseSpr('#c85a44', '#efe2c8', 0), houseSpr('#7d94ac', '#e2d8c2', 1), houseSpr('#b03a30', '#c8a878', 2),
+    houseSpr('#5c7a4c', '#f0e6cc', 3), houseSpr('#8c5a78', '#e8dcc8', 4), houseSpr('#c4843c', '#d8c8a8', 5),
+    houseSpr('#4c6a8c', '#ece4d4', 6), houseSpr('#a84c3c', '#e0d0b0', 7), houseSpr('#6a7a8c', '#f4ecd8', 8),
+    houseSpr('#7a4c2c', '#dcc49c', 9), houseSpr('#546e5a', '#e6dcc4', 10), houseSpr('#94503c', '#eee2c4', 11)
+  ],
+  barns: [barnSpr(0), barnSpr(1), barnSpr(2)],
+  sheds: [shedSpr(0), shedSpr(1), shedSpr(2)],
+  greenhouses: [greenhouseSpr(0), greenhouseSpr(1)],
+  livestock: [livestockSpr(0), livestockSpr(1)],
+  temples: [templeSpr(0)],
+  pavilions: [pavilionSpr(0), pavilionSpr(1), pavilionSpr(2)],
+  waterTowers: [waterTowerSpr(0)],
   bush: propSpr(52, 40, (g) => {
     ell(g, 29, 26, 20, 12, 'rgba(8,26,12,0.32)');
     let s = 777; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -24857,30 +25230,16 @@ const S1BG = {
     polyG(g, [16, 14, 32, 7, 36, 22, 22, 26], 'rgba(255,255,255,0.28)');
     line(g, [22, 26, 36, 22], 'rgba(14,18,24,0.6)', 1.6); line(g, [36, 22, 42, 32], 'rgba(14,18,24,0.5)', 1.4);
   }),
-  hangar: propSpr(168, 124, (g) => {
-    ell(g, 90, 74, 74, 44, 'rgba(8,12,16,0.4)');
-    rrect(g, 12, 22, 144, 84, 10, lg(g, 22, 106, [[0, '#a8b4a0'], [0.45, '#66745c'], [1, '#333e2e']]), 'rgba(12,16,12,0.9)');
-    for (let k = 0; k < 7; k++) line(g, [24 + k * 20, 24, 24 + k * 20, 104], 'rgba(16,22,16,0.45)', 2.4);
-    polyG(g, [12, 22, 84, 22, 84, 106, 12, 106], 'rgba(255,255,255,0.12)');
-    rrect(g, 44, 58, 80, 48, 5, lg(g, 58, 106, [[0, '#4c5866'], [1, '#1a222c']]), 'rgba(10,14,20,0.9)'); /* 庫門 */
-    for (let k = 0; k < 5; k++) line(g, [46, 66 + k * 9, 122, 66 + k * 9], 'rgba(200,218,235,0.35)', 1.8);
-    polyG(g, [12, 40, 156, 40, 156, 52, 12, 52], A.redD);
-    line(g, [12, 39, 156, 39], A.sand, 2.2);
-    for (let k = 0; k < 6; k++) circG(g, 30 + k * 22, 32, 2.4, 'rgba(170,230,255,0.9)');
-    hazard(g, 44, 106, 80, 6);
-  }),
-  tower: propSpr(84, 104, (g) => {
-    ell(g, 46, 70, 30, 34, 'rgba(8,12,16,0.38)');
-    g.strokeStyle = '#39424e'; g.lineWidth = 4;
-    g.beginPath(); g.moveTo(24, 96); g.lineTo(36, 44); g.moveTo(60, 96); g.lineTo(48, 44);
-    g.moveTo(28, 76); g.lineTo(56, 76); g.moveTo(32, 58); g.lineTo(52, 58); g.stroke();
-    rrect(g, 16, 16, 52, 34, 5, lg(g, 16, 50, [[0, '#c3cedb'], [0.5, '#7d8896'], [1, '#39424e']]), 'rgba(12,16,22,0.9)');
-    rrect(g, 20, 21, 44, 16, 3, lg(g, 21, 37, [[0, '#d8f4ff'], [0.5, '#3d8ab8'], [1, '#12283f']]), 'rgba(10,20,30,0.9)');
-    line(g, [31, 21, 31, 37], 'rgba(10,20,30,0.7)', 2); line(g, [42, 21, 42, 37], 'rgba(10,20,30,0.7)', 2); line(g, [53, 21, 53, 37], 'rgba(10,20,30,0.7)', 2);
-    polyG(g, [12, 16, 42, 4, 72, 16], A.redD, 'rgba(24,10,10,0.9)');
-    line(g, [42, 4, 42, -2], '#22282f', 2);
-    glowDot(g, 42, 2, 1.8, '#ff4060');
-  }),
+  hangars: [
+    hangarSpr('#a8b4a0', '#66745c', '#333e2e', A.redD, 0), hangarSpr('#b0b8c4', '#707c8c', '#39424e', '#2c5a8c', 1),
+    hangarSpr('#c4b096', '#8c7a5c', '#4c4030', '#c4842c', 2), hangarSpr('#9ab0a8', '#5c7468', '#2e4038', '#3c7a5a', 3),
+    hangarSpr('#b8a8b4', '#7c6a78', '#423644', '#8c3c5a', 4), hangarSpr('#a4b4c8', '#64788c', '#303e4c', A.redD, 5)
+  ],
+  towers: [towerSpr(A.redD, 0), towerSpr('#2c5a8c', 1), towerSpr('#c4842c', 2), towerSpr('#3c7a5a', 3)],
+  warehouses: [
+    warehouseSpr('#7a4c34', '#d8cbb2', 0), warehouseSpr('#4c5e6e', '#ccd4da', 1),
+    warehouseSpr('#5e6e4c', '#e2dbc2', 2), warehouseSpr('#6e4c5e', '#dccfc4', 3)
+  ],
   concrete: propSpr(128, 128, (g) => {
     g.fillStyle = lg(g, 0, 128, [[0, '#8d949c'], [0.5, '#6e767f'], [1, '#4c545e']]); g.fillRect(0, 0, 128, 128);
     let s = 4242; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -24930,7 +25289,11 @@ function drawTerrainS1R(scroll, time) {
   const yOf = (d) => H - (d - scroll);
   const band = (d0, d1, fn) => {
     if (dHi < d0 || dLo > d1) return;
-    ctx.save(); ctx.beginPath(); ctx.rect(0, yOf(d1), W, yOf(d0) - yOf(d1)); ctx.clip(); fn(); ctx.restore();
+    /* 裁切框夾在畫面內：d1=1e9 的段落（基地/要塞）若直接用 yOf(d1) 會產生約十億像素高的
+       clip 矩形，手機 GPU 光柵化巨大 clip 會掉幀抖動，農田→跑道交界捲軸看起來跳動。 */
+    const yTop = Math.max(0, yOf(d1)), yBot = Math.min(H, yOf(d0));
+    if (yBot <= yTop) return;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, yTop, W, yBot - yTop); ctx.clip(); fn(); ctx.restore();
   };
   /* 基底：依段落混合的環境色 */
   const segStops = [[0, [24, 84, 128]], [1250, [38, 92, 52]], [3600, [104, 118, 58]], [5600, [76, 84, 94]], [7600, [58, 64, 76]]];
@@ -24952,10 +25315,11 @@ function drawTerrainS1R(scroll, time) {
   });
   ctx.fillRect(0, 0, W, H);
 
-  /* 農田段：田塊拼布 */
-  band(3560, 5660, () => {
+  /* 農田段：田塊拼布（到基地交界 5540 為止；5540 以上由基地混凝土坪不透明覆蓋，
+     原本畫到 5660 是交界處農田+基地雙重繪製，手機上掉幀讓捲軸跳動） */
+  band(3560, 5540, () => {
     const cw = 120, chh = 96;
-    const r0 = Math.floor(Math.max(dLo, 3560) / chh), r1 = Math.floor(Math.min(dHi, 5660) / chh);
+    const r0 = Math.floor(Math.max(dLo, 3560) / chh), r1 = Math.floor(Math.min(dHi, 5540) / chh);
     for (let r = r0; r <= r1; r++) for (let c = 0; c < 4; c++) {
       const t = S1BG.fields[Math.floor(hash(r, c, 61) * 4) % 4];
       ctx.drawImage(t.cv, c * cw, yOf((r + 1) * chh), cw, chh);
@@ -25027,23 +25391,78 @@ function drawTerrainS1R(scroll, time) {
   });
   road(368, 3540, 5540); road(368, 5540, 1e9);
 
-  /* 河流（森林段） */
+  /* 河流（海岸→森林→農田邊緣）：A 破碎錯位高光 + B 岸邊過渡 + C 深淺分層（無橢圓暗影）。
+     只改繪製；細節低時省高光/岸邊道具保幀率，中/高逐級加回。 */
   if (dHi > 1240 && dLo < 3680) {
     const pts = [];
     for (let d = Math.max(1240, dLo - 60); d <= Math.min(3680, dHi + 60); d += 26) pts.push([riverX(d), yOf(d), d]);
-    const strokePath = (wdt, style) => {
-      ctx.strokeStyle = style; ctx.lineWidth = wdt; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+    const detail = (typeof PERF !== 'undefined' && PERF.detail) || 'high';
+    /* B 河寬不規則：緩變 + 分段雜訊，44–64 */
+    /* 尾段消失：森林端尾段（d3050→3600）河寬平滑收窄至近乎零，水色/岸邊同步淡出融入森林 */
+    const fadeAt = (d) => 1 - clamp((d - 3120) / 460, 0, 1);
+    const widthAt = (d) => {
+      const base = clamp(53 + 9 * Math.sin(d * 0.004 + 1.3) + 10 * (hash(Math.floor(d / 130), 7, 131) - 0.5), 44, 64);
+      const k = clamp((d - 3050) / 550, 0, 1);
+      return base * (1 - k * k * (3 - 2 * k)) + 1.5 * k;
     };
-    strokePath(64, 'rgba(74,92,52,0.95)');          /* 泥岸 */
-    strokePath(54, '#1c5f8e');
-    strokePath(42, '#2a7fae');
-    strokePath(24, 'rgba(110,200,235,0.55)');       /* 中央反光帶 */
-    ctx.save(); ctx.setLineDash([14, 20]); ctx.lineDashOffset = -time * 46;
-    strokePath(46, 'rgba(235,250,255,0.35)');       /* 流動泡沫邊 */
-    ctx.setLineDash([6, 34]); ctx.lineDashOffset = -time * 70;
-    strokePath(16, 'rgba(255,255,255,0.5)');        /* 水面閃光 */
+    const segStroke = (wFn, style, xOffFn) => {
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        ctx.strokeStyle = typeof style === 'function' ? style((a[2] + b[2]) / 2) : style;
+        ctx.lineWidth = wFn((a[2] + b[2]) / 2);
+        ctx.beginPath();
+        ctx.moveTo(a[0] + (xOffFn ? xOffFn(a[2]) : 0), a[1]);
+        ctx.lineTo(b[0] + (xOffFn ? xOffFn(b[2]) : 0), b[1]);
+        ctx.stroke();
+      }
+    };
+    /* B 濕土漸層岸：外圈深濕土、內圈泥岸，寬度隨河寬 */
+    segStroke((d) => widthAt(d) + 24 * fadeAt(d), (d) => 'rgba(52,62,34,' + (0.50 * fadeAt(d)).toFixed(3) + ')');
+    segStroke((d) => widthAt(d) + 13 * fadeAt(d), (d) => 'rgba(72,84,44,' + (0.85 * fadeAt(d)).toFixed(3) + ')');
+    /* C 深淺：深水底色 → 中層 → 淺水偏內彎側 */
+    segStroke((d) => widthAt(d), (d) => 'rgba(24,85,127,' + fadeAt(d).toFixed(3) + ')');
+    segStroke((d) => Math.max(1, widthAt(d) - 13 * fadeAt(d)), (d) => 'rgba(42,127,174,' + fadeAt(d).toFixed(3) + ')');
+    segStroke((d) => Math.max(1, widthAt(d) - 32 * fadeAt(d)), (d) => 'rgba(116,204,238,' + (0.38 * fadeAt(d)).toFixed(3) + ')',
+      (d) => -Math.sign(riverX(d + 60) - 2 * riverX(d) + riverX(d - 60) || 1) * 5);
+    /* B 泡沫只貼岸：左右岸各一條流動虛線，不再整河寬泡沫 */
+    ctx.save(); ctx.setLineDash([7, 24]); ctx.lineDashOffset = -time * 42;
+    for (const side of [-1, 1])
+      segStroke(() => 2.2, (d) => 'rgba(238,252,255,' + (0.32 * fadeAt(d)).toFixed(3) + ')', (d) => side * Math.max(0, widthAt(d) / 2 - 3));
     ctx.restore();
+    /* A 破碎錯位高光短線：沿流向、位置錯開，彎道外側與橋下加強，綁細節等級 */
+    if (detail !== 'low') {
+      const step = detail === 'high' ? 34 : 56;
+      ctx.lineCap = 'round';
+      for (let d = Math.floor(Math.max(1280, dLo) / step) * step; d < Math.min(3660, dHi); d += step) {
+        const h1 = hash(d, 11, 151), h2 = hash(d, 12, 152);
+        if (h1 < (detail === 'high' ? 0.30 : 0.45)) continue;
+        const curv = riverX(d + 60) - 2 * riverX(d) + riverX(d - 60);
+        const outer = -Math.sign(curv || 1);
+        const nearBridge = Math.abs(d - 2150) < 80 || Math.abs(d - 3050) < 80;
+        const x = riverX(d) + (h2 - 0.5) * widthAt(d) * 0.5 + outer * Math.min(14, Math.abs(curv) * 0.9);
+        const y = yOf(d + h1 * 22);
+        const dx = riverX(d + 22) - riverX(d - 22), len = (7 + h2 * 9) * (nearBridge ? 1.3 : 1);
+        const tw = 0.55 + 0.45 * Math.sin(time * 3.1 + h1 * 21);
+        const alpha = Math.min(0.55, (0.24 + Math.min(0.2, Math.abs(curv) * 0.014) + (nearBridge ? 0.16 : 0)) * tw + 0.10) * fadeAt(d);
+        ctx.strokeStyle = 'rgba(238,253,255,' + alpha.toFixed(3) + ')';
+        ctx.lineWidth = nearBridge ? 2.6 : 2;
+        ctx.beginPath();
+        ctx.moveTo(x - dx * 0.16, y + len / 2);
+        ctx.lineTo(x + dx * 0.16, y - len / 2);
+        ctx.stroke();
+      }
+    }
+    /* B 石頭/草叢遮擋水邊（中/高細節） */
+    if (detail !== 'low') {
+      for (let d = Math.floor(Math.max(1300, dLo) / 170) * 170; d < Math.min(3680, dHi); d += 170) {
+        if (d < 3150 && hash(d, 21, 161) < 0.38) continue; /* 尾段草叢加密遮掩消失點 */
+        const side = hash(d, 22, 162) < 0.5 ? -1 : 1;
+        const x = riverX(d) + side * (widthAt(d) / 2 - 1), y = yOf(d + hash(d, 23, 163) * 90);
+        if (d < 3150 && hash(d, 24, 164) < 0.5) ctx.drawImage(S1BG.rock.cv, x - 18, y - 13, 36, 28);
+        else ctx.drawImage(S1BG.bush.cv, x - 20, y - 15, 40, 31);
+      }
+    }
     /* 木橋（d≈2150、3050） */
     for (const bd of [2150, 3050]) {
       if (bd < dLo - 60 || bd > dHi + 60) continue;
@@ -25150,14 +25569,28 @@ function drawTerrainS1R(scroll, time) {
     }
   });
   band(3560, 5660, () => {
-    const r0 = Math.floor(Math.max(dLo, 3560) / 210), r1 = Math.floor(Math.min(dHi, 5660) / 210);
+    const r0 = Math.floor(Math.max(dLo, 3560) / 175), r1 = Math.floor(Math.min(dHi, 5660) / 175);
     for (let r = r0; r <= r1; r++) for (let c = 0; c < 3; c++) {
-      if (hash(r, c, 111) < 0.42) continue;
-      const x = 50 + c * 150 + hash(r, c, 112) * 60, d = r * 210 + hash(r, c, 113) * 120;
-      if (Math.abs(x - 368) < 76 || d < 3660 || d > 5560) continue;
-      const img = hash(r, c, 114) < 0.4 ? S1BG.barn : hash(r, c, 114) < 0.72 ? S1BG.houseA : S1BG.houseB;
-      ctx.drawImage(img.cv, x - 46, yOf(d) - 39, 92, 78);
-      ctx.drawImage(S1BG.treeB.cv, x + 34, yOf(d) - 30, 62, 62);
+      if (hash(r, c, 111) < 0.34) continue;
+      const x = 66 + c * 118 + hash(r, c, 112) * 84 - 20, d = r * 175 + hash(r, c, 113) * 130;
+      if (Math.abs(x - 368) < 88 || x < 44 || x > W - 44 || d < 3660 || d > 5560) continue;
+      const th = hash(r, c, 114);
+      const pick = (arr) => arr[Math.floor(hash(r, c, 128) * arr.length) % arr.length];
+      let img, bw;
+      if (th < 0.40) { img = pick(S1BG.houses); bw = 108; }
+      else if (th < 0.52) { img = pick(S1BG.barns); bw = 112; }
+      else if (th < 0.64) { img = pick(S1BG.sheds); bw = 102; }
+      else if (th < 0.74) { img = pick(S1BG.greenhouses); bw = 108; }
+      else if (th < 0.83) { img = pick(S1BG.livestock); bw = 112; }
+      else if (th < 0.88) { img = pick(S1BG.temples); bw = 92; }
+      else if (th < 0.94) { img = pick(S1BG.pavilions); bw = 80; }
+      else { img = pick(S1BG.waterTowers); bw = 80; }
+      const hsc = 0.78 + hash(r, c, 118) * 0.46, hw = bw * hsc, hh = hw * img.cv.height / img.cv.width;
+      const rotH = hash(r, c, 119), rot = rotH < 0.5 ? 0 : rotH < 0.7 ? Math.PI / 2 : rotH < 0.85 ? Math.PI : -Math.PI / 2;
+      ctx.save(); ctx.translate(x, yOf(d)); ctx.rotate(rot);
+      if (hash(r, c, 129) < 0.5) ctx.scale(-1, 1);
+      ctx.drawImage(img.cv, -hw / 2, -hh / 2, hw, hh); ctx.restore();
+      if (hash(r, c, 120) < 0.7) ctx.drawImage(S1BG.treeB.cv, x + 36, yOf(d) - 32, 60, 60);
     }
     /* 乾草捲 */
     for (let r = r0; r <= r1 + 2; r++) for (let c = 0; c < 4; c++) {
@@ -25178,33 +25611,23 @@ function drawTerrainS1R(scroll, time) {
       const h1 = hash(r, s + 2, 121), d = r * 300 + 90 + h1 * 120;
       if (d < 5660) continue;
       const x = s < 0 ? 84 : W - 84;
-      if (h1 < 0.55) ctx.drawImage(S1BG.hangar.cv, x - 78, yOf(d) - 58, 156, 115);
-      else if (h1 < 0.78) ctx.drawImage(S1BG.tower.cv, x - 36, yOf(d) - 46, 72, 89);
+      const bsc = 0.86 + hash(r, s + 2, 125) * 0.3, flip = hash(r, s + 2, 126) < 0.5;
+      const drawProp = (img, w, h) => {
+        if (flip) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(img.cv, -w / 2, yOf(d) - h / 2, w, h); ctx.restore(); }
+        else ctx.drawImage(img.cv, x - w / 2, yOf(d) - h / 2, w, h);
+      };
+      if (h1 < 0.42) drawProp(S1BG.hangars[Math.floor(hash(r, s + 2, 122) * S1BG.hangars.length) % S1BG.hangars.length], 142 * bsc, 108 * bsc);
+      else if (h1 < 0.62) drawProp(S1BG.warehouses[Math.floor(hash(r, s + 2, 123) * S1BG.warehouses.length) % S1BG.warehouses.length], 128 * bsc, 90 * bsc);
+      else if (h1 < 0.80) drawProp(S1BG.towers[Math.floor(hash(r, s + 2, 124) * S1BG.towers.length) % S1BG.towers.length], 90 * bsc, 103 * bsc);
       else { /* 油罐群 */
         for (let k = 0; k < 3; k++) {
           const tx = x - 34 + k * 34, ty = yOf(d) + (k % 2) * 16;
           ell(ctx, tx + 3, ty + 5, 17, 13, 'rgba(8,12,16,0.4)');
-          circG(ctx, tx, ty, 16, rg(ctx, tx - 6, ty - 6, 0, 19, [[0, '#e8e2d2'], [0.55, '#a89c84'], [1, '#5c5240']]), 'rgba(30,26,18,0.85)');
+          circG(ctx, tx, ty, 16, rg(ctx, tx - 6, ty - 6, 0, 19, [[0, ['#e8e2d2', '#d8e4ee', '#e6d4c4'][Math.floor(hash(r, k, 127) * 3) % 3]], [0.55, '#a89c84'], [1, '#5c5240']]), 'rgba(30,26,18,0.85)');
           ctx.strokeStyle = A.redD; ctx.lineWidth = 2.4;
           ctx.beginPath(); ctx.arc(tx, ty, 11, 0, TAU); ctx.stroke();
         }
       }
-    }
-    /* 探照燈光錐（Boss 段氛圍，低透明不干擾彈幕） */
-    if (dMid > 5900) {
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      for (const s of [-1, 1]) {
-        const bx = s < 0 ? 52 : W - 52, by = H - ((scroll * 0.9 + (s < 0 ? 0 : 340)) % (H + 240)) + 120;
-        const a = Math.PI / 2 + s * (0.55 + 0.3 * Math.sin(time * 0.7 + s));
-        const gr = ctx.createRadialGradient(bx, by, 0, bx + Math.cos(a) * 300, by + Math.sin(a) * 300, 300);
-        gr.addColorStop(0, 'rgba(255,246,200,0.16)'); gr.addColorStop(1, 'rgba(255,246,200,0)');
-        ctx.fillStyle = gr; ctx.beginPath();
-        ctx.moveTo(bx, by);
-        ctx.lineTo(bx + Math.cos(a - 0.16) * 320, by + Math.sin(a - 0.16) * 320);
-        ctx.lineTo(bx + Math.cos(a + 0.16) * 320, by + Math.sin(a + 0.16) * 320);
-        ctx.closePath(); ctx.fill();
-      }
-      ctx.restore();
     }
   });
 
@@ -26427,7 +26850,11 @@ function drawTerrainS2R(scroll, time) {
   const yOf = (d) => H - (d - scroll);
   const band = (d0, d1, fn) => {
     if (dHi < d0 || dLo > d1) return;
-    ctx.save(); ctx.beginPath(); ctx.rect(0, yOf(d1), W, yOf(d0) - yOf(d1)); ctx.clip(); fn(); ctx.restore();
+    /* 裁切框夾在畫面內：d1=1e9 的段落（基地/要塞）若直接用 yOf(d1) 會產生約十億像素高的
+       clip 矩形，手機 GPU 光柵化巨大 clip 會掉幀抖動，農田→跑道交界捲軸看起來跳動。 */
+    const yTop = Math.max(0, yOf(d1)), yBot = Math.min(H, yOf(d0));
+    if (yBot <= yTop) return;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, yTop, W, yBot - yTop); ctx.clip(); fn(); ctx.restore();
   };
   /* 基底：依段落混合的沙漠環境色 */
   const segCol = dMid < 2300 ? [216, 178, 112] : dMid < 4700 ? [172, 116, 72] : dMid < 6000 ? [208, 166, 102] : [150, 132, 104];
